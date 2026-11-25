@@ -155,6 +155,7 @@ describe('HttpOnly Cookie Authentication Suite', () => {
     it('refreshes token from HttpOnly cookie when body is empty', async () => {
       authService.refreshToken!.mockResolvedValue({
         accessToken: 'refreshed-access-jwt',
+        refreshToken: 'refreshed-refresh-jwt',
       });
 
       const req = {
@@ -165,11 +166,16 @@ describe('HttpOnly Cookie Authentication Suite', () => {
       const result = await controller.refresh(new RefreshTokenDto(), req as any, res as any);
 
       expect(authService.refreshToken).toHaveBeenCalledWith('cookie-refresh-token');
-      expect(result).toEqual({ accessToken: 'refreshed-access-jwt' });
+      expect(result).toEqual({ accessToken: 'refreshed-access-jwt', refreshToken: 'refreshed-refresh-jwt' });
       expect(res.cookie).toHaveBeenCalledWith(
         'accessToken',
         'refreshed-access-jwt',
         expect.objectContaining({ httpOnly: true, secure: true, sameSite: 'lax' }),
+      );
+      expect(res.cookie).toHaveBeenCalledWith(
+        'refreshToken',
+        'refreshed-refresh-jwt',
+        expect.objectContaining({ httpOnly: true, secure: true, sameSite: 'lax', maxAge: 604800 * 1000 }),
       );
     });
 

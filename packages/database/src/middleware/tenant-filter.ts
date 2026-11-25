@@ -17,7 +17,7 @@ const directModels = new Set([
   'TimetableEntry', 'SchoolEvent', 'Communication', 'MessageTemplate', 'Book', 'BookBorrowing',
   'Vehicle', 'Route', 'InventoryItem', 'AuditLog', 'SupportTicket', 'Assignment',
   'AssignmentSubmission', 'LearningMaterial', 'PushSubscription',
-  'AdmissionRecord', 'AbsenceRequest', 'PortfolioEntry', 'SubstitutionDuty', 'QuizDefinition', 'QuizAttempt', 'TravelAssignment', 'TransportJourney', 'TripPassenger', 'IssuedCertificate',
+  'AdmissionRecord', 'AbsenceRequest', 'PortfolioEntry', 'SubstitutionDuty', 'QuizDefinition', 'QuizAttempt', 'TravelAssignment', 'TransportJourney', 'TripPassenger', 'IssuedCertificate', 'OfflineWriteReceipt',
   'ActivityFeed', 'MediaItem', 'BehaviorRecord', 'TeacherAvailability', 'ParentTeacherBooking',
   'UdiseIntegration', 'UdiseSyncLog', 'UdiseStudentRecord', 'UdiseStaffRecord',
   'BoardIntegration', 'BoardSyncLog', 'BoardExamRegistration',

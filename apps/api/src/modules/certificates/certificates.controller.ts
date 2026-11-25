@@ -1,69 +1,56 @@
-import { Controller, Get, Post, Put, Body, Param, Query } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Controller, Get, Post, Body, Param, Request, GoneException } from '@nestjs/common';
+import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { IsIn, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { Throttle } from '@nestjs/throttler';
+import { Public } from '../../common/decorators/public.decorator';
 import { CertificatesService } from './certificates.service';
-import { BonafidePurpose, IDCardOrientation } from '@krypton/types';
+
+export class IssueCertificateDto {
+  @IsUUID() studentId: string;
+  @IsIn(['BONAFIDE', 'TRANSFER', 'CHARACTER', 'ID_CARD']) type: string;
+  @IsString() @MinLength(1) @MaxLength(10000) remarks: string;
+}
+
+export class RevokeCertificateDto {
+  @IsString() @MinLength(1) @MaxLength(10000) reason: string;
+}
 
 @ApiTags('certificates')
 @Controller('certificates')
 export class CertificatesController {
-  constructor(private readonly certificatesService: CertificatesService) {}
+  constructor(private readonly certificates: CertificatesService) {}
 
   @Get('students')
-  @ApiOperation({ summary: 'Get list of students eligible for certificates' })
-  getStudents() {
-    return this.certificatesService.getStudents();
+  getStudents(@Request() req: any) {
+    return this.certificates.getStudents(req.user);
   }
 
-  @Get('settings')
-  @ApiOperation({ summary: 'Get school certificate branding and principal settings' })
-  getSettings() {
-    return this.certificatesService.getSchoolSettings();
+  @Get()
+  getIssuedRecords(@Request() req: any) {
+    return this.certificates.getIssuedRecords(req.user);
   }
 
-  @Put('settings')
-  @ApiOperation({ summary: 'Update school certificate branding settings' })
-  updateSettings(@Body() body: any) {
-    return this.certificatesService.updateSchoolSettings(body);
+  @Post()
+  @ApiOperation({ summary: 'Issue and save a certificate for a student in the authenticated school' })
+  issue(@Request() req: any, @Body() body: IssueCertificateDto) {
+    return this.certificates.issue(req.user, { ...body });
   }
 
-  @Get('transfer/:studentId')
-  @ApiOperation({ summary: 'Generate Transfer Certificate (TC) for student' })
-  getTransferCertificate(
-    @Param('studentId') studentId: string,
-    @Query('reason') reason?: string
-  ) {
-    return this.certificatesService.generateTransferCertificate(studentId, {
-      reasonForLeaving: reason,
-    });
+  @Post(':id/revoke')
+  revoke(@Request() req: any, @Param('id') id: string, @Body() body: RevokeCertificateDto) {
+    return this.certificates.revoke(req.user, id, body.reason);
   }
 
-  @Get('bonafide/:studentId')
-  @ApiOperation({ summary: 'Generate Bonafide Certificate for student' })
-  getBonafideCertificate(
-    @Param('studentId') studentId: string,
-    @Query('purpose') purpose?: BonafidePurpose
-  ) {
-    return this.certificatesService.generateBonafideCertificate(studentId, purpose);
+  @Get(['transfer/:studentId', 'bonafide/:studentId', 'character/:studentId', 'id-card/:studentId', 'school-settings'])
+  retiredPreview() {
+    throw new GoneException('Certificate previews have been retired. Issue a saved document with POST /certificates or use the school certificate workspace.');
   }
 
-  @Get('character/:studentId')
-  @ApiOperation({ summary: 'Generate Character & Conduct Certificate for student' })
-  getCharacterCertificate(@Param('studentId') studentId: string) {
-    return this.certificatesService.generateCharacterCertificate(studentId);
-  }
-
-  @Get('id-card/:studentId')
-  @ApiOperation({ summary: 'Generate Digital Student ID Card with live QR payload' })
-  getIDCard(
-    @Param('studentId') studentId: string,
-    @Query('orientation') orientation?: IDCardOrientation
-  ) {
-    return this.certificatesService.generateIDCard(studentId, orientation);
-  }
-
-  @Get('verify/:code')
-  @ApiOperation({ summary: 'Cryptographic public verification of certificate hash or admission no' })
-  verifyCertificate(@Param('code') code: string) {
-    return this.certificatesService.verifyCertificate(code);
+  @Public()
+  @Get('verify/:token')
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @ApiOperation({ summary: 'Verify a saved, unrevoked certificate using its verification token' })
+  verifyCertificate(@Param('token') token: string) {
+    return this.certificates.verifyCertificate(token);
   }
 }

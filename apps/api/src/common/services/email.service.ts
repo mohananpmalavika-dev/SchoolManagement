@@ -171,8 +171,9 @@ export class EmailService {
     lockoutMinutes: number
   ): Promise<boolean> {
     const subject = 'Account Temporarily Locked - Krypton School ERP';
-    const html = this.getAccountLockedTemplate(userName, lockoutMinutes);
-    const text = `Hi ${userName},\n\nYou account has been temporarily locked due to multiple failed login attempts.\n\nYour account will be automatically unlocked in ${lockoutMinutes} minutes.\n\nIf this wasn't you, please contact your administrator.\n\nRegards,\nKrypton School ERP Team`;
+    const escapedName = userName.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
+    const html = this.getAccountLockedTemplate(escapedName, lockoutMinutes);
+    const text = `Hi ${userName},\n\nYour account has been temporarily locked due to multiple failed login attempts.\n\nYour account will be automatically unlocked in ${lockoutMinutes} minutes.\n\nIf this wasn't you, please contact your administrator.\n\nRegards,\nKrypton School ERP Team`;
 
     return await this.sendEmail(to, subject, html, text);
   }

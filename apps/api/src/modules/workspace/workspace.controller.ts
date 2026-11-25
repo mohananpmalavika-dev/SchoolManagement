@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Patch, Body, Param, Query, Request } from '@nestjs/common';
-import { IsObject, IsArray, ArrayMinSize, ArrayMaxSize, ValidateNested, IsUUID, IsDateString, IsEnum, IsInt, Min, Max } from 'class-validator';
+import { IsObject, IsArray, ArrayMinSize, ArrayMaxSize, ValidateNested, IsUUID, IsDateString, IsEnum, IsInt, Min, Max, IsOptional } from 'class-validator';
 import { Type } from 'class-transformer';
 import { AttendanceStatus } from '@krypton/types';
 import { WorkspaceService } from './workspace.service';
@@ -7,9 +7,9 @@ import { InitiatePaymentDto } from '../payments-gateway/dto/gateway-payment.dto'
 
 class RecordDto { @IsObject() data: Record<string, unknown>; }
 class AttendanceItem { @IsUUID() studentId: string; @IsEnum(AttendanceStatus) status: AttendanceStatus; }
-class RegisterDto { @IsUUID() classId: string; @IsDateString() date: string; @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => AttendanceItem) records: AttendanceItem[]; }
+class RegisterDto { @IsOptional() @IsObject() expectedVersions?: Record<string, string | null>; @IsUUID() classId: string; @IsDateString() date: string; @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => AttendanceItem) records: AttendanceItem[]; }
 class MarkItem { @IsUUID() studentId: string; @IsInt() @Min(0) @Max(1000) score: number; }
-class MarksDto { @IsUUID() examinationId: string; @IsUUID() subjectId: string; @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => MarkItem) records: MarkItem[]; }
+class MarksDto { @IsOptional() @IsObject() expectedVersions?: Record<string, string | null>; @IsUUID() examinationId: string; @IsUUID() subjectId: string; @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => MarkItem) records: MarkItem[]; }
 
 @Controller('workspace')
 export class WorkspaceController {

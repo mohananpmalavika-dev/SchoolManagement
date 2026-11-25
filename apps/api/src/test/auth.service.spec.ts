@@ -211,7 +211,7 @@ describe('AuthService Security Suite', () => {
   });
 
   describe('refreshToken', () => {
-    it('should rotate access token when refresh token and tokenVersion match', async () => {
+    it('should issue access and refresh tokens when refresh token and tokenVersion match', async () => {
       jwt.verify.mockReturnValue({
         sub: mockUser.id,
         tenantId: mockUser.tenantId,
@@ -222,7 +222,16 @@ describe('AuthService Security Suite', () => {
 
       const result = await authService.refreshToken('valid_refresh_token');
 
-      expect(result).toHaveProperty('accessToken');
+      expect(result).toEqual({
+        accessToken: 'mock_token_access',
+        refreshToken: 'mock_token_refresh',
+        user: expect.objectContaining({ id: mockUser.id, tenantId: mockUser.tenantId }),
+      });
+      expect(jwt.verify).toHaveBeenCalledWith('valid_refresh_token', { secret: 'secret_for_JWT_REFRESH_SECRET' });
+      expect(jwt.sign).toHaveBeenCalledWith(
+        { sub: mockUser.id, tenantId: mockUser.tenantId, ver: 1, type: 'refresh' },
+        { secret: 'secret_for_JWT_REFRESH_SECRET', expiresIn: 604800 },
+      );
     });
 
     it('should throw UnauthorizedException if tokenVersion has been bumped (revoked session)', async () => {

@@ -65,6 +65,7 @@
     "test:db:compliance": "node scripts/test-compliance-database.mjs",
     "test:ui:academic-rollover": "node scripts/test-academic-rollover-ui.mjs",
     "test:push:worker": "node scripts/test-push-service-worker.mjs",
+    "test:auth:refresh": "node scripts/test-auth-refresh.cjs",
     "test:ui:push": "node scripts/test-push-notifications-ui.mjs",
     "push:keys": "node scripts/generate-web-push-keys.mjs",
     "test:db:school": "node scripts/test-school-workflows.mjs",

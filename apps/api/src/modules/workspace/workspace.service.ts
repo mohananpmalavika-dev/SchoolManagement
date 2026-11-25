@@ -1,6 +1,6 @@
 import { ParentEngagementNotificationsService } from '../parent-engagement-notifications/parent-engagement-notifications.service';
 import {ExaminationsService} from '../examinations/examinations.service';
-import {Injectable,BadRequestException,ForbiddenException,NotFoundException} from '@nestjs/common';
+import {Injectable,BadRequestException,ForbiddenException,NotFoundException,ConflictException} from '@nestjs/common';
 import {PrismaService} from '../../database/prisma.service';
 import {TenantService} from '../../database/tenant.service';
 import { FeesService } from '../fees/fees.service';
@@ -182,13 +182,29 @@ export class WorkspaceService {
   await this.authorizeClass(user,classId);if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw new BadRequestException('Choose a valid date');
   const tenantId=this.tenant();const [students,records]=await Promise.all([this.prisma.student.findMany({where:{tenantId,currentClassId:classId,status:'ACTIVE',deletedAt:null},orderBy:{firstName:'asc'}}),this.prisma.attendanceRecord.findMany({where:{tenantId,classId,date:new Date(date),period:1}})]);
   const approved=await this.prisma.absenceRequest.findMany({where:{tenantId,studentId:{in:students.map(s=>s.id)},status:'APPROVED',startDate:{lte:new Date(date)},endDate:{gte:new Date(date)}},select:{studentId:true}});
-  return students.map(s=>({id:s.id,name:s.firstName+' '+s.lastName,admissionNumber:s.admissionNumber,streamId:s.currentStreamId,status:records.find(r=>r.studentId===s.id)?.status||(approved.some(a=>a.studentId===s.id)?'EXCUSED':'')}));
+  return students.map(s=>({id:s.id,name:s.firstName+' '+s.lastName,admissionNumber:s.admissionNumber,streamId:s.currentStreamId,version:records.find(r=>r.studentId===s.id)?.updatedAt.toISOString()||null,status:records.find(r=>r.studentId===s.id)?.status||(approved.some(a=>a.studentId===s.id)?'EXCUSED':'')}));
+ }
+ private validateVersions(dto:any){
+  if(!dto.expectedVersions)return;
+  const expected=dto.expectedVersions;
+  if(Object.keys(expected).length!==dto.records.length||dto.records.some((r:any)=>!Object.prototype.hasOwnProperty.call(expected,r.studentId)||(expected[r.studentId]!==null&&(typeof expected[r.studentId]!=='string'||!Number.isFinite(Date.parse(expected[r.studentId]))))))throw new BadRequestException('Provide the saved version of every submitted record');
  }
  async saveRegister(user:any,dto:any){
   if(![...managers,...teacherRoles].includes(user.role))throw new ForbiddenException('Cannot save attendance');
   await this.authorizeClass(user,dto.classId);const roster=await this.register(user,dto.classId,dto.date);const ids=new Set(dto.records.map((r:any)=>r.studentId));
   if(ids.size!==dto.records.length||dto.records.some((r:any)=>!roster.some(s=>s.id===r.studentId)))throw new BadRequestException('Invalid or duplicate students');
-  const tenantId=this.tenant();await this.prisma.$transaction(dto.records.map((r:any)=>this.prisma.attendanceRecord.upsert({where:{tenantId_studentId_date_period:{tenantId,studentId:r.studentId,date:new Date(dto.date),period:1}},create:{tenantId,studentId:r.studentId,classId:dto.classId,streamId:roster.find(s=>s.id===r.studentId)?.streamId,date:new Date(dto.date),period:1,status:r.status,markedBy:user.userId},update:{classId:dto.classId,streamId:roster.find(s=>s.id===r.studentId)?.streamId,status:r.status,markedBy:user.userId}})));
+  const tenantId=this.tenant();this.validateVersions(dto);
+  try{await this.prisma.$transaction(async tx=>{
+   for(const r of dto.records){
+    const key={tenantId,studentId:r.studentId,date:new Date(dto.date),period:1};
+    const data={classId:dto.classId,streamId:roster.find(s=>s.id===r.studentId)?.streamId,status:r.status,markedBy:user.userId};
+    if(dto.expectedVersions){
+     const version=dto.expectedVersions[r.studentId];
+     if(version===null)await tx.attendanceRecord.create({data:{...key,...data}});
+     else if(!(await tx.attendanceRecord.updateMany({where:{...key,updatedAt:new Date(version)},data})).count)throw new ConflictException('Attendance changed since it was loaded. Review the saved register before resubmitting.');
+    }else await tx.attendanceRecord.upsert({where:{tenantId_studentId_date_period:key},create:{...key,...data},update:data});
+   }
+  });}catch(error:any){if(error.code==='P2002')throw new ConflictException('Attendance was recorded elsewhere. Review the saved register before resubmitting.');throw error;}
   const absent=await this.prisma.attendanceRecord.findMany({where:{tenantId,classId:dto.classId,date:new Date(dto.date),studentId:{in:dto.records.map((r:any)=>r.studentId)},status:'ABSENT'},select:{id:true}});for(const record of absent)await this.familyNotifications.sendAttendanceAlert(record.id);
   await this.audit(user,'ATTENDANCE_SAVED','class',dto.classId);return {saved:dto.records.length};
  }
@@ -196,13 +212,27 @@ export class WorkspaceService {
   this.staffRole(user);const exam=await this.prisma.examination.findFirst({where:{id,tenantId:this.tenant()},include:{subjects:true}});if(!exam||!exam.classId)throw new NotFoundException('Assessment not found');
   await this.authorizeClass(user,exam.classId);const subject=exam.subjects.find(s=>s.subjectId===subjectId);if(!subject)throw new BadRequestException('Subject is not part of this assessment');
   const [students,grades]=await Promise.all([this.prisma.student.findMany({where:{tenantId:this.tenant(),currentClassId:exam.classId,status:'ACTIVE',deletedAt:null},orderBy:{firstName:'asc'}}),this.prisma.grade.findMany({where:{tenantId:this.tenant(),examinationId:id,subjectId}})]);
-  return {totalMarks:subject.totalMarks,isPublished:exam.isPublished,rows:students.map(s=>({id:s.id,name:s.firstName+' '+s.lastName,admissionNumber:s.admissionNumber,score:grades.find(g=>g.studentId===s.id)?.score??''}))};
+  return {totalMarks:subject.totalMarks,isPublished:exam.isPublished,rows:students.map(s=>({id:s.id,name:s.firstName+' '+s.lastName,admissionNumber:s.admissionNumber,version:grades.find(g=>g.studentId===s.id)?.updatedAt.toISOString()||null,score:grades.find(g=>g.studentId===s.id)?.score??''}))};
  }
  async saveMarks(user:any,dto:any){
   if(![...managers,...teacherRoles].includes(user.role))throw new ForbiddenException('Cannot save grades');
   const book=await this.gradebook(user,dto.examinationId,dto.subjectId);if(book.isPublished)throw new BadRequestException('Published assessments are locked');
   const ids=new Set(dto.records.map((r:any)=>r.studentId));if(ids.size!==dto.records.length||dto.records.some((r:any)=>r.score>book.totalMarks||!book.rows.some(s=>s.id===r.studentId)))throw new BadRequestException('Invalid students or marks');
-  const tenantId=this.tenant();await this.prisma.$transaction(dto.records.map((r:any)=>{const percentage=r.score/book.totalMarks*100;const letterGrade=percentage>=91?'A1':percentage>=81?'A2':percentage>=71?'B1':percentage>=61?'B2':percentage>=51?'C1':percentage>=41?'C2':percentage>=33?'D':'E';const data={score:r.score,totalMarks:book.totalMarks,percentage,letterGrade,marks:r.score,grade:letterGrade,enteredBy:user.userId};return this.prisma.grade.upsert({where:{examinationId_studentId_subjectId:{examinationId:dto.examinationId,studentId:r.studentId,subjectId:dto.subjectId}},create:{tenantId,examinationId:dto.examinationId,studentId:r.studentId,subjectId:dto.subjectId,...data},update:data});}));
+  const tenantId=this.tenant();this.validateVersions(dto);
+  try{await this.prisma.$transaction(async tx=>{
+   if(dto.expectedVersions&&!(await tx.examination.updateMany({where:{id:dto.examinationId,tenantId,isPublished:false},data:{updatedAt:new Date()}})).count)throw new ConflictException('This assessment has been published. Its marks are locked.');
+   for(const r of dto.records){
+    const percentage=r.score/book.totalMarks*100;
+    const letterGrade=percentage>=91?'A1':percentage>=81?'A2':percentage>=71?'B1':percentage>=61?'B2':percentage>=51?'C1':percentage>=41?'C2':percentage>=33?'D':'E';
+    const key={examinationId:dto.examinationId,studentId:r.studentId,subjectId:dto.subjectId};
+    const data={score:r.score,totalMarks:book.totalMarks,percentage,letterGrade,marks:r.score,grade:letterGrade,enteredBy:user.userId};
+    if(dto.expectedVersions){
+     const version=dto.expectedVersions[r.studentId];
+     if(version===null)await tx.grade.create({data:{tenantId,...key,...data}});
+     else if(!(await tx.grade.updateMany({where:{tenantId,...key,updatedAt:new Date(version)},data})).count)throw new ConflictException('Marks changed since they were loaded. Review the saved gradebook before resubmitting.');
+    }else await tx.grade.upsert({where:{examinationId_studentId_subjectId:key},create:{tenantId,...key,...data},update:data});
+   }
+  });}catch(error:any){if(error.code==='P2002')throw new ConflictException('Marks were recorded elsewhere. Review the saved gradebook before resubmitting.');throw error;}
   await this.audit(user,'GRADES_SAVED','examination',dto.examinationId);return {saved:dto.records.length};
  }
  async submission(user:any,input:Record<string,unknown>,id?:string){

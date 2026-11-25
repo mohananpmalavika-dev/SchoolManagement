@@ -2865,6 +2865,23 @@ model TripPassenger {
   @@map("trip_passengers")
 }
 
+model OfflineWriteReceipt {
+  id          String   @id @default(uuid())
+  tenantId    String
+  userId      String
+  commandId   String
+  requestHash String
+  status      String
+  httpStatus  Int?
+  response    Json?
+  createdAt   DateTime @default(now())
+  completedAt DateTime?
+
+  @@unique([tenantId, userId, commandId])
+  @@index([tenantId, userId, createdAt])
+  @@map("offline_write_receipts")
+}
+
 model IssuedCertificate {
   id               String    @id @default(uuid())
   tenantId         String

@@ -124,7 +124,6 @@ export class AuthService {
       const payload = this.jwt.verify(token, { secret: this.config.getOrThrow('JWT_REFRESH_SECRET') }); if (payload.type !== 'refresh') throw new Error('Invalid token type');
       const user = await this.prisma.user.findUnique({ where: { id: payload.sub }, include: { tenant: true } });
       if (!user || !user.isActive || user.tokenVersion !== payload.ver || (user.role !== 'SUPER_ADMIN' && !['ACTIVE', 'TRIAL'].includes(user.tenant.status))) throw new Error('Session invalid');
-      return { accessToken: this.jwt.sign({ sub: user.id, tenantId: user.tenantId, ver: user.tokenVersion, type: 'access' }) };
       return this.issue(user);
     } catch { throw new UnauthorizedException('Session expired. Please sign in again.'); }
   }

@@ -1,32 +1,54 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
-import { clearSession } from './session';
+import { clearSession, readSessionItem, writeSessionItem, usesCookieAuth } from './session';
+import { prepareQueuedWrite, offlineHeaders, removeQueuedWrite, writeFailed, OfflineQueuedError, type QueuedWrite } from './offline-queue';
+type QueueRequest = InternalAxiosRequestConfig & { _retry?: boolean; _offlineCommand?: QueuedWrite };
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 export const apiClient = axios.create({ baseURL: API_URL ? `${API_URL.replace(/\/$/, '')}/api/v1` : '/api/v1', timeout: 30000, withCredentials: true, headers: { 'Content-Type': 'application/json' } });
-apiClient.interceptors.request.use(config => { if (typeof window !== 'undefined') { const token = localStorage.getItem('accessToken'); if (token) config.headers.Authorization = 'Bearer ' + token; } return config; });
+apiClient.interceptors.request.use(async config => {
+    if (typeof window !== 'undefined') {
+        if (!usesCookieAuth()) { const token = readSessionItem('accessToken'); if (token) config.headers.Authorization = 'Bearer ' + token; }
+        const request = config as QueueRequest;
+        if (!request._offlineCommand && !config.headers.has('X-Offline-Command-ID')) {
+            const row = await prepareQueuedWrite(config.url || '', config.method || 'get', config.data, config.headers.get('x-tenant-id') as string | undefined);
+            if (row) { request._offlineCommand = row; Object.entries(offlineHeaders(row)).forEach(([key, value]) => config.headers.set(key, value)); }
+        }
+    }
+    return config;
+});
 let refresh: Promise<string> | null = null;
-apiClient.interceptors.response.use(response => {
+apiClient.interceptors.response.use(async response => {
+    const command = (response.config as QueueRequest)._offlineCommand;
+    if (command) await removeQueuedWrite(command.id).catch(() => undefined);
     if (response.data?.success === true && 'data' in response.data) response.data = response.data.data;
     return response;
 }, async (error: AxiosError<any>) => {
-    const request = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
+    const request = error.config as QueueRequest | undefined;
     if (error.response?.data?.error?.message) error.response.data.message = error.response.data.error.message;
     if (typeof window !== 'undefined' && error.response?.status === 401 && request && !request._retry && !['/auth/login', '/auth/refresh', '/auth/mfa/verify-login'].includes(request.url || '') && !request.url?.startsWith('/auth/password-reset/')) {
-        request._retry = true; const token = localStorage.getItem('refreshToken');
+        request._retry = true;
+        const cookieAuth = usesCookieAuth();
+        const token = cookieAuth ? null : readSessionItem('refreshToken');
         try {
-            refresh ||= axios.post((apiClient.defaults.baseURL || '/api') + '/auth/refresh', token ? { refreshToken: token } : {}, { withCredentials: true, timeout: 15000 }).then(res => {
+            refresh ||= axios.post((apiClient.defaults.baseURL || '/api/v1') + '/auth/refresh', token ? { refreshToken: token } : {}, { withCredentials: true, timeout: 15000 }).then(res => {
                 const data = res.data?.data || res.data;
-                if (data?.accessToken && localStorage.getItem('accessToken')) localStorage.setItem('accessToken', data.accessToken);
-                if (data?.refreshToken && localStorage.getItem('refreshToken')) localStorage.setItem('refreshToken', data.refreshToken);
+                if (!cookieAuth) {
+                    if (data?.accessToken) writeSessionItem('accessToken', data.accessToken);
+                    if (data?.refreshToken) writeSessionItem('refreshToken', data.refreshToken);
+                }
                 return (data?.accessToken || '') as string;
             }).finally(() => { refresh = null; });
             const newToken = await refresh;
-            if (newToken && localStorage.getItem('accessToken')) request.headers.Authorization = 'Bearer ' + newToken;
+            if (newToken && !cookieAuth) request.headers.Authorization = 'Bearer ' + newToken;
             return apiClient(request);
         } catch {
             clearSession();
             const isPublic = typeof window !== 'undefined' && (['/', '/login', '/register', '/reset-password', '/verify-email'].includes(window.location.pathname) || window.location.pathname.startsWith('/admissions/') || window.location.pathname.startsWith('/school-public/'));
             if (!isPublic && typeof window !== 'undefined') window.location.assign('/login');
         }
+    }
+    if (request?._offlineCommand) {
+        await writeFailed(request._offlineCommand, error.response?.status, error.response?.data?.message).catch(() => undefined);
+        if (!error.response) return Promise.reject(new OfflineQueuedError());
     }
     return Promise.reject(error);
 });

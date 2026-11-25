@@ -1,5 +1,6 @@
 import { validateEnvironment } from './config/environment';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { OfflineWriteInterceptor } from './common/interceptors/offline-write.interceptor';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
@@ -46,6 +47,7 @@ import { OperationsHealthService } from './operations-health.service';
 import { OperationsHealthController } from './operations-health.controller';
 import { RedisService } from './common/services/redis.service';
 import { OperationsModule } from './modules/operations/operations.module';
+import { CertificatesModule } from './modules/certificates/certificates.module';
 import { PreschoolModule } from './modules/preschool/preschool.module';
 import { PushModule } from './modules/push/push.module';
 
@@ -89,6 +91,7 @@ import { PushModule } from './modules/push/push.module';
     AuthModule,
     WorkspaceModule,
     OperationsModule,
+    CertificatesModule,
     PreschoolModule,
     PushModule,
     PlatformModule,
@@ -127,6 +130,7 @@ import { PushModule } from './modules/push/push.module';
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: PortalScopeGuard },
+    { provide: APP_INTERCEPTOR, useClass: OfflineWriteInterceptor },
   ],
 })
 export class AppModule implements NestModule {

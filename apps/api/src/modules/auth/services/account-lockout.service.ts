@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { RedisService } from '../../../common/services/redis.service';
 import { PrismaService } from '../../../database/prisma.service';
+import { EmailService } from '../../../common/services/email.service';
 
 /**
  * Account Lockout Configuration
@@ -53,6 +54,7 @@ export class AccountLockoutService {
     private readonly redis: RedisService,
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
+    private readonly emailService: EmailService,
   ) {
     this.config = {
       maxAttempts: this.configService.get('AUTH_MAX_ATTEMPTS', 5),
@@ -149,15 +151,17 @@ export class AccountLockoutService {
     if (attempts >= this.config.maxAttempts) {
       // Lock the account
       const lockoutDurationSeconds = this.config.lockoutDurationMinutes * 60;
-      await this.redis.set(
+      const acquired = await client.set(
         lockoutKey,
         JSON.stringify({
           lockedAt: new Date().toISOString(),
           attempts,
           userId,
         }),
-        lockoutDurationSeconds
+        'EX', lockoutDurationSeconds, 'NX'
       );
+      // Only the request which creates the lock sends an alert; retries must not extend it.
+      if (acquired !== 'OK') return true;
 
       // Clear attempts counter
       await this.redis.del(attemptsKey);
@@ -174,8 +178,7 @@ export class AccountLockoutService {
         userId,
       });
 
-      // TODO: Send email notification (requires email service)
-      // await this.sendLockoutNotification(email);
+      await this.sendLockoutNotification(email);
 
       return true;
     }
@@ -188,6 +191,23 @@ export class AccountLockoutService {
     });
 
     return false;
+  }
+
+  private async sendLockoutNotification(email: string): Promise<void> {
+    try {
+      const users = await this.prisma.user.findMany({
+        where: { email: email.trim().toLowerCase(), isActive: true },
+        select: { email: true, firstName: true, lastName: true }, take: 2,
+      });
+      if (users.length !== 1) return;
+      const user = users[0];
+      const delivered = await this.emailService.sendAccountLocked(
+        user.email, [user.firstName, user.lastName].filter(Boolean).join(' '), this.config.lockoutDurationMinutes,
+      );
+      if (!delivered) this.logger.warn('Account-lock notification delivery was unavailable');
+    } catch {
+      this.logger.warn('Account-lock notification delivery failed; the lock remains enforced');
+    }
   }
 
   /**

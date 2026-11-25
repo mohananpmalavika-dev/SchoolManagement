@@ -5,11 +5,9 @@ import { CommunicationsService } from './communications.service';
 import { WhatsAppModule } from './whatsapp/whatsapp.module';
 
 @Module({
-  imports: [ConfigModule],
   imports: [ConfigModule, WhatsAppModule],
   controllers: [CommunicationsController],
   providers: [CommunicationsService],
-  exports: [CommunicationsService],
   exports: [CommunicationsService, WhatsAppModule],
 })
 export class CommunicationsModule { }

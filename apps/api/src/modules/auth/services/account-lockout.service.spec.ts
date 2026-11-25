@@ -3,8 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { AccountLockoutService } from './account-lockout.service';
 import { RedisService } from '../../../common/services/redis.service';
 import { PrismaService } from '../../../database/prisma.service';
+import { EmailService } from '../../../common/services/email.service';
 
 describe('AccountLockoutService', () => {
+  const mockEmailService = { sendAccountLocked: jest.fn().mockResolvedValue(true) };
   let service: AccountLockoutService;
   let redisService: RedisService;
   let prismaService: PrismaService;
@@ -32,6 +34,7 @@ describe('AccountLockoutService', () => {
   const mockPrismaService = {
     user: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
     },
     $executeRaw: jest.fn(),
   };
@@ -49,6 +52,8 @@ describe('AccountLockoutService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockRedisClient.set.mockResolvedValue('OK');
+    mockPrismaService.user.findMany.mockResolvedValue([]);
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -56,6 +61,7 @@ describe('AccountLockoutService', () => {
         { provide: RedisService, useValue: mockRedisService },
         { provide: PrismaService, useValue: mockPrismaService },
         { provide: ConfigService, useValue: mockConfigService },
+        { provide: EmailService, useValue: mockEmailService },
       ],
     }).compile();
 
@@ -138,10 +144,10 @@ describe('AccountLockoutService', () => {
       const isLocked = await service.recordFailedAttempt('test@example.com', 'user-123');
 
       expect(isLocked).toBe(true);
-      expect(mockRedisService.set).toHaveBeenCalledWith(
+      expect(mockRedisClient.set).toHaveBeenCalledWith(
         'auth:lockout:test@example.com',
         expect.any(String),
-        900 // 15 minutes
+        'EX', 900, 'NX'
       );
       expect(mockRedisService.del).toHaveBeenCalledWith('auth:attempts:test@example.com');
     });
