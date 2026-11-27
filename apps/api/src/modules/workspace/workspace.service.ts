@@ -43,7 +43,7 @@ export class WorkspaceService {
   const student=await this.authorizeStudent(user,id);const tenantId=this.tenant();
   const [invoices,payments,attendance,grades,reportCards,events]=await Promise.all([
    this.prisma.invoice.findMany({where:{tenantId,studentId:id},orderBy:{createdAt:'desc'},include:{term:true}}),
-   this.prisma.payment.findMany({where:{tenantId,invoice:{studentId:id},status:'COMPLETED'},orderBy:{paymentDate:'desc'}}),
+   this.prisma.payment.findMany({where:{tenantId,invoice:{studentId:id},status:{in:['COMPLETED','REFUNDED']}},orderBy:{paymentDate:'desc'}}),
    this.prisma.attendanceRecord.findMany({where:{tenantId,studentId:id},orderBy:{date:'desc'},take:365}),
    this.prisma.grade.findMany({where:{tenantId,studentId:id,...(user.role==='PARENT'?{examination:{isPublished:true}}:{})},include:{subject:true,examination:true},orderBy:{createdAt:'desc'}}),
    this.prisma.reportCard.findMany({where:{tenantId,studentId:id,...(user.role==='PARENT'?{status:'PUBLISHED'}:{})},include:{term:true},orderBy:{createdAt:'desc'}}),
@@ -136,7 +136,7 @@ export class WorkspaceService {
    const model=(tx as any)[spec.model];return id?model.update({where:{id,tenantId},data}):model.create({data:{...data,tenantId}});
   });
   else if(resource==='report-cards')result=await this.exams.generateReportCard(data as any,user.userId);
-  else if(resource==='invoices'){const {studentId,termId,description,amount,dueDate}=data;result=await this.fees.createInvoice({studentId,termId,items:[{description,amount,feeCategory:FeeCategory.TUITION}],dueDate:dueDate?.toISOString()});}
+  else if(resource==='invoices'){const {studentId,termId,description,amount,dueDate}=data;result=await this.fees.createInvoice({studentId,termId,items:[{description,amount,feeCategory:FeeCategory.TUITION}],dueDate:dueDate?.toISOString()},user.userId);}
   else if(resource==='payments')result=await this.fees.recordPayment({...data,paymentDate:data.paymentDate?.toISOString()} as any,user.userId);
   else if(resource==='timetable')result=await this.timetable.createEntry(data as any);
   else if(resource==='examinations'){const {subjectId,totalMarks,...exam}=data;result=await this.prisma.examination.create({data:{...exam,tenantId,subjects:{create:{subjectId,totalMarks}}} as any});}

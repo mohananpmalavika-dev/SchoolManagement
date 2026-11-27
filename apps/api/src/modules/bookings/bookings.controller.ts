@@ -15,9 +15,11 @@ import { CreateAvailabilityDto, UpdateAvailabilityDto } from './dto/create-avail
 import { CreateBookingDto, BookingStatus } from './dto/create-booking.dto';
 import { UpdateBookingDto, CancelBookingDto } from './dto/update-booking.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { PortalScope } from '../../common/decorators/portal-scope.decorator';
 import { UserRole } from '@krypton/types';
 
 @Controller('bookings')
+@PortalScope('school')
 @Roles(UserRole.TEACHER, UserRole.CLASS_TEACHER, UserRole.EXAM_OFFICER, UserRole.PRINCIPAL, UserRole.SCHOOL_ADMIN, UserRole.PARENT)
 export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}

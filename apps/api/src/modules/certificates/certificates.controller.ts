@@ -4,6 +4,7 @@ import { IsIn, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
 import { CertificatesService } from './certificates.service';
+import { PortalScope } from '../../common/decorators/portal-scope.decorator';
 
 export class IssueCertificateDto {
   @IsUUID() studentId: string;
@@ -17,6 +18,7 @@ export class RevokeCertificateDto {
 
 @ApiTags('certificates')
 @Controller('certificates')
+@PortalScope('school')
 export class CertificatesController {
   constructor(private readonly certificates: CertificatesService) {}
 

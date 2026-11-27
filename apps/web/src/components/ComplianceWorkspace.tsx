@@ -10,6 +10,7 @@ import { ProtectedRoute } from './ProtectedRoute';
 import { Button } from './ui';
 import { ManualBoardRecords } from './compliance/ManualBoardRecords';
 import { ReportFigures } from './compliance/ReportFigures';
+import { PortalMappings, type MappingCatalog } from './compliance/PortalMappings';
 
 const managers = ['SCHOOL_OWNER', 'PRINCIPAL', 'SCHOOL_ADMIN'];
 const root = '/government/compliance';
@@ -55,6 +56,7 @@ function Workspace() {
     [rows, setRows] = useState<Row[]>([]),
     [options, setOptions] = useState<any>(null),
     [stats, setStats] = useState<any>(null);
+  const [mappingCatalog, setMappingCatalog] = useState<MappingCatalog | null>(null), [mappingId, setMappingId] = useState('');
   const [detail, setDetail] = useState<Row | null>(null),
     [checklists, setChecklists] = useState<any[]>([]),
     [alerts, setAlerts] = useState<any[]>([]),
@@ -107,6 +109,7 @@ function Workspace() {
       'alerts',
       'audits',
       'audit-trail',
+      'portal-mappings',
     ];
     const results = await Promise.all(paths.map((path) => apiClient.get(root + '/' + path)));
     setOptions(results[0].data);
@@ -116,6 +119,7 @@ function Workspace() {
     setAlerts(results[4].data);
     setAudits(results[5].data);
     setLedger(results[6].data);
+    if (results[7].data?.targets) setMappingCatalog(results[7].data);
     if (id) setDetail((await apiClient.get(root + '/reports/' + encodeURIComponent(id))).data);
   }, []);
   useEffect(() => {
@@ -139,9 +143,11 @@ function Workspace() {
       await work();
       await refresh(id);
       setNotice(message);
+      return true;
     } catch (err: any) {
       setError(messageFor(err));
       if (err.response?.data?.validation) setValidation(err.response.data.validation);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -150,6 +156,7 @@ function Workspace() {
     setError('');
     setValidation(null);
     setTemplate('SCHOOL_REPORT');
+    setMappingId('');
     setNotes('');
     setExportId('');
     setConfirmed(false);
@@ -217,6 +224,7 @@ function Workspace() {
       const { data } = await apiClient.post(root + '/portal-export', {
         reportId: detail.id,
         templateId: template,
+        ...(mappingId ? { mappingId } : {}),
         format,
       });
       setValidation(data.validation);
@@ -256,7 +264,7 @@ function Workspace() {
         </div>
       )}
       <div className="flex flex-wrap gap-2 my-5" aria-label="Reporting sections">
-        {['Reports', 'Board records', 'Checklists', 'Audits', 'Alerts', 'Evidence'].map((name) => (
+        {['Reports', 'Portal mappings', 'Board records', 'Checklists', 'Audits', 'Alerts', 'Evidence'].map((name) => (
           <Button
             key={name}
             variant={tab === name ? 'primary' : 'outline'}
@@ -528,6 +536,7 @@ function Workspace() {
                       value={template}
                       onChange={(e) => {
                         setTemplate(e.target.value);
+                        setMappingId('');
                         setValidation(null);
                       }}
                     >
@@ -538,6 +547,7 @@ function Workspace() {
                       ))}
                     </select>
                   </Field>
+                  {template !== 'SCHOOL_REPORT' && <Field id="portal-mapping" title="Reviewed portal mapping"><select id="portal-mapping" value={mappingId} disabled={busy} onChange={e => { setMappingId(e.target.value); setValidation(null); }}><option value="">Preparation columns — compare manually</option>{(mappingCatalog?.mappings || []).filter(m => m.templateId === template && m.status === 'APPROVED').map(m => <option key={m.id} value={m.id}>{m.name} · {m.officialVersion} · revision {m.revision} · through {m.validUntil.slice(0, 10)}</option>)}</select><p className="text-sm text-gray-600">Configure and independently review current layouts in Portal mappings. Expired or retired mappings cannot be used.</p></Field>}
                   <div className="flex flex-wrap gap-2">
                     <Button
                       variant="outline"
@@ -548,7 +558,7 @@ function Workspace() {
                             setValidation(
                               (
                                 await apiClient.get(root + `/reports/${detail.id}/validation`, {
-                                  params: { templateId: template },
+                                  params: { templateId: template, ...(mappingId ? { mappingId } : {}) },
                                 })
                               ).data
                             ),
@@ -761,6 +771,7 @@ function Workspace() {
           )}
         </div>
       )}
+      {tab === 'Portal mappings' && <PortalMappings catalog={mappingCatalog} busy={busy} userId={user?.id} onCreate={dto => run(() => apiClient.post(root + '/portal-mappings', dto), 'Mapping revision saved. Another manager must review it.')} onReview={(id, dto) => run(() => apiClient.post(root + `/portal-mappings/${id}/review`, dto), 'Mapping review recorded.')} />}
       {tab === 'Board records' && (
         <ManualBoardRecords
           students={options?.students || []}

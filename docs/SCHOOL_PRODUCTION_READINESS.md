@@ -1,14 +1,28 @@
-# School release readiness — 17 November 2026
+# School release readiness — dated implementation evidence
+
+Current release gates, scope and deployment inputs are maintained in [Deployment acceptance — 27 November 2026](DEPLOYMENT_ACCEPTANCE.md). Earlier dated results below are retained as evidence for their stated scope; they are not live production sign-off.
 
 ## 20 November follow-up: durable school modules
+
+### Finance follow-up — 26 November 2026
+
+The school finance workspace now uses tenant-scoped PostgreSQL records. New fee invoices and verified receipts post balanced journals in the same transaction as their balances. Credit notes reduce unpaid debt and fee income; recording a completed refund reduces net paid fees and reopens debt. A refunded charge that is also waived needs a credit note. Family totals subtract credits and refunds rather than counting concessions as collected money.
+
+Payroll approval accrues gross salary expense, net salary payable and deductions payable for the payroll period. Bank details require a different manager's review of the current revision before exporting a generic bank CSV. Recording a confirmed full-batch bank payment clears net salary payable and marks the run/payslips paid. Bank transfers, provider refunds and statutory remittances are performed externally; these endpoints do not initiate transfers or call a provider refund API. Match each bank's upload template before using the generic CSV.
+
+Expenses support draft review, posting and audited voids. Manual journals support reversals; posted headers and lines cannot be edited, deleted or appended to. Bank statements accept signed transaction amounts, allow matching only to the same school/account/period/amount, and require all bank entries plus opening and closing balances to agree before closing. Closed bank periods reject backdated bank movements. Incorrect open statement imports can be cancelled, retaining their audit history, and replaced under a new reference.
+
+Before enabling the workspace in an existing deployment, run `pnpm db:deploy` and `pnpm db:generate`, restart the API, then use **Import existing billing & payroll**. Importing again does not duplicate postings. Import before the first bank closure; legacy refunded receipts without an auditable refund amount require review. Normal receipts/refunds use the default cash or school-bank ledger; additional bank ledgers can be created for expenses, journals and payroll. Amounts are integer paise, with a maximum of 2,147,483,647 per journal line. Finance lists show bounded recent records; the ledger supports date/account filters and pagination.
+
+Verification commands: `pnpm test:db:finance` requires `FINANCE_TEST_DATABASE_URL` pointing to a migrated disposable database ending in `_test`; `pnpm test:ui:finance` uses `UI_BASE_URL` (default `http://localhost:3192`). The database suite exercises real Nest authentication, validation, role guards, tenant scoping, concurrent adjustments, immutable balanced postings, payroll and reconciliation. Browser checks use mocked API responses for forms, error recovery, role controls and mobile layout. Immutable financial fixtures remain in the disposable test database.
 
 The mounted school pages use authenticated database services. The unused browser-local admission, finance/payroll, substitution, smart-attendance, PTM, transport and portfolio clients and their preview component trees have now been removed. The separate in-memory AdmissionsModule and public sample TransportModule have also been removed from the API application. A preview-contract test suite has been replaced by real PostgreSQL workflow coverage.
 
 | Workflow | Supported saved implementation |
 |---|---|
 | Admissions | Staff `/operations/admissions`; public applications and private tracking through `/school-public` |
-| Payroll | `/hrms` staff linking, salary assignments, reviewed payroll drafts, approval and payslip access; see [HR repair status](HRMS_REPAIR_STATUS.md) |
-| Fees and finance | `/workspace` invoices/payment records and `/payments-gateway`; only verified collections affect the ledger |
+| Payroll | `/hrms` preparation and independent approval; `/finance` salary accrual, verified employee bank details, bank CSV export and confirmed payment recording; paid payslips remain accessible |
+| Fees and finance | `/school/finance` and `/finance` connect fee invoices/receipts, credit notes, completed refunds, journal entries, expense posting, trial balance and bank statement reconciliation |
 | Substitution | `/operations/substitutions`, using actual timetable entries and active staff with conflict checks |
 | Smart attendance | `/check-in` signed rotating classroom codes, `/operations/absences` family requests and HR staff punching |
 | PTM | `/bookings` and `/parent-portal/bookings`, saved availability, reservations, confirmation and meeting notes/provider links |
@@ -128,7 +142,7 @@ Use the [production operations runbook](../ops/RUNBOOK.md) for HTTPS, first admi
 | Background Web Push | [Implemented for browsers/PWAs](BACKGROUND_PUSH_NOTIFICATIONS.md), using durable inbox logs, subscriptions and an API worker. Deploy the push migration, configure stable VAPID keys, serve HTTPS and complete real-device acceptance with the app closed. Provider acceptance alone does not establish device receipt. |
 | Driver-phone GPS | HTTPS and real phone permission/location testing. The driver keeps the trip page open; mobile operating systems may suspend background browser GPS. ETA is a labelled straight-line estimate, not traffic routing. |
 | CCTV | Provider is undecided. Connect and validate the secure gateway contract in [PRESCHOOL_IMPLEMENTATION.md](PRESCHOOL_IMPLEMENTATION.md), including class mapping, consent, expiry and failure behavior. |
-| Government submissions | No authorized official API adapter is configured. Use reviewed exports and the official portal. Any records created by earlier preview versions must be checked against official records; this release does not delete historical data or turn sample identifiers into verified identifiers. |
+| Government submissions | Configure current versioned portal layouts in Government reporting → Portal mappings and obtain separate-manager review. Mapped exports validate required fields and retain exact revision evidence. Authorized direct API contracts/access, unsupported official data and actual portal submission remain external; no official identifiers or acceptance are simulated. See [Government reporting](GOVERNMENT_REPORTING.md). |
 | Built-in calls and shared board | Apply the live collaboration migration, configure HTTPS and a coturn-compatible TURN shared secret/URLs, then verify calling and screen sharing across separate networks and supported mobile browsers. The local two-browser test uses synthetic devices with real media transport; it does not certify a deployed relay. [Operational details](LIVE_COLLABORATION.md). |
 | AI assistance | Built-in templates are labelled and teacher-reviewed. External generation needs a configured provider and school acceptance. AI suggestions do not automatically publish official assessment decisions. |
 | Disaster recovery | Rehearse the real production backup and restore to an isolated environment, retain encryption keys separately, configure off-site storage and monitor failures. The local fixture restore does not replace that rehearsal. |

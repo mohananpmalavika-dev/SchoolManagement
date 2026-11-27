@@ -15,6 +15,7 @@ import { BehaviorService } from '../behavior/behavior.service';
 import { HomeworkService } from '../homework/homework.service';
 import { BookingsService } from '../bookings/bookings.service';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { PortalScope } from '../../common/decorators/portal-scope.decorator';
 import { UserRole } from '@krypton/types';
 import { QueryActivitiesDto } from '../activity-feed/dto/query-activities.dto';
 import { QueryMediaDto } from '../media/dto/query-media.dto';
@@ -24,6 +25,7 @@ import { CreateBookingDto } from '../bookings/dto/create-booking.dto';
 import { CancelBookingDto } from '../bookings/dto/update-booking.dto';
 
 @Controller('parent-portal')
+@PortalScope('school')
 @Roles(UserRole.PARENT)
 export class ParentPortalController {
   constructor(

@@ -307,33 +307,11 @@ export class AccountLockoutService {
         select: { id: true, tenantId: true },
       });
 
-      // Create audit log entry
-      // Note: This assumes an AuditLog or SecurityEvent table exists
-      // If not, this can be added to the Prisma schema
-      await this.prisma.$executeRaw`
-        INSERT INTO audit_logs (
-          user_id,
-          tenant_id,
-          event_type,
-          event_data,
-          ip_address,
-          user_agent,
-          created_at
-        ) VALUES (
-          ${user?.id || null},
-          ${user?.tenantId || null},
-          ${eventType},
-          ${JSON.stringify(metadata)}::jsonb,
-          NULL,
-          NULL,
-          NOW()
-        )
-        ON CONFLICT DO NOTHING
-      `.catch((error) => {
-        // Silently fail if audit_logs table doesn't exist yet
-        // This will be created in Phase 1 security audit
-        this.logger.debug(`Audit log insert failed (table may not exist): ${error.message}`);
-      });
+      if (!user) return;
+      await this.prisma.auditLog.create({ data: {
+        tenantId: user.tenantId, userId: user.id, action: eventType,
+        entityType: 'authentication', entityId: user.id, changes: metadata,
+      } });
     } catch (error: any) {
       this.logger.error(`Failed to log security event: ${error.message}`);
       // Don't throw - logging failure shouldn't break authentication

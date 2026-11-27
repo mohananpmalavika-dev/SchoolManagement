@@ -15,6 +15,7 @@ import { RecordPaymentDto } from './dto/record-payment.dto';
 import { QueryInvoicesDto } from './dto/query-invoices.dto';
 import { GenerateInvoicesDto } from './dto/generate-invoices.dto';
 import { formatCurrency } from '@krypton/utils';
+import { defaultAccounts, lockFinance, postInvoice, postJournal, postPayment } from '../finance/finance-posting';
 
 @Injectable()
 export class FeesService {
@@ -155,7 +156,7 @@ export class FeesService {
 
   // ==================== INVOICES ====================
 
-  async createInvoice(dto: CreateInvoiceDto) {
+  async createInvoice(dto: CreateInvoiceDto, userId?: string) {
     const tenantId = this.tenantService.requireTenantContext();
 
     // Validate student exists
@@ -177,6 +178,7 @@ export class FeesService {
     }
 
     return this.prisma.$transaction(async tx => {
+    await lockFinance(tx, tenantId);
     // Serialize billing for a pupil. Concurrent generation must not create two
     // active invoices for the same term, even on separate application instances.
     const billedStudent = await tx.student.update({ where: { id: dto.studentId, tenantId }, data: { updatedAt: new Date() }, include: { currentClass: true } });
@@ -239,11 +241,12 @@ export class FeesService {
       },
     });
 
+    await postInvoice(tx, tenantId, invoice, userId);
     return invoice;
     });
   }
 
-  async generateInvoices(dto: GenerateInvoicesDto) {
+  async generateInvoices(dto: GenerateInvoicesDto, userId?: string) {
     const tenantId = this.tenantService.requireTenantContext();
 
     // Get fee structure
@@ -316,7 +319,7 @@ export class FeesService {
           termId: feeStructure.termId,
           items,
           dueDate: dto.dueDate,
-        });
+        }, userId);
 
         results.created++;
       } catch (error: any) {
@@ -430,18 +433,27 @@ export class FeesService {
     return invoice;
   }
 
-  async cancelInvoice(id: string) {
+  async cancelInvoice(id: string, userId?: string) {
     const tenantId = this.tenantService.requireTenantContext();
-
-    await this.findOneInvoice(id);
+    return this.prisma.$transaction(async tx => {
+    await lockFinance(tx, tenantId);
+    const invoice = await tx.invoice.findFirst({ where: { id, tenantId } });
+    if (!invoice) throw new NotFoundException('Invoice not found');
+    if (invoice.status === 'CANCELLED') return invoice;
+    if (invoice.creditedAmount || await tx.payment.count({ where: { invoiceId: id, tenantId } })) throw new BadRequestException('Cannot cancel an invoice with receipts or credit notes');
     // This predicate is evaluated after acquiring the same row lock as payment
     // posting; a payment racing cancellation can never leave a cancelled receipt.
-    const changed = await this.prisma.invoice.updateMany({
+    const changed = await tx.invoice.updateMany({
       where: { id, tenantId, paidAmount: 0, status: { in: ['PENDING', 'OVERDUE', 'CANCELLED'] } },
       data: { status: 'CANCELLED' },
     });
     if (!changed.count) throw new BadRequestException('Cannot cancel invoice with payments');
-    return this.findOneInvoice(id);
+    await postInvoice(tx, tenantId, invoice, userId);
+    const a = await defaultAccounts(tx, tenantId);
+    await postJournal(tx, tenantId, { source: 'INVOICE_CANCEL', sourceId: id, reference: invoice.invoiceNumber, description: 'Cancelled fee invoice', postingDate: new Date(), createdBy: userId,
+      lines: [{ accountId: a['4000'], debit: invoice.totalAmount, credit: 0 }, { accountId: a['1100'], debit: 0, credit: invoice.totalAmount }] });
+    return tx.invoice.findFirstOrThrow({ where: { id, tenantId } });
+    });
   }
 
   // ==================== PAYMENTS ====================
@@ -451,30 +463,39 @@ export class FeesService {
     if (!Number.isSafeInteger(dto.amount) || dto.amount <= 0) throw new BadRequestException('Amount must be positive minor units');
     const existing = await (transaction || this.prisma).payment.findFirst({where:{tenantId,reference:dto.reference}});
     if(existing){
-      if(existing.invoiceId===dto.invoiceId&&existing.amount===dto.amount&&existing.status==='COMPLETED')return existing;
+      if(existing.invoiceId===dto.invoiceId&&existing.amount===dto.amount&&['COMPLETED','REFUNDED'].includes(existing.status))return existing;
       throw new ConflictException('Payment reference is already in use');
     }
     try {
       const apply = async (tx: Prisma.TransactionClient) => {
+        await lockFinance(tx, tenantId);
+        const posted = await tx.payment.findFirst({ where: { tenantId, reference: dto.reference } });
+        if (posted) {
+          if (posted.invoiceId === dto.invoiceId && posted.amount === dto.amount && ['COMPLETED', 'REFUNDED'].includes(posted.status)) return posted;
+          throw new ConflictException('Payment reference is already in use');
+        }
         // The conditional decrement obtains the invoice row lock and prevents concurrent overpayments.
         const changed=await tx.invoice.updateMany({where:{id:dto.invoiceId,tenantId,status:{in:['PENDING','PARTIALLY_PAID','OVERDUE']},balanceAmount:{gte:dto.amount}},data:{paidAmount:{increment:dto.amount},balanceAmount:{decrement:dto.amount}}});
         if(!changed.count){
           // A simultaneous retry may have completed while this request waited
           // on the invoice lock. Return that receipt without applying it twice.
           const retry = await tx.payment.findFirst({where:{tenantId,reference:dto.reference}});
-          if(retry?.invoiceId===dto.invoiceId&&retry.amount===dto.amount&&retry.status==='COMPLETED')return retry;
+          if(retry?.invoiceId===dto.invoiceId&&retry.amount===dto.amount&&['COMPLETED','REFUNDED'].includes(retry.status))return retry;
           throw new BadRequestException('Invoice unavailable or payment exceeds the remaining balance');
         }
         const invoice=await tx.invoice.findFirstOrThrow({where:{id:dto.invoiceId,tenantId}});
         await tx.invoice.update({where:{id:invoice.id,tenantId},data:{status:invoice.balanceAmount===0?'PAID':'PARTIALLY_PAID'}});
-        return tx.payment.create({data:{tenantId,invoiceId:dto.invoiceId,amount:dto.amount,paymentMethod:dto.paymentMethod,reference:dto.reference,status:'COMPLETED',paymentDate:dto.paymentDate?new Date(dto.paymentDate):new Date(),receiptNumber:'RCT-'+randomUUID().slice(0,12).toUpperCase(),receiptIssued:true,receiptIssuedAt:new Date(),notes:dto.notes,processedBy:userId}});
+        const payment = await tx.payment.create({data:{tenantId,invoiceId:dto.invoiceId,amount:dto.amount,paymentMethod:dto.paymentMethod,reference:dto.reference,status:'COMPLETED',paymentDate:dto.paymentDate?new Date(dto.paymentDate):new Date(),receiptNumber:'RCT-'+randomUUID().slice(0,12).toUpperCase(),receiptIssued:true,receiptIssuedAt:new Date(),notes:dto.notes,processedBy:userId}});
+        await postInvoice(tx, tenantId, invoice, userId);
+        await postPayment(tx, tenantId, payment, userId);
+        return payment;
       };
       return transaction ? await apply(transaction) : await this.prisma.$transaction(apply);
     }catch(error:any){
       if(transaction) throw error;
       if(error.code==='P2002'){
         const duplicate=await this.prisma.payment.findFirst({where:{tenantId,reference:dto.reference}});
-        if(duplicate?.invoiceId===dto.invoiceId&&duplicate.amount===dto.amount&&duplicate.status==='COMPLETED')return duplicate;
+        if(duplicate?.invoiceId===dto.invoiceId&&duplicate.amount===dto.amount&&['COMPLETED','REFUNDED'].includes(duplicate.status))return duplicate;
         throw new ConflictException('Payment reference is already in use');
       }
       throw error;
@@ -562,7 +583,7 @@ export class FeesService {
       }),
       this.prisma.invoice.aggregate({
         where: { ...where, status: { not: 'CANCELLED' } },
-        _sum: { totalAmount: true },
+        _sum: { totalAmount: true, creditedAmount: true },
       }),
       this.prisma.invoice.aggregate({
         where: { ...where, status: { not: 'CANCELLED' } },
@@ -576,7 +597,8 @@ export class FeesService {
       }),
     ]);
 
-    const expected = totalExpected._sum.totalAmount || 0;
+    const credited = totalExpected._sum.creditedAmount || 0;
+    const expected = (totalExpected._sum.totalAmount || 0) - credited;
     const collected = totalCollected._sum.paidAmount || 0;
     const outstanding = expected - collected;
     const collectionRate = expected > 0 ? (collected / expected) * 100 : 0;
@@ -584,6 +606,7 @@ export class FeesService {
     return {
       totalInvoices: invoices,
       totalExpected: expected,
+      totalCredited: credited,
       totalCollected: collected,
       outstanding,
       collectionRate: Math.round(collectionRate * 100) / 100,

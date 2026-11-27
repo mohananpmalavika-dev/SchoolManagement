@@ -63,6 +63,7 @@ import {
 } from './hrms.engine';
 import { hrMasterSpecs, parseHrMaster } from './hrms-masters';
 import { assertHrPeriodWritable } from './hrms-period';
+import { postPayroll } from '../finance/finance-posting';
 import { assertExitClearances, exitSnapshot } from './hrms-exit';
 import {
   leaveCharge,
@@ -1967,6 +1968,7 @@ export class HrmsService {
         data: { status: 'LOCKED' },
       });
       await this.audit(db, u, 'PAYROLL_APPROVED', id);
+      await postPayroll(db, tenantId, run, u.userId);
       return { id };
     });
   }
@@ -2032,7 +2034,7 @@ export class HrmsService {
         ...scope,
         ...(query.year ? { year: query.year } : {}),
         ...(query.month ? { month: query.month } : {}),
-        ...(!hrPayroll(u) ? { status: 'APPROVED' } : {}),
+        ...(!hrPayroll(u) ? { status: { in: ['APPROVED', 'PAID'] } } : {}),
       },
       include: { employee: { select: summary }, run: { select: { id: true, status: true } } },
       orderBy: [{ year: 'desc' }, { month: 'desc' }, { employeeId: 'asc' }],
@@ -2059,7 +2061,7 @@ export class HrmsService {
         id,
         tenantId: u.tenantId,
         ...scope,
-        ...(!hrPayroll(u) ? { status: 'APPROVED' } : {}),
+        ...(!hrPayroll(u) ? { status: { in: ['APPROVED', 'PAID'] } } : {}),
       },
       include: { employee: { select: summary } },
     });
@@ -2807,7 +2809,7 @@ export class HrmsService {
         throw new ConflictException(
           'Payroll now includes final-month salary. Prepare the settlement again with earned salary set to zero.'
         );
-      if (finalPayslip && finalPayslip.status !== 'APPROVED')
+      if (finalPayslip && !['APPROVED', 'PAID'].includes(finalPayslip.status))
         throw new ConflictException(
           'Approve or discard final-month draft payroll before completing exit'
         );

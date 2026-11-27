@@ -2,6 +2,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { configInventory } from './lib/live-config-inventory.mjs';
 
 // Read-only diagnostics. Never send messages, create orders, upload files or invoke restore.
 const require = createRequire(new URL('../apps/api/package.json', import.meta.url));
@@ -12,8 +13,14 @@ try { local = parse(await readFile(new URL('apps/api/.env', root))); } catch {}
 const configFile = process.env.LIVE_VERIFICATION_ENV_FILE || '.env.live-verification.local';
 try { config = { ...parse(await readFile(new URL(configFile.replace(/\\/g, '/'), root))), ...config }; }
 catch (error) { if (error.code !== 'ENOENT') throw new Error('Cannot read the live verification configuration file'); }
+let deployment = { ...config };
+const deploymentFile = config.LIVE_DEPLOYMENT_ENV_FILE || '.env.production';
+try { deployment = { ...parse(await readFile(new URL(deploymentFile.replace(/\\/g, '/'), root))), ...deployment }; }
+catch (error) { if (error.code !== 'ENOENT') throw new Error('Cannot read the deployment configuration file'); }
 const report = { timestamp: new Date().toISOString(), scope: 'read-only preflight; not an end-to-end live sign-off',
-  productionVerified: false, deviceTests: 'DEFERRED_BY_USER', checks: [], localConnectivity: [] };
+  productionVerified: false, deviceTests: 'NOT_EXECUTED_READ_ONLY', checks: [], localConnectivity: [],
+  configuration: configInventory(deployment),
+  schoolPaymentCredentials: 'Stored per school; verify through authorized settings and provider acceptance, never print decrypted credentials' };
 function record(id, status, detail) { report.checks.push({ id, status, detail }); }
 function liveUrl(value) {
   try {
@@ -109,6 +116,8 @@ for (const [id, detail] of [
   ['real-cctv-mobile', 'Deferred: actual Android/iPhone playback, feed identity, expiry and access revocation'],
   ['phone-gps', 'Deferred: physical phone accuracy, server updates, network switching and sleep/resume'],
   ['cross-network-calls', 'Deferred: two independent networks, bidirectional media and selected TURN relay evidence'],
+  ['real-device-web-push', 'Deferred: permission, account binding, background delivery and logout on real Android/iPhone devices'],
+  ['pickup-consent', 'Deferred: consent changes, authorised pickup, expired/reused pass rejection and audit confirmation on QA accounts'],
 ]) record(id, 'DEFERRED', detail);
 for (const [id, detail] of [
   ['payment-provider-end-to-end', 'Requires an identified school QA invoice, provider transaction/webhook, receipt and settlement evidence'],

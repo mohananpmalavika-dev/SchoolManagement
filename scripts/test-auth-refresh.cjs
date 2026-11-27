@@ -38,9 +38,11 @@ function fixture({ mode, production = true, blocked = false, failRefresh = false
     }, { filename: relativePath });
     return module.exports;
   }
-  const session = load('session.ts');
+  const offlineQueue = load('offline-queue.ts');
+  const session = load('session.ts', { './offline-queue': offlineQueue });
   const { apiClient } = load('api-client.ts', {
     './session': session,
+    './offline-queue': offlineQueue,
     axios: {
       create: options => axios.create(options),
       post: async (url, body, options) => {

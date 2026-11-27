@@ -28,7 +28,7 @@ export async function buildReport(tx: Db, tenantId: string, dto: GenerateReportD
         },
         include: {
           student: { include: { guardianLinks: { include: { guardian: true } } } },
-          class: true,
+          class: { include: { school: { select: { tenantId: true, name: true, udiseCode: true, affiliationNumber: true } } } },
         },
         orderBy: [{ enrollmentDate: 'desc' }, { id: 'desc' }],
         take: 50001,
@@ -61,6 +61,9 @@ export async function buildReport(tx: Db, tenantId: string, dto: GenerateReportD
         apaarId: s.apaarId || '',
         aadhaarLast4: s.aadhaarLast4 || '',
         birthCertNumber: s.birthCertNumber || '',
+        schoolName: e.class.school?.tenantId === tenantId ? e.class.school.name : '',
+        udiseSchoolCode: e.class.school?.tenantId === tenantId ? e.class.school.udiseCode || '' : '',
+        affiliationNumber: e.class.school?.tenantId === tenantId ? e.class.school.affiliationNumber || '' : '',
         fatherName: guardians.find((g) => g.relationship === 'FATHER')?.name || '',
         motherName: guardians.find((g) => g.relationship === 'MOTHER')?.name || '',
       };

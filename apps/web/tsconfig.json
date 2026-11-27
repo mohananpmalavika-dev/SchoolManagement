@@ -41,7 +41,9 @@
     ".next-redesign/types/**/*.ts",
     ".next-redesign/dev/types/**/*.ts",
     ".next-hrms-rules/types/**/*.ts",
-    ".next-hrms-rules/dev/types/**/*.ts"
+    ".next-hrms-rules/dev/types/**/*.ts",
+    ".next-release-qa/types/**/*.ts",
+    ".next-release-qa/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

@@ -15,6 +15,29 @@ const checks = [],
   audits = [],
   boardRecords = [],
   ledger = [];
+const mappings = [];
+const portalTargets = [
+  'CBSE_OASIS_LOC',
+  'ICSE_COUNCIL_RETURN',
+  'STATE_BOARD_ANNUAL_RETURN',
+  'UDISE_PLUS_SDMIS',
+  'APAAR_PEN_REGISTRY',
+  'TEACHER_MANDATORY_DISCLOSURE',
+  'EXAM_BOARD_REGISTER',
+].map((templateId) => ({
+  templateId,
+  reportType:
+    templateId === 'TEACHER_MANDATORY_DISCLOSURE'
+      ? 'TEACHER_DATA_REPORT'
+      : templateId === 'EXAM_BOARD_REGISTER'
+        ? 'EXAMINATION_ANALYSIS'
+        : 'ENROLLMENT_STATISTICS',
+}));
+const mappingSources = {
+  ENROLLMENT_STATISTICS: ['name', 'penNumber', 'gender', 'dateOfBirth'],
+  TEACHER_DATA_REPORT: ['name', 'staffNumber', 'hireDate'],
+  EXAMINATION_ANALYSIS: ['name', 'subjectCode', 'marks'],
+};
 let actor = 'maker',
   role = 'SCHOOL_ADMIN',
   serial = 0;
@@ -58,6 +81,33 @@ await context.route('**/api/**', async (route) => {
     body = method === 'POST' ? req.postDataJSON() : null;
   if (body) writes.push({ path: sub, body, actor });
   if (sub === '/options') return ok(options);
+  if (sub === '/portal-mappings' && method === 'GET')
+    return ok({
+      targets: portalTargets,
+      sources: mappingSources,
+      mappings,
+      externalApiAvailable: false,
+    });
+  if (sub === '/portal-mappings' && method === 'POST') {
+    const { columns, ...definition } = body;
+    const row = {
+      ...definition,
+      id: '10000000-0000-4000-8000-' + String(mappings.length + 1).padStart(12, '0'),
+      revision: mappings.length + 1,
+      definition: { columns },
+      definitionHash: '1'.repeat(64),
+      status: 'DRAFT',
+      createdBy: actor,
+    };
+    mappings.unshift(row);
+    return ok(row);
+  }
+  if (/^\/portal-mappings\/[^/]+\/review$/.test(sub)) {
+    const row = mappings.find((m) => m.id === sub.split('/')[2]);
+    row.status = body.action === 'APPROVE' ? 'APPROVED' : 'RETIRED';
+    row.approvedBy = actor;
+    return ok(row);
+  }
   if (sub === '/dashboard')
     return ok({
       reports: { total: reports.length },
@@ -300,6 +350,62 @@ try {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: output + '/reports-mobile.png', fullPage: true });
   checks.push('Reporting and correction forms fit a mobile viewport');
+  await page.getByRole('button', { name: 'Portal mappings', exact: true }).click();
+  await page.getByRole('button', { name: 'New portal mapping', exact: true }).click();
+  await page.getByLabel('Mapping portal', { exact: true }).selectOption('UDISE_PLUS_SDMIS');
+  await page.getByLabel('Mapping name', { exact: true }).fill('Reviewed UDISE layout');
+  await page
+    .getByLabel('Official format version / session', { exact: true })
+    .fill('Fixture session');
+  await page
+    .getByLabel('Official format / instructions link', { exact: true })
+    .fill('https://authority.example.test/format');
+  await page.getByLabel('Valid from', { exact: true }).fill('2020-01-01');
+  await page.getByLabel('Valid through', { exact: true }).fill('2100-12-31');
+  await page.getByLabel('Official column heading 1', { exact: true }).fill('Official PEN');
+  await page.getByLabel('Saved school field 1', { exact: true }).selectOption('penNumber');
+  await page.getByRole('button', { name: 'Add column', exact: true }).click();
+  await page.getByLabel('Official column heading 2', { exact: true }).fill('Sex code');
+  await page.getByLabel('Saved school field 2', { exact: true }).selectOption('gender');
+  await page.getByLabel('Value translations 2', { exact: true }).fill('MALE=1\nFEMALE=2');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.screenshot({ path: output + '/mapping-mobile.png', fullPage: true });
+  await page.getByRole('button', { name: 'Save mapping for review', exact: true }).click();
+  await page.getByRole('button', { name: 'Review mapping', exact: true }).click();
+  await page.getByRole('button', { name: 'Approve reviewed mapping', exact: true }).waitFor();
+  assert.equal(
+    await page.getByRole('button', { name: 'Approve reviewed mapping', exact: true }).isDisabled(),
+    true
+  );
+  assert.deepEqual(mappings[0].definition.columns[1].valueMap, { MALE: '1', FEMALE: '2' });
+  actor = 'maker';
+  role = 'SCHOOL_ADMIN';
+  await page.reload();
+  await page.getByRole('button', { name: 'Portal mappings', exact: true }).click();
+  await page.getByRole('button', { name: 'Review mapping', exact: true }).click();
+  await page
+    .getByLabel('Review / retirement notes', { exact: true })
+    .fill('Compared every column and code with current instructions');
+  await page
+    .getByLabel(
+      'I compared every column, code list and required field against the linked official format.',
+      { exact: true }
+    )
+    .check();
+  await page.getByRole('button', { name: 'Approve reviewed mapping', exact: true }).click();
+  await page.getByText('Mapping review recorded.', { exact: true }).waitFor();
+  assert.equal(mappings[0].status, 'APPROVED');
+  await page.getByRole('button', { name: 'Reports', exact: true }).click();
+  await page.getByRole('button', { name: 'Review Annual 2026 corrected', exact: true }).click();
+  await page.getByLabel('Preparation template', { exact: true }).selectOption('UDISE_PLUS_SDMIS');
+  await page.getByLabel('Reviewed portal mapping', { exact: true }).selectOption(mappings[0].id);
+  const mappedDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export CSV', exact: true }).click();
+  await mappedDownload;
+  assert.ok(writes.some((w) => w.path === '/portal-export' && w.body.mappingId === mappings[0].id));
+  checks.push(
+    'Versioned portal mappings preserve column/code input, require another reviewer and are selected for exports on mobile'
+  );
   actor = 'parent';
   role = 'PARENT';
   const before = writes.length;

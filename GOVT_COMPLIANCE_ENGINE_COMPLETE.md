@@ -1,3 +1,5 @@
+> **Superseded release claims - 27 November 2026.** This historical report is retained for traceability. Its completion, test-count, Kenya-scope and provider claims are not current production acceptance. Use [current deployment acceptance](docs/DEPLOYMENT_ACCEPTANCE.md) and the dated module evidence it links.
+
 # Government compliance workspace
 
 The active workspace is `/school/compliance`. The old sample-data export client and in-memory audit demonstration have been removed. The compatibility dashboard component delegates to the saved school workspace.

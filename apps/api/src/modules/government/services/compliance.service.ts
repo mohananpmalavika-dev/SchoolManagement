@@ -26,6 +26,7 @@ import {
   LogAuditRecordOverrideDto,
   ManualBoardRecordDto,
 } from '../dto/compliance.dto';
+import { CreatePortalMappingDto, ReviewPortalMappingDto } from '../dto/portal-mapping.dto';
 import { csv, xlsx } from '../utils/workbook';
 
 import { auditData } from './compliance-audits';
@@ -47,10 +48,21 @@ import {
 } from './compliance-core';
 import { exportRows } from './compliance-exports';
 import { buildReport } from './compliance-reports';
+import { createMapping, mappedExport, mappingSources, portalTargets, reviewMapping, usableMapping } from './portal-mappings';
 
 @Injectable()
 export class ComplianceService {
   constructor(private readonly prisma: PrismaService) {}
+  async portalMappings(tenantId: string) {
+    const mappings = await this.prisma.governmentPortalMapping.findMany({ where: { tenantId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 500 });
+    return { targets: portalTargets, sources: mappingSources, mappings, externalApiAvailable: false };
+  }
+  createPortalMapping(tenantId: string, actorId: string, dto: CreatePortalMappingDto) {
+    return atomic(this.prisma, tenantId, tx => createMapping(tx, tenantId, actorId, dto));
+  }
+  reviewPortalMapping(tenantId: string, actorId: string, id: string, dto: ReviewPortalMappingDto) {
+    return atomic(this.prisma, tenantId, tx => reviewMapping(tx, tenantId, actorId, id, dto));
+  }
   async options(tenantId: string) {
     const [years, terms, students] = await Promise.all([
       this.prisma.academicYear.findMany({ where: { tenantId }, orderBy: { startDate: 'desc' } }),
@@ -209,6 +221,7 @@ export class ComplianceService {
           filename: true,
           format: true,
           templateId: true,
+          mappingId: true,
           contentHash: true,
           validation: true,
           createdAt: true,
@@ -272,16 +285,20 @@ export class ComplianceService {
       'Direct government submission is unavailable. Upload the reviewed file manually and record its portal receipt.'
     );
   }
-  async validateExport(tenantId: string, id: string, templateId: string) {
-    return exportRows(await this.report(this.prisma, tenantId, id), templateId).validation;
+  async validateExport(tenantId: string, id: string, templateId: string, mappingId?: string) {
+    const report = await this.report(this.prisma, tenantId, id);
+    return mappingId ? mappedExport(report, await usableMapping(this.prisma, tenantId, mappingId, templateId)).validation : exportRows(report, templateId).validation;
   }
   async exportPortalData(tenantId: string, actorId: string, dto: ExportPortalDataDto) {
     if (!['xlsx', 'csv', 'json'].includes(dto.format || 'xlsx'))
       throw new BadRequestException('Choose CSV, XLSX or JSON');
     return atomic(this.prisma, tenantId, async (tx) => {
       const row = await this.report(tx, tenantId, dto.reportId),
-        { table, validation } = exportRows(row, dto.templateId),
+        { table, validation } = dto.mappingId ? mappedExport(row, await usableMapping(tx, tenantId, dto.mappingId, dto.templateId)) : exportRows(row, dto.templateId),
         format = dto.format || 'xlsx';
+      if (dto.mappingId && format === 'csv' && table.some(line => line.some(value => typeof value === 'string' && /^[\s]*[=+@-]/.test(value)))) {
+        throw new BadRequestException('CSV would alter a formula-like text value. Review the source or use XLSX, which preserves it as text');
+      }
       if (!validation.ready)
         throw new BadRequestException({
           message: 'Resolve source errors and generate a corrected report',
@@ -298,7 +315,7 @@ export class ComplianceService {
                     reference: row.id,
                     type: row.reportType,
                     period: row.reportPeriod,
-                    data: row.reportData,
+                    ...(dto.mappingId ? { columns: table[0], rows: table.slice(1) } : { data: row.reportData }),
                     validation,
                   },
                   null,
@@ -316,6 +333,7 @@ export class ComplianceService {
           tenantId,
           reportId: row.id,
           templateId: dto.templateId,
+          mappingId: dto.mappingId,
           format,
           filename: `${dto.templateId}_${row.id}.${format}`,
           contentType,
@@ -329,6 +347,7 @@ export class ComplianceService {
         exportId: file.id,
         contentHash: file.contentHash,
         templateId: file.templateId,
+        mappingId: file.mappingId,
         approved: row.status === 'APPROVED',
         validation,
       });
@@ -380,6 +399,7 @@ export class ComplianceService {
       });
       if (!file || !(file.validation as any).ready || sha(file.content) !== file.contentHash)
         throw new BadRequestException('Choose a valid saved export for this report');
+      if (file.mappingId) await usableMapping(tx, tenantId, file.mappingId, file.templateId);
       if (!row.approvedAt || file.createdAt < row.approvedAt || submittedAt < row.approvedAt)
         throw new ConflictException(
           'Export and upload the approved version before recording its receipt'

@@ -11,6 +11,7 @@ import { FeatureBoundary } from './FeatureBoundary';
 import { apiClient } from '@/lib/api-client';
 import { portalDesign } from '@/lib/portal-design';
 import { PreschoolSectionLocation } from './PreschoolSectionLocation';
+import { OfflineSync } from './OfflineSync';
 
 export function AppShell({ portal, children }: { portal: Portal; children: ReactNode }) {
   const [programme, setProgramme] = useState('');
@@ -137,6 +138,7 @@ export function AppShell({ portal, children }: { portal: Portal; children: React
         <Link href="/account" className="sidebar-account" aria-current={accountPage ? 'page' : undefined}><span className="avatar">{user?.firstName?.[0]}{user?.lastName?.[0]}</span><span><strong>{user?.firstName} {user?.lastName}</strong><small>Account &amp; security</small></span><Settings size={16}/></Link><button className="signout" disabled={signingOut} onClick={async () => { setSigningOut(true); try { await logout(); } finally { setSigningOut(false); } }}><LogOut size={17}/>{signingOut ? 'Signing out...' : 'Sign out'}</button></div>
     </aside>
     <div className="workspace-body" inert={modalNavigation || undefined}>
+      <OfflineSync />
       <header className="topbar">
         <Link href={base + (portal === 'parent' ? '' : '/dashboard')} className="brand"><span className="brand-mark"><PortalIcon size={21}/></span><span>Krypton<small>{portalLabels[portal]}</small></span></Link>
         <div className="school-page-context">{accountPage ? <Settings size={18}/> : <PortalIcon size={18}/>}<span>{accountPage ? 'Settings' : preschoolSetupPage ? 'preschool' : activeGroup?.label.toLowerCase() || portalLabels[portal]}</span><ChevronRight size={14}/><strong>{accountPage ? 'Account settings' : preschoolSetupPage ? 'Preschool setup' : pathname === '/notifications' ? 'Notifications' : active?.label || 'Workspace'}</strong></div>

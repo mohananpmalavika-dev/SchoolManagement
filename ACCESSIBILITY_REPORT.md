@@ -1,3 +1,5 @@
+> **Historical document - 27 November 2026.** Retained for traceability. Completion, accessibility certification, security findings, setup steps and Kenya/India scope claims below describe an earlier snapshot; they have not been revalidated for the current revision. Use [current deployment acceptance](docs/DEPLOYMENT_ACCEPTANCE.md) and its linked setup and test instructions for release decisions.
+
 # KRYPTON SCHOOL ERP — ACCESSIBILITY & UI/UX AUDIT REPORT
 **Standard:** WCAG 2.1 Level AA Compliance  
 **Application:** `apps/web` (Next.js 16.4 PWA Portal)  

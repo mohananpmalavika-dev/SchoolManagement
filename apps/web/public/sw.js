@@ -1,4 +1,4 @@
-const CACHE = 'krypton-static-v7';
+const CACHE = 'krypton-static-v8';
 const ASSETS_TO_CACHE = [
   '/',
   '/krypton-icon.png',
@@ -113,4 +113,12 @@ self.addEventListener('pushsubscriptionchange', event => {
   // Refresh account binding from an authenticated window. Never retain bearer tokens in the worker.
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients =>
     clients.forEach(client => client.postMessage({ type: 'PUSH_SUBSCRIPTION_CHANGED' }))));
+});
+
+// Reconciliation is performed by a window after /auth/me verifies the current account.
+// The worker never stores credentials or blindly replays another account's writes.
+self.addEventListener('sync', event => {
+  if (event.tag !== 'krypton-offline-writes') return;
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients =>
+    clients.forEach(client => client.postMessage({ type: 'OFFLINE_SYNC_REQUESTED' }))));
 });

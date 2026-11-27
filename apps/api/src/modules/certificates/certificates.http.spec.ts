@@ -62,7 +62,7 @@ describe('Certificate HTTP routes with authenticated identities', () => {
     app = module.createNestApplication();
     const tenants = module.get(TenantService);
     app.use((_req: unknown, _res: unknown, next: () => void) => tenants.run(() => next()));
-    app.useGlobalGuards(new JwtAuthGuard(module.get(Reflector)), new PortalScopeGuard());
+    app.useGlobalGuards(new JwtAuthGuard(module.get(Reflector)), new PortalScopeGuard(module.get(Reflector), tenants));
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
     await app.init();
   });

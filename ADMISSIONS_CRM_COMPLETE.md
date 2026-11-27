@@ -1,3 +1,5 @@
+> **Superseded release claims - 27 November 2026.** This historical report is retained for traceability. Its completion, test-count, Kenya-scope and provider claims are not current production acceptance. Use [current deployment acceptance](docs/DEPLOYMENT_ACCEPTANCE.md) and the dated module evidence it links.
+
 # Digital Admissions & Lead Management CRM
 
 **Implementation Status:** ✅ Complete & Production Ready  

@@ -56,7 +56,8 @@ try {
   await mkdir('qa/durable-modules', {recursive:true});
   await writeFile('qa/durable-modules/ui-results.json', JSON.stringify({
     passed:checks.length,checks,errors,
-    scope:'Optimized production web build with failed API fixtures; real PostgreSQL persistence is checked separately by test:db:school.',
+    scope:'Local Next web server with failed API fixtures; real PostgreSQL persistence is checked separately by test:db:school.',
+    checkedAt: new Date().toISOString(),
   },null,2));
   console.log(JSON.stringify({passed:checks.length,checks},null,2));
 } finally { await browser.close(); }

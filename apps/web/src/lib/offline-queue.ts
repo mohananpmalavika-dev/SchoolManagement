@@ -28,7 +28,7 @@ function open(): Promise<IDBDatabase> {
 }
 async function transact<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await open();
-  return new Promise((resolve, reject)Lp => {
+  return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, mode);
     const request = action(tx.objectStore(storeName));
     tx.oncomplete = () => resolve(request.result);
@@ -41,6 +41,9 @@ export async function listQueuedWrites(user: QueueIdentity): Promise<QueuedWrite
 }
 export async function putQueuedWrite(row: QueuedWrite) {
   await transact('readwrite', store => store.put(row)); changed();
+  if (row.status === 'pending' && typeof navigator !== 'undefined' && navigator.serviceWorker) {
+    void navigator.serviceWorker.ready.then(registration => (registration as ServiceWorkerRegistration & { sync?: { register(tag: string): Promise<void> } }).sync?.register('krypton-offline-writes')).catch(() => undefined);
+  }
 }
 export async function removeQueuedWrite(id: string) {
   await transact('readwrite', store => store.delete(id)); changed();
@@ -49,6 +52,30 @@ export function queueable(path: string, method: string, body: any) {
   if (method.toLowerCase() !== 'post') return false;
   if (['/workspace/register', '/workspace/gradebook'].includes(path)) return !!body?.expectedVersions;
   return ['/workspace/payments', '/operations/admissions'].includes(path);
+}
+class QueuePolicyError extends Error {}
+async function reserveQueuedWrite(user: QueueIdentity, tenantId: string, path: string, body: string): Promise<QueuedWrite> {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    // The lookup and insert must share a read/write transaction. Separate reads
+    // allow simultaneous Save actions in different tabs to create two commands.
+    const tx = db.transaction(storeName, 'readwrite'), store = tx.objectStore(storeName);
+    const request = store.getAll();
+    let result: QueuedWrite;
+    let failure: Error | undefined;
+    request.onsuccess = () => {
+      const existing = (request.result as QueuedWrite[]).filter(row => row.userId === user.id && (user.role === 'SUPER_ADMIN' || row.tenantId === user.tenantId));
+      const duplicate = existing.find(row => row.tenantId === tenantId && row.path === path && row.body === body);
+      if (duplicate?.status === 'review') failure = new QueuePolicyError('This write is already awaiting review in Pending writes.');
+      else if (duplicate) { result = duplicate; return; }
+      else if (existing.length >= 250) failure = new QueuePolicyError('Review or sync Pending writes before adding more.');
+      if (failure) { tx.abort(); return; }
+      result = { id: crypto.randomUUID(), userId: user.id, tenantId, role: user.role, path, body, createdAt: Date.now(), updatedAt: Date.now(), status: 'sending' };
+      store.add(result);
+    };
+    tx.oncomplete = () => resolve(result);
+    tx.onerror = tx.onabort = () => reject(failure || tx.error || request.error || new Error('Offline storage is unavailable.'));
+  });
 }
 export async function prepareQueuedWrite(path: string, method: string, data: unknown, selectedTenant?: string): Promise<QueuedWrite | null> {
   const user = identity;
@@ -61,18 +88,11 @@ export async function prepareQueuedWrite(path: string, method: string, data: unk
   if (!tenantId) throw new Error('Choose a school workspace before saving.');
   if (body.length > 100000) throw new Error('This write is too large for offline saving.');
   try {
-    const existing = await listQueuedWrites(user);
-    const duplicate = existing.find(row => row.tenantId === tenantId && row.path === path && row.body === body);
-    if (duplicate) {
-      if (duplicate.status === 'review') throw new Error('This write is already awaiting review in Pending writes.');
-      return duplicate;
-    }
-    if (existing.length >= 250) throw new Error('Review or sync Pending writes before adding more.');
-    const row: QueuedWrite = { id: crypto.randomUUID(), userId: user.id, tenantId, role: user.role, path, body, createdAt: Date.now(), updatedAt: Date.now(), status: 'sending' };
-    await putQueuedWrite(row);
+    const row = await reserveQueuedWrite(user, tenantId, path, body);
+    changed();
     return row;
   } catch (error) {
-    if (typeof navigator !== 'undefined' && navigator.onLine && !(error instanceof Error && /already awaiting|Review or sync/.test(error.message))) return null;
+    if (typeof navigator !== 'undefined' && navigator.onLine && !(error instanceof QueuePolicyError)) return null;
     throw error instanceof Error ? error : new Error('Offline storage is unavailable. Reconnect before saving.');
   }
 }
@@ -114,7 +134,7 @@ export async function replayQueuedWrites(user: QueueIdentity, send: (row: Queued
     const row = await claim(candidate.id);
     if (!row) continue;
     if (row.role !== user.role) { await putQueuedWrite({ ...row, status: 'review', message: 'Account permissions changed. Review this write.' }); continue; }
-    try { await send(row); await removeQueuedWrite(row.id); }
+    try { await send(row); await removeQueuedWrite(row.id); window.dispatchEvent(new Event('offline-writes-synced')); }
     catch (error) {
       const failure = error as { response?: { status?: number; data?: { message?: string } }; message?: string };
       await writeFailed(row, failure.response?.status, failure.response?.data?.message);

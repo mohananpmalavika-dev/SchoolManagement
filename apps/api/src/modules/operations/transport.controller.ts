@@ -1,7 +1,9 @@
 import { Controller, Get, Post, Body, Param, Request } from '@nestjs/common';
 import { SavedTransportService } from './transport.service';
 import { OperationPayload } from './operations.controller';
+import { PortalScope } from '../../common/decorators/portal-scope.decorator';
 @Controller('operations-transport')
+@PortalScope('school')
 export class SavedTransportController {
  constructor(private service:SavedTransportService){}
  @Get('routes') routes(@Request() req:any){return this.service.routes(req.user);}

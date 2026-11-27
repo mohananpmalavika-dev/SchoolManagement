@@ -36,7 +36,7 @@ describe('AccountLockoutService', () => {
       findFirst: jest.fn(),
       findMany: jest.fn(),
     },
-    $executeRaw: jest.fn(),
+    auditLog: { create: jest.fn().mockResolvedValue({}) },
   };
 
   const mockConfigService = {
@@ -158,11 +158,11 @@ describe('AccountLockoutService', () => {
         id: 'user-123',
         tenantId: 'tenant-123',
       });
-      mockPrismaService.$executeRaw.mockResolvedValueOnce(1);
+      mockPrismaService.auditLog.create.mockResolvedValueOnce({});
 
       await service.recordFailedAttempt('test@example.com', 'user-123');
 
-      expect(mockPrismaService.$executeRaw).toHaveBeenCalled();
+      expect(mockPrismaService.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: 'ACCOUNT_LOCKED', tenantId: 'tenant-123', userId: 'user-123' }) });
     });
   });
 
@@ -173,6 +173,36 @@ describe('AccountLockoutService', () => {
       await service.clearAttempts('test@example.com');
 
       expect(mockRedisService.del).toHaveBeenCalledWith('auth:attempts:test@example.com');
+    });
+  });
+
+  describe('account-lock notifications', () => {
+    beforeEach(() => {
+      mockRedisClient.incr.mockResolvedValue(5);
+      mockEmailService.sendAccountLocked.mockResolvedValue(true);
+      mockPrismaService.user.findMany.mockResolvedValue([{ email: 'known@example.test', firstName: 'Known', lastName: 'User' }]);
+    });
+    it('sends a notification only to a uniquely resolved active account', async () => {
+      expect(await service.recordFailedAttempt('known@example.test')).toBe(true);
+      expect(mockEmailService.sendAccountLocked).toHaveBeenCalledWith('known@example.test', 'Known User', 15);
+    });
+    it('does not resend or extend an existing concurrent lock', async () => {
+      mockRedisClient.set.mockResolvedValueOnce(null);
+      expect(await service.recordFailedAttempt('known@example.test')).toBe(true);
+      expect(mockEmailService.sendAccountLocked).not.toHaveBeenCalled();
+    });
+    it.each([[[]], [[{ email: 'duplicate@example.test' }, { email: 'duplicate@example.test' }]]])('does not notify an unknown or ambiguous account %j', async users => {
+      mockPrismaService.user.findMany.mockResolvedValueOnce(users);
+      expect(await service.recordFailedAttempt('known@example.test')).toBe(true);
+      expect(mockEmailService.sendAccountLocked).not.toHaveBeenCalled();
+    });
+    it('keeps the lock enforced when delivery fails', async () => {
+      mockEmailService.sendAccountLocked.mockRejectedValueOnce(new Error('SMTP unavailable'));
+      expect(await service.recordFailedAttempt('known@example.test')).toBe(true);
+    });
+    it('keeps the lock enforced when delivery is unconfigured', async () => {
+      mockEmailService.sendAccountLocked.mockResolvedValueOnce(false);
+      expect(await service.recordFailedAttempt('known@example.test')).toBe(true);
     });
   });
 

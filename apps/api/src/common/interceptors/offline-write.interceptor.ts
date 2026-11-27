@@ -30,7 +30,7 @@ export class OfflineWriteInterceptor implements NestInterceptor {
       const userId = req.user?.userId;
       const tenantId = this.tenants.requireTenantContext();
       if (!userId || req.headers['x-offline-user-id'] !== userId || req.headers['x-offline-tenant-id'] !== tenantId) throw new ForbiddenException('Sign in to the original account and school to sync this write');
-      const requestHash = createHash('sha256').update(canonical({ path, body: req.body })).digest('hex');
+      const requestHash = createHash('sha256').update(canonical({ path, body: req.body, role: req.user.role })).digest('hex');
       const inserted = await this.db.$queryRaw<{ id: string }[]>`
         INSERT INTO offline_write_receipts (id, "tenantId", "userId", "commandId", "requestHash", status, "createdAt")
         VALUES (${randomUUID()}, ${tenantId}, ${userId}, ${commandId}, ${requestHash}, 'IN_PROGRESS', NOW())

@@ -1,3 +1,11 @@
+## Current release documentation
+
+- [Deployment acceptance - 27 November 2026](docs/DEPLOYMENT_ACCEPTANCE.md): current India scope, deployment inputs, browser gate and live limitations.
+- [Dated school readiness](docs/SCHOOL_PRODUCTION_READINESS.md): implementation and local evidence.
+- [Current Playwright verification](tests/e2e/README.md): real proxy/API/database workflows.
+
+The index below includes historical reports. Completion scores, Kenya targets and old test totals are superseded; use the current records above for release decisions.
+
 # Parent Engagement Features - Complete Documentation Index 📚
 
 ## 🎉 Welcome!

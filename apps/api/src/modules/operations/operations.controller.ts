@@ -3,8 +3,10 @@ import { IsObject } from 'class-validator';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
 import { OperationsService } from './operations.service';
+import { PortalScope } from '../../common/decorators/portal-scope.decorator';
 export class OperationPayload { @IsObject() data:Record<string,unknown>; }
 @Controller('operations')
+@PortalScope('school')
 export class OperationsController {
  constructor(private service:OperationsService){}
  @Get('options') options(@Request() req:any){return this.service.options(req.user);}

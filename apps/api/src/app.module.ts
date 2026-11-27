@@ -21,6 +21,7 @@ import { PlatformModule } from './modules/platform/platform.module';
 import { StudentsModule } from './modules/students/students.module';
 import { GuardiansModule } from './modules/guardians/guardians.module';
 import { FeesModule } from './modules/fees/fees.module';
+import { FinanceModule } from './modules/finance/finance.module';
 import { PaymentsGatewayModule } from './modules/payments-gateway/payments-gateway.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
 import { ExaminationsModule } from './modules/examinations/examinations.module';
@@ -98,6 +99,7 @@ import { PushModule } from './modules/push/push.module';
     StudentsModule,
     GuardiansModule,
     FeesModule,
+    FinanceModule,
     PaymentsGatewayModule,
     AttendanceModule,
     ExaminationsModule,

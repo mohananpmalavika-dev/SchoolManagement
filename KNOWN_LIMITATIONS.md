@@ -1,3 +1,5 @@
+> **Superseded release claims - 27 November 2026.** This historical document is retained for traceability. Its completion scores, test totals, Kenya scope and provider/deployment claims are not current acceptance evidence. Current scope is Indian schools; use [deployment acceptance](docs/DEPLOYMENT_ACCEPTANCE.md) and its linked release record. Implementation, local tests and live verification are separate statuses.
+
 > Historical report. For the current school/preschool release scope, verified checks and go-live requirements, use [School production readiness](docs/SCHOOL_PRODUCTION_READINESS.md). Statements below are not current release certification.
 
 # KRYPTON SCHOOL ERP — KNOWN LIMITATIONS & EXTERNAL DEPENDENCY INVENTORY

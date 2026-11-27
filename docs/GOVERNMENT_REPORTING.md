@@ -1,19 +1,35 @@
 # Government reporting and manual submissions
 
-Updated 18 November 2026. Open **School → Government reporting** (`/school/compliance`). School owners, principals and school administrators have access. Parent, student and other staff roles cannot use this management workspace.
+Updated 26 November 2026. Open **School → Government reporting** (`/school/compliance`). School owners, principals and school administrators have access. Parent, student and other staff roles cannot use this management workspace.
 
 ## Reporting workflow
 
 1. Choose the report type, reporting dates and an optional deadline. Choose an academic enrollment year for census reports or a term for examination analysis.
 2. Generate and review the saved snapshot. Source changes do not rewrite existing snapshots.
 3. Request review. A different school manager approves or rejects the report. Rejection requires a reason.
-4. Choose a preparation template and validate records. Resolve errors in the saved school records and generate a corrected snapshot when necessary.
+4. Choose a preparation template and, when configured, a reviewed portal mapping. Validate records. Resolve errors in the saved school records and generate a corrected snapshot when necessary.
 5. Download CSV, genuine XLSX or JSON. Every export saves the exact bytes, SHA-256 hash, validation findings and creator. Previously saved files can be downloaded again with authorization.
-6. After approval, create a fresh export. Compare and map the columns against the current official portal template, complete unsupported portal-specific fields and upload through that portal yourself.
+6. After approval, create a fresh export using the current reviewed mapping, or compare preparation columns manually with the official format. Complete unsupported portal-specific fields through the authority’s process and submit through its portal.
 7. Record the uploaded export reference, portal name, returned receipt, actual submission time and an optional HTTPS evidence link. The confirmation is required. Exact receipt retries do not create duplicate submission events.
 8. Record acceptance/acknowledgment or rejection with the portal response. For a rejected submission, correct the source and generate a linked replacement; the old report and receipt remain available.
 
 The application does not call a government portal. Official template acceptance must be verified with the school/authority. Preparation layouts do not invent full Aadhaar, board subject allocations or unsupported statutory fields. A successful file download is not evidence that a government authority accepted it.
+
+## Reviewed portal mappings
+
+The **Portal mappings** tab covers CBSE OASIS/LOC, CISCE council returns, state-board returns, UDISE+ SDMIS, APAAR/PEN registries, teacher disclosures and examination registers. There are no invented official defaults. Obtain the actual current instructions/template and record its source link, version/session and validity dates. Configure the exact ordered headings, required fields, saved school sources, explicit code translations, date formats and identifier uniqueness checks. Missing authority-only fields can be marked **Not stored**; required unavailable fields block generation instead of being filled with placeholder identifiers.
+
+A different school manager compares the mapping with the source and approves that exact revision. Definitions cannot be edited or deleted; corrections create a new revision. Unreviewed, expired, future-dated and retired revisions cannot produce new mapped exports. Retirement also prevents recording a new submission against that revision, while historical files remain downloadable. Concurrent revision creation is serialized per school.
+
+Mapped exports retain their mapping ID, definition hash, source link, version, revision and approval evidence with the saved bytes. CSV uses the reviewed column order. XLSX preserves identifier strings and zero marks. JSON contains the mapped columns and rows rather than unrelated snapshot fields. If a formula-like text value would need CSV sanitization, that mapped CSV is blocked; correct the source or use XLSX to preserve the text safely. The preparation-only export option remains available for manual comparison.
+
+Enrollment snapshots now include the school name, UDISE school code and affiliation number from the enrollment’s school, when saved. Old snapshots remain immutable; generate a fresh report to include these sources. Complete Aadhaar numbers, identity authentication/consent, candidate subject allocations and other unavailable portal fields are not synthesized.
+
+Mapping approval records school review, not authority certification or portal acceptance. Direct submission still needs an authorized authority-specific API contract, credentials and an implemented/tested adapter; settings or mappings alone do not enable it. [Official APAAR guidance](https://apaar.education.gov.in/) describes school verification, consent and UDISE-based ID generation. [CBSE’s school pre-examination portal](https://parikshasangam.cbse.gov.in/PS/frmSchPreExam?REF=Pre+Exam+Activities) provides its official OASIS/LOC entry points.
+
+Apply migration `202611260002_government_portal_mappings` and regenerate the Prisma client before using this feature. New routes under `/government/compliance` are `GET/POST portal-mappings` and `POST portal-mappings/:id/review`. The validation query and `portal-export` payload accept an optional `mappingId`; exports are checked against the mapping’s tenant and template.
+
+The mapping engine has 27 focused tests across all seven return types. The expanded PostgreSQL suite verifies revision concurrency, independent approval, foreign-school rejection, immutable definitions, exact saved headers, source hashes, retirement and missing-field blocking. Browser coverage includes mobile mapping creation, code translations, separate-manager review and selecting a mapping for an export. These checks do not call a live authority or certify an official layout.
 
 ## Supported reports and calculation boundaries
 
@@ -61,7 +77,9 @@ All paths below are relative to `/api/v1/government/compliance` and require an a
 | GET | `/options`, `/dashboard`, `/stats` | Saved options and live school counts |
 | POST | `/reports/generate`, `/reports/action` | Snapshot generation and review transitions |
 | GET | `/reports`, `/reports/:id` | Saved reports, files and event history |
-| GET | `/reports/:id/validation?templateId=...` | Validate a preparation layout |
+| GET | `/reports/:id/validation?templateId=...&mappingId=...` | Validate a preparation layout or reviewed mapping |
+| GET/POST | `/portal-mappings` | List available sources and create immutable mapping revisions |
+| POST | `/portal-mappings/:id/review` | Independently approve or retire a revision |
 | POST | `/portal-export` | Save actual export bytes |
 | GET | `/downloads/:exportId` | Authorized immutable file download |
 | POST | `/reports/manual-submission`, `/reports/outcome` | Receipt and portal outcome tracking |
@@ -85,7 +103,7 @@ node packages/database/node_modules/prisma/build/index.js generate --schema pack
 node packages/database/node_modules/prisma/build/index.js migrate deploy --schema packages/database/prisma/schema.prisma
 
 # From apps/api
-npm.cmd test -- --runInBand --runTestsByPath src/modules/government/compliance-workflows.spec.ts src/modules/government/government-capabilities.spec.ts src/test/tenant-isolation.spec.ts
+npm.cmd test -- --runInBand --runTestsByPath src/modules/government/portal-mappings.spec.ts src/modules/government/compliance-workflows.spec.ts src/modules/government/government-capabilities.spec.ts src/test/tenant-isolation.spec.ts
 
 # From repository root; set a migrated disposable database URL ending in _test/_qa
 $env:COMPLIANCE_TEST_DATABASE_URL = '<disposable PostgreSQL URL>'
@@ -100,7 +118,13 @@ For the real browser/database test, start the web server with `API_URL=http://12
 
 Automated checks do not exercise a live government portal, actual receipt issuance by an authority or a production Redis scheduling deployment.
 
-## Verification completed on 18 November 2026
+## Mapping verification completed on 26 November 2026
+
+- The 27 mapping tests and 30 existing government capability/workflow tests passed.
+- Fourteen PostgreSQL integration tests passed against a migrated disposable database. The optional combined real-browser/database case was skipped in this run.
+- Twelve browser fixture checks passed, including mobile mapping creation, independent approval and mapped export selection. API/web TypeScript checks passed; focused lint had no errors, with existing `any` warnings in legacy government files.
+
+## Earlier verification completed on 18 November 2026
 
 - API and web production builds passed. The government API module and changed web files passed focused ESLint checks.
 - The three API/security suites passed 46 tests, including independent review, period calculations, tenant boundaries, retry behavior and unavailable-adapter behavior.
@@ -108,4 +132,4 @@ Automated checks do not exercise a live government portal, actual receipt issuan
 - Eleven additional browser checks passed with isolated API fixtures, covering supporting tabs, rejected replacement reports, corrections, family-role restrictions and mobile layout. These checks complement the database suite; they do not represent official portal testing.
 - A generated XLSX was independently opened with openpyxl, in addition to ZIP and workbook tests. Browser result files and screenshots are under the ignored local `qa/compliance/` directory.
 
-The original findings are retained in [the historical audit](GOVERNMENT_MODULE_FLOW_AUDIT.md). The supported manual workflow is implemented; official portal field mapping/upload remains an external step. Production migration, application deployment and production scheduler operation must follow the deployment process above.
+The original findings are retained in [the historical audit](GOVERNMENT_MODULE_FLOW_AUDIT.md). The manual workflow and reviewed mapping configuration are implemented. Obtaining current official specifications, completing unsupported fields, portal upload and authorized direct access remain external dependencies. Production migration, application deployment and production scheduler operation must follow the deployment process above.

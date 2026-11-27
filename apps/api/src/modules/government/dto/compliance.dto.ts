@@ -13,6 +13,7 @@ import {
 import { Transform, Type } from 'class-transformer';
 import {
   IsString,
+  IsUUID,
   IsOptional,
   IsInt,
   IsEnum,
@@ -468,6 +469,7 @@ export class AlertResponseDto {
 }
 
 export class ExportPortalDataDto {
+  @IsOptional() @IsUUID() mappingId?: string;
   @IsString() @IsNotEmpty() reportId: string;
   @ApiProperty({
     description: 'Target Government Board Template',

@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { api, apiClient } from '@/lib/api-client';
 import { clearSession, homeForRole, usesCookieAuth, writeSessionItem, removeSessionItem } from '@/lib/session';
 import { disableBackgroundPush, syncBackgroundPush } from '@/lib/push-notifications';
+import { setQueueIdentity } from '@/lib/offline-queue';
 export interface User { id: string; email: string; firstName: string; lastName: string; role: string; tenantId: string }
 interface AuthState { user: User | null; isLoading: boolean; isAuthenticated: boolean; login: (email: string, password: string) => Promise<string | null>; verifyMfa: (session: string, code: string) => Promise<void>; logout: () => Promise<void>; refreshUser: () => Promise<void> }
 const AuthContext = createContext<AuthState | undefined>(undefined);
@@ -15,6 +16,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const { data } = await apiClient.get<User>('/auth/me');
       setUser(data);
+      setQueueIdentity(data);
       writeSessionItem('user', JSON.stringify(data));
     } catch {
       setUser(null);
@@ -43,6 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (response.refreshToken) writeSessionItem('refreshToken', response.refreshToken);
     }
     writeSessionItem('user', JSON.stringify(response.user));
+    setQueueIdentity(response.user);
     setUser(response.user); router.replace(homeForRole(response.user.role));
   };
   const login = async (email: string, password: string) => {

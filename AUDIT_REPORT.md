@@ -1,3 +1,5 @@
+> **Historical document - 27 November 2026.** Retained for traceability. Completion, accessibility certification, security findings, setup steps and Kenya/India scope claims below describe an earlier snapshot; they have not been revalidated for the current revision. Use [current deployment acceptance](docs/DEPLOYMENT_ACCEPTANCE.md) and its linked setup and test instructions for release decisions.
+
 # Krypton School ERP — Comprehensive Technical Audit Report
 **Date:** October 11, 2026  
 **Auditor:** Antigravity Senior Software & Security Architecture Assessment Team  

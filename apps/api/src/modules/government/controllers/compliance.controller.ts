@@ -10,6 +10,7 @@ import {
   Res,
   ParseIntPipe,
   DefaultValuePipe,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
@@ -35,6 +36,7 @@ import {
   SubmissionOutcomeDto,
   ManualBoardRecordDto,
 } from '../dto';
+import { CreatePortalMappingDto, PortalValidationQuery, ReviewPortalMappingDto } from '../dto/portal-mapping.dto';
 import { ComplianceService } from '../services/compliance.service';
 
 @ApiTags('Government - School reporting and manual submissions')
@@ -43,6 +45,15 @@ import { ComplianceService } from '../services/compliance.service';
 @Controller('government/compliance')
 export class ComplianceController {
   constructor(private readonly service: ComplianceService) {}
+  @Get('portal-mappings') portalMappings(@Request() req: any) {
+    return this.service.portalMappings(req.user.tenantId);
+  }
+  @Post('portal-mappings') createMapping(@Request() req: any, @Body() dto: CreatePortalMappingDto) {
+    return this.service.createPortalMapping(req.user.tenantId, req.user.userId, dto);
+  }
+  @Post('portal-mappings/:id/review') reviewMapping(@Request() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReviewPortalMappingDto) {
+    return this.service.reviewPortalMapping(req.user.tenantId, req.user.userId, id, dto);
+  }
   @Get('board-records') boardRecords(@Request() req: any) {
     return this.service.getManualBoardRecords(req.user.tenantId);
   }
@@ -88,9 +99,9 @@ export class ComplianceController {
   @Get('reports/:reportId/validation') validation(
     @Request() req: any,
     @Param('reportId') id: string,
-    @Query('templateId') templateId = 'SCHOOL_REPORT'
+    @Query() query: PortalValidationQuery
   ) {
-    return this.service.validateExport(req.user.tenantId, id, templateId);
+    return this.service.validateExport(req.user.tenantId, id, query.templateId, query.mappingId);
   }
   @Post('portal-export') exportPortalData(@Request() req: any, @Body() dto: ExportPortalDataDto) {
     return this.service.exportPortalData(req.user.tenantId, req.user.userId, dto);

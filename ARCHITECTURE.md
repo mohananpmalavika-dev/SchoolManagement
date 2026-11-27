@@ -1,3 +1,5 @@
+> **Historical architecture scope - 27 November 2026.** The original Kenya/M-Pesa/CBC sections below describe an earlier design. Current product scope is Indian schools, INR and Asia/Kolkata. Preserve these sections as design history; use [current deployment acceptance](docs/DEPLOYMENT_ACCEPTANCE.md) for supported workflows and verification. Architectural intentions are not completion evidence.
+
 # Krypton School ERP - System Architecture
 
 ## Executive Summary
@@ -35,11 +37,17 @@ Krypton School ERP is a comprehensive, cloud-based school management system buil
 - **Modular Monolith First:** Start with a well-structured monolith with clear module boundaries
 - **Tenant Isolation:** Absolute data separation between schools at all layers
 - **Mobile-First:** Optimized for low-cost smartphones and slower networks
-- **Offline-Capable:** Critical functions queue locally and sync when connected
+- **Offline writes:** Attendance, marks, manual fee receipts and admission applications can be retained in IndexedDB and reconciled by an authenticated window. API responses remain outside the shared service-worker cache.
 - **Secure by Default:** Multi-layer security, encryption, audit logging
 - **Kenyan-Optimized:** M-Pesa, CBC curriculum, local compliance
 
 ### 2.2 Technology Stack
+
+Offline writes are partitioned by account and school and contain no credentials. Queue creation checks for an identical pending payload and reserves its command ID in one IndexedDB transaction, including simultaneous saves across tabs. The window checks `/auth/me` before replay; the server also checks the original user and tenant on every command. Attendance and marks include saved row versions, so later edits cause a conflict rather than being overwritten. Pending writes and conflicts appear in the workspace's Pending writes panel. Logout suspends replay; signing back into the same account can recover writes left on the device.
+
+Apply migration `202611250001_offline_write_receipts` before enabling this client version. The server reserves each command in PostgreSQL before dispatch and saves its result. A retry returns the recorded result. A crash or failure after dispatch leaves the command for review because effects may already have happened; the system does not promise atomicity between the receipt and all existing handlers or external side effects. Receipts must not be purged while a device can still retry their IDs. Local writes older than seven days require review, and each account is limited to 250 local writes.
+
+Offline entry requires an already loaded, authenticated workspace. Cold startup without a connection does not authenticate a cached user. Replay waits for an authenticated window; background sync only wakes that window. Provider payment capture, enrollment, pickup approvals and other actions remain online. Manual fee entries still need a payment reference and are checked against the current invoice balance. An admission queued offline is an application, not a confirmed enrollment.
 
 #### Frontend
 - **Framework:** Next.js 14+ (App Router)

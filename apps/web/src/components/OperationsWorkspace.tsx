@@ -33,6 +33,7 @@ export function OperationsWorkspace({resource}:{resource:string}){
   try{const [records,choices]=await Promise.all([apiClient.get('/operations/'+resource,{headers:user?.role==='SUPER_ADMIN'?{'x-tenant-id':tenantId}:undefined}),apiClient.get('/operations/options',{headers:user?.role==='SUPER_ADMIN'?{'x-tenant-id':tenantId}:undefined})]);setRows(records.data);setOptions({...choices.data,teachers:choices.data.staff.filter((s:any)=>s.isTeacher),stops:choices.data.routes.flatMap((r:any)=>r.stops.map((s:any)=>({...s,name:r.name+' / '+s.name})))});}catch(err){setRows([]);setError(messageFor(err));}finally{setLoading(false);}
  },[resource,tenantId,user?.role]);
  useEffect(()=>{void load();},[load]);
+ useEffect(()=>{const synced=()=>{void load();};window.addEventListener('offline-writes-synced',synced);return()=>window.removeEventListener('offline-writes-synced',synced);},[load]);
  useEffect(()=>{if(form)dialog.current?.showModal();else dialog.current?.close();},[form]);
  useEffect(()=>{if(!attempt)return;const update=()=>setSeconds(Math.max(0,Math.ceil((new Date(attempt.expiresAt).getTime()-Date.now()-clockOffset)/1000)));update();const timer=setInterval(update,1000);return()=>clearInterval(timer);},[attempt,clockOffset]);
  const canCreate=config.roles.includes(user?.role||'');

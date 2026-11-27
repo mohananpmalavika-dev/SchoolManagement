@@ -135,8 +135,8 @@ export class FeesController {
   @ApiResponse({ status: 400, description: 'Invalid input data' })
   @ApiResponse({ status: 404, description: 'Student or term not found' })
   @ApiResponse({ status: 409, description: 'Invoice already exists for this student and term' })
-  createInvoice(@Body() createInvoiceDto: CreateInvoiceDto) {
-    return this.feesService.createInvoice(createInvoiceDto);
+  createInvoice(@Body() createInvoiceDto: CreateInvoiceDto, @CurrentUser() user: any) {
+    return this.feesService.createInvoice(createInvoiceDto, user?.userId);
   }
 
   @Post('invoices/generate-bulk')
@@ -153,8 +153,8 @@ export class FeesController {
   @ApiResponse({ status: 201, description: 'Invoices generated successfully' })
   @ApiResponse({ status: 400, description: 'Invalid input data or fee structure not active' })
   @ApiResponse({ status: 404, description: 'Fee structure not found' })
-  generateInvoices(@Body() generateInvoicesDto: GenerateInvoicesDto) {
-    return this.feesService.generateInvoices(generateInvoicesDto);
+  generateInvoices(@Body() generateInvoicesDto: GenerateInvoicesDto, @CurrentUser() user: any) {
+    return this.feesService.generateInvoices(generateInvoicesDto, user?.userId);
   }
 
   @Get('invoices')
@@ -207,8 +207,8 @@ export class FeesController {
   @ApiResponse({ status: 200, description: 'Invoice cancelled successfully' })
   @ApiResponse({ status: 400, description: 'Cannot cancel invoice with payments' })
   @ApiResponse({ status: 404, description: 'Invoice not found' })
-  cancelInvoice(@Param('id') id: string) {
-    return this.feesService.cancelInvoice(id);
+  cancelInvoice(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.feesService.cancelInvoice(id, user?.userId);
   }
 
   // ==================== PAYMENTS ====================
@@ -232,7 +232,7 @@ export class FeesController {
     @Body() recordPaymentDto: RecordPaymentDto,
     @CurrentUser() user: any,
   ) {
-    return this.feesService.recordPayment(recordPaymentDto, user?.id);
+    return this.feesService.recordPayment(recordPaymentDto, user?.userId);
   }
 
   @Get('payments')

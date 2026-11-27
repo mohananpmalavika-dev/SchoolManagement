@@ -430,6 +430,56 @@ integration('Compliance real PostgreSQL and authenticated HTTP', () => {
       .expect('Content-Type', /spreadsheetml/);
     await call('get', '/downloads/' + exportId, outsider).expect(404);
   });
+  it('persists independently reviewed mapping revisions and binds exact export bytes to their source', async () => {
+    const definition = {
+      templateId: 'TEACHER_MANDATORY_DISCLOSURE', name: 'Reviewed teacher format', officialVersion: 'Fixture session version',
+      officialSourceUrl: 'https://authority.example.test/current-instructions', validFrom: '2020-01-01', validUntil: '2100-12-31',
+      columns: [{ header: 'Official staff reference', sourceField: 'staffNumber', required: true, unique: true }, { header: 'Teacher full name', sourceField: 'name', required: true }],
+    };
+    await call('get', '/portal-mappings', parent).expect(403);
+    const revisions = await Promise.all([1, 2, 3].map(() => call('post', '/portal-mappings', maker, definition).expect(201)));
+    expect(revisions.map(r => r.body.revision).sort()).toEqual([1, 2, 3]);
+    const mapping = revisions[0].body;
+    const report = (await call('post', '/reports/generate', maker, staffDto).expect(201)).body;
+    const request = { reportId: report.id, templateId: definition.templateId, mappingId: mapping.id, format: 'csv' };
+    await call('post', '/portal-export', maker, request).expect(409);
+    const review = { action: 'APPROVE', definitionHash: mapping.definitionHash, notes: 'Compared every field with the linked instructions' };
+    await call('post', `/portal-mappings/${mapping.id}/review`, maker, review).expect(403);
+    await call('post', `/portal-mappings/${mapping.id}/review`, outsider, review).expect(404);
+    await call('post', `/portal-mappings/${mapping.id}/review`, reviewer, { ...review, definitionHash: '0'.repeat(64) }).expect(409);
+    await call('post', `/portal-mappings/${mapping.id}/review`, reviewer, review).expect(201);
+    await call('post', `/portal-mappings/${mapping.id}/review`, reviewer, review).expect(201);
+    await call('post', '/reports/action', maker, { reportId: report.id, action: 'REQUEST_REVIEW' }).expect(201);
+    await call('post', '/reports/action', reviewer, { reportId: report.id, action: 'APPROVE' }).expect(201);
+    const validation = (await call('get', `/reports/${report.id}/validation?templateId=${definition.templateId}&mappingId=${mapping.id}`).expect(200)).body;
+    expect(validation).toMatchObject({ ready: true, complianceVerified: false, mapping: { id: mapping.id, definitionHash: mapping.definitionHash } });
+    const file = (await call('post', '/portal-export', maker, request).expect(201)).body;
+    const saved = await service.download(tenant, file.id);
+    expect(saved.mappingId).toBe(mapping.id);
+    expect(saved.content.toString('utf8')).toContain('"Official staff reference","Teacher full name"');
+    expect(saved.content.toString('utf8')).toContain(report.reportData.rows[0].staffNumber);
+    const foreignList = (await call('get', '/portal-mappings', outsider).expect(200)).body;
+    expect(foreignList.mappings).toHaveLength(0);
+    await expect(db.governmentPortalMapping.update({ where: { id: mapping.id }, data: { definition: { columns: [] } } })).rejects.toThrow('new mapping revision');
+    await expect(db.governmentPortalMapping.delete({ where: { id: mapping.id } })).rejects.toThrow('cannot be deleted');
+    await call('post', `/portal-mappings/${mapping.id}/review`, reviewer, { ...review, action: 'RETIRE', notes: 'A newer official version is required' }).expect(201);
+    await call('post', '/portal-export', maker, request).expect(409);
+    await call('post', '/reports/manual-submission', maker, { reportId: report.id, exportId: file.id, portal: 'Official portal', receiptReference: 'RETIRED-MAPPING', submittedAt: new Date().toISOString(), portalFormatReviewed: true }).expect(409);
+    expect((await service.download(tenant, file.id)).contentHash).toBe(saved.contentHash);
+  });
+  it('blocks exports with missing official fields without saving fabricated data', async () => {
+    const mapping = (await call('post', '/portal-mappings', maker, {
+      templateId: 'TEACHER_MANDATORY_DISCLOSURE', name: 'Unsupported official field', officialVersion: 'Fixture session version', officialSourceUrl: 'https://authority.example.test/current-instructions', validFrom: '2020-01-01', validUntil: '2100-12-31',
+      columns: [{ header: 'Required authority field', sourceField: 'UNAVAILABLE', required: true }],
+    }).expect(201)).body;
+    await call('post', `/portal-mappings/${mapping.id}/review`, reviewer, { action: 'APPROVE', definitionHash: mapping.definitionHash, notes: 'Reviewed the authority-only requirement' }).expect(201);
+    const report = (await call('post', '/reports/generate', maker, staffDto).expect(201)).body;
+    const validation = (await call('get', `/reports/${report.id}/validation?templateId=${mapping.templateId}&mappingId=${mapping.id}`).expect(200)).body;
+    expect(validation.ready).toBe(false);
+    expect(validation.issues[0].message).toContain('not stored');
+    await call('post', '/portal-export', maker, { reportId: report.id, templateId: mapping.templateId, mappingId: mapping.id, format: 'xlsx' }).expect(400);
+    expect(await db.complianceExport.count({ where: { tenantId: tenant, mappingId: mapping.id } })).toBe(0);
+  });
   it('records one receipt under concurrent retries and preserves rejection/replacement history', async () => {
     const data = {
       reportId,

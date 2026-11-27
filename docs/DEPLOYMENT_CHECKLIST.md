@@ -1,3 +1,5 @@
+> **Historical document - 27 November 2026.** Retained for traceability. Completion, accessibility certification, security findings, setup steps and Kenya/India scope claims below describe an earlier snapshot; they have not been revalidated for the current revision. Use [current deployment acceptance](DEPLOYMENT_ACCEPTANCE.md) and its linked setup and test instructions for release decisions.
+
 # Parent Engagement Features - Deployment Checklist ✅
 
 ## Pre-Deployment Tasks

@@ -1,5 +1,7 @@
 /// <reference lib="dom" />
 import { createHmac, randomUUID } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { resolve } from 'node:path';
 import { Controller, Get, Request, INestApplication, ValidationPipe } from '@nestjs/common';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { Test } from '@nestjs/testing';
@@ -12,6 +14,7 @@ import { TenantService } from '../database/tenant.service';
 import { JwtStrategy } from '../modules/auth/strategies/jwt.strategy';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
+import { PortalScopeGuard } from '../common/guards/portal-scope.guard';
 import { SchoolRecordAccessGuard } from '../common/guards/school-record-access.guard';
 import { WorkspaceController } from '../modules/workspace/workspace.controller';
 import { WorkspaceService } from '../modules/workspace/workspace.service';
@@ -417,7 +420,8 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     app.use((_req: any, _res: any, next: () => void) => tenants.run(next));
     app.useGlobalGuards(
       new JwtAuthGuard(module.get(Reflector)),
-      new RolesGuard(module.get(Reflector))
+      new RolesGuard(module.get(Reflector)),
+      new PortalScopeGuard(module.get(Reflector), tenants)
     );
     app.useGlobalPipes(
       new ValidationPipe({
@@ -427,13 +431,17 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
         transformOptions: { enableImplicitConversion: true },
       })
     );
-    await app.listen(0, '127.0.0.1');
-    base = await app.getUrl();
+    if (process.env.RUN_CURRENT_E2E === 'true') app.setGlobalPrefix('api/v1');
+    await app.listen(process.env.RUN_CURRENT_E2E === 'true' ? Number(process.env.SCHOOL_E2E_API_PORT || 15439) : 0, '127.0.0.1');
+    base = await app.getUrl() + (process.env.RUN_CURRENT_E2E === 'true' ? '/api/v1' : '');
   }, 30000);
   afterAll(async () => {
     await app?.close();
     if (db) {
       try {
+        // Posted finance records deliberately cannot be deleted. This suite uses
+        // an explicitly selected disposable database; retain its source fixtures.
+        if (await db.financeJournal.count({ where: { tenantId: { in: [tenant, foreignTenant] } } })) return;
         for (const model of [
           'transportJourney',
           'substitutionDuty',
@@ -1507,6 +1515,39 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
       }, null, 2));
     } finally { await browser.close(); }
   }, 90000);
+
+  const currentBrowserTest = process.env.RUN_CURRENT_E2E === 'true' ? it : it.skip;
+  currentBrowserTest('runs current Playwright workflows through the web proxy and real database', async () => {
+    if (!process.env.SCHOOL_UI_BASE_URL) throw new Error('SCHOOL_UI_BASE_URL is required');
+    // Fixtures belong only to this disposable tenant. No privileged public registration API is needed.
+    const entry = await db.timetableEntry.findFirstOrThrow({ where: { tenantId: tenant, teacherId: staff } });
+    await db.timetableEntry.deleteMany({ where: { tenantId: tenant, teacherId: otherStaff } });
+    const vehicle = await db.vehicle.create({ data: { tenantId: tenant, registrationNumber: 'QA-' + id(), capacity: 20 } });
+    const route = await db.route.create({ data: { tenantId: tenant, name: 'Browser school route', vehicleId: vehicle.id } });
+    const stop = await db.routeStop.create({ data: { routeId: route.id, name: 'Browser home stop', sequence: 1 } });
+    await db.travelAssignment.create({ data: { tenantId: tenant, studentId: child, routeId: route.id, stopId: stop.id } });
+    const monday = new Date();
+    monday.setUTCDate(monday.getUTCDate() + ((8 - monday.getUTCDay()) % 7 || 7));
+    const actors = { principal, teacher, parent, student: studentUser, outsider };
+    const tokens = Object.fromEntries(Object.entries(actors).map(([role, sub]) => [role, jwt.sign({ sub, ver: 0, type: 'access' }, { expiresIn: '15m' })]));
+    const fixture = { tokens, school, classId: cls, child, staff, coverStaff: otherStaff, entry: entry.id, monday: monday.toISOString().slice(0, 10) };
+    const root = resolve(process.cwd(), '../..');
+    const browserEnv: NodeJS.ProcessEnv = { ...process.env, SCHOOL_E2E_FIXTURE: JSON.stringify(fixture) };
+    delete browserEnv.JEST_WORKER_ID;
+    const exitCode = await new Promise<number>((resolveExit, reject) => {
+      const childProcess = spawn(process.execPath, [require.resolve('@playwright/test/cli'), 'test', ...JSON.parse(process.env.SCHOOL_E2E_ARGS || '[]')], {
+        cwd: root, stdio: 'inherit', env: browserEnv,
+      });
+      childProcess.once('error', reject);
+      childProcess.once('exit', code => resolveExit(code ?? 1));
+    });
+    expect(exitCode).toBe(0);
+    expect(await db.admissionRecord.count({ where: { tenantId: tenant, firstName: 'Browser', stage: 'ACCEPTED' } })).toBe(1);
+    expect(await db.substitutionDuty.count({ where: { tenantId: tenant, notes: 'Browser verified cover', teacherId: otherStaff } })).toBe(1);
+    expect(await db.parentTeacherBooking.count({ where: { tenantId: tenant, topic: 'Browser learning review', status: 'CONFIRMED' } })).toBe(1);
+    expect(await db.transportJourney.count({ where: { tenantId: tenant, routeId: route.id, status: 'COMPLETED' } })).toBe(1);
+    expect(await db.attendanceRecord.count({ where: { tenantId: tenant, studentId: child, status: 'PRESENT' } })).toBeGreaterThan(0);
+  }, 600000);
 
   it('grants shared school tools to explicitly assigned preschool teachers and revokes them when unassigned',async()=>{
     await db.timetableEntry.deleteMany({where:{teacherId:staff,tenantId:tenant}});

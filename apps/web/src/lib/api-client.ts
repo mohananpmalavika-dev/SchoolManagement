@@ -10,7 +10,11 @@ apiClient.interceptors.request.use(async config => {
         const request = config as QueueRequest;
         if (!request._offlineCommand && !config.headers.has('X-Offline-Command-ID')) {
             const row = await prepareQueuedWrite(config.url || '', config.method || 'get', config.data, config.headers.get('x-tenant-id') as string | undefined);
-            if (row) { request._offlineCommand = row; Object.entries(offlineHeaders(row)).forEach(([key, value]) => config.headers.set(key, value)); }
+            if (row) {
+                request._offlineCommand = row;
+                Object.entries(offlineHeaders(row)).forEach(([key, value]) => config.headers.set(key, value));
+                if (navigator.onLine === false) { await writeFailed(row); throw new OfflineQueuedError(); }
+            }
         }
     }
     return config;

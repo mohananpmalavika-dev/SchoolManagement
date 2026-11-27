@@ -86,6 +86,7 @@ function fixture() {
     'complianceReport',
     'complianceLedger',
     'complianceExport',
+    'governmentPortalMapping',
     'complianceChecklist',
     'complianceAlert',
     'dataQualityAudit',

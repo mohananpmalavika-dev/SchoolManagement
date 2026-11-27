@@ -1,3 +1,5 @@
+> **Superseded release claims - 27 November 2026.** This historical report is retained for traceability. Its completion, test-count, Kenya-scope and provider claims are not current production acceptance. Use [current deployment acceptance](docs/DEPLOYMENT_ACCEPTANCE.md) and the dated module evidence it links.
+
 # KRYPTON SCHOOL ERP — FINAL RELEASE & DEPLOYMENT CHECKLIST
 
 > Verification correction, 18 November 2026: this historical checklist is not current production sign-off. It includes legacy M-Pesa/CBC references and unmeasured recovery claims. Real CCTV/mobile, phone GPS, cross-network TURN calls, live provider delivery/settlement, deployed private storage and production-archive recovery remain unverified. Physical-device tests were deferred by the user. See [the current live verification status and procedure](docs/LIVE_VERIFICATION.md); local tests and earlier fixtures must not be promoted to live PASS.

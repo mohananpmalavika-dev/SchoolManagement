@@ -16,6 +16,13 @@ datasource db {
 // ===================================
 
 model Tenant {
+  portalMappings GovernmentPortalMapping[]
+  financeAccounts FinanceAccount[]
+  financeJournals FinanceJournal[]
+  financeCreditNotes FinanceCreditNote[]
+  financeRefunds FinanceRefund[]
+  financeExpenses FinanceExpense[]
+  financeStatements FinanceBankStatement[]
   schoolPaymentAccounts SchoolPaymentAccount[]
   pushSubscriptions PushSubscription[]
   academicRollovers AcademicYearRollover[]
@@ -86,6 +93,148 @@ model Tenant {
   @@index([subdomain])
   @@index([status])
   @@map("tenants")
+}
+
+// Finance uses integer minor units throughout; posted journals are immutable.
+model FinanceAccount {
+  id String @id @default(uuid())
+  tenantId String
+  code String
+  name String
+  type String
+  isBank Boolean @default(false)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  lines FinanceJournalLine[]
+  statements FinanceBankStatement[]
+  expenses FinanceExpense[] @relation("ExpenseAccount")
+  settlements FinanceExpense[] @relation("ExpenseSettlement")
+  @@unique([tenantId, code])
+  @@unique([id, tenantId])
+  @@map("finance_accounts")
+}
+
+model FinanceJournal {
+  id String @id @default(uuid())
+  tenantId String
+  source String
+  sourceId String
+  reference String
+  description String
+  postingDate DateTime
+  createdBy String?
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  lines FinanceJournalLine[]
+  @@unique([tenantId, source, sourceId])
+  @@unique([id, tenantId])
+  @@index([tenantId, postingDate])
+  @@map("finance_journals")
+}
+
+model FinanceJournalLine {
+  id String @id @default(uuid())
+  tenantId String
+  journalId String
+  accountId String
+  debit Int @default(0)
+  credit Int @default(0)
+  journal FinanceJournal @relation(fields: [journalId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  account FinanceAccount @relation(fields: [accountId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  statementLine FinanceBankStatementLine?
+  @@unique([id, tenantId])
+  @@index([tenantId, accountId])
+  @@map("finance_journal_lines")
+}
+
+model FinanceCreditNote {
+  id String @id @default(uuid())
+  tenantId String
+  invoiceId String
+  reference String
+  amount Int
+  reason String
+  createdBy String
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  invoice Invoice @relation(fields: [invoiceId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  @@unique([tenantId, reference])
+  @@index([tenantId, invoiceId])
+  @@map("finance_credit_notes")
+}
+
+model FinanceRefund {
+  id String @id @default(uuid())
+  tenantId String
+  paymentId String
+  reference String
+  amount Int
+  reason String
+  createdBy String
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  payment Payment @relation(fields: [paymentId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  @@unique([tenantId, reference])
+  @@index([tenantId, paymentId])
+  @@map("finance_refunds")
+}
+
+model FinanceExpense {
+  id String @id @default(uuid())
+  tenantId String
+  reference String
+  payee String
+  description String
+  amount Int
+  expenseAccountId String
+  settlementAccountId String
+  expenseDate DateTime
+  status String @default("DRAFT")
+  createdBy String
+  postedBy String?
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  expenseAccount FinanceAccount @relation("ExpenseAccount", fields: [expenseAccountId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  settlementAccount FinanceAccount @relation("ExpenseSettlement", fields: [settlementAccountId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  @@unique([tenantId, reference])
+  @@index([tenantId, status])
+  @@map("finance_expenses")
+}
+
+model FinanceBankStatement {
+  id String @id @default(uuid())
+  tenantId String
+  accountId String
+  reference String
+  startDate DateTime
+  endDate DateTime
+  openingBalance Int
+  closingBalance Int
+  status String @default("OPEN")
+  createdBy String
+  closedBy String?
+  closedAt DateTime?
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  account FinanceAccount @relation(fields: [accountId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  lines FinanceBankStatementLine[]
+  @@unique([tenantId, reference])
+  @@unique([id, tenantId])
+  @@index([tenantId, accountId, endDate])
+  @@map("finance_bank_statements")
+}
+
+model FinanceBankStatementLine {
+  id String @id @default(uuid())
+  tenantId String
+  statementId String
+  date DateTime
+  reference String
+  amount Int // Positive deposits; negative withdrawals.
+  journalLineId String? @unique
+  statement FinanceBankStatement @relation(fields: [statementId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  journalLine FinanceJournalLine? @relation(fields: [journalLineId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  @@unique([journalLineId, tenantId])
+  @@index([tenantId, statementId])
+  @@map("finance_bank_statement_lines")
 }
 
 enum TenantStatus {
@@ -1039,6 +1188,8 @@ enum FeeCategory {
 }
 
 model Invoice {
+  creditedAmount Int @default(0)
+  creditNotes FinanceCreditNote[]
   paymentSchoolId String?
   paymentSchool School? @relation("InvoiceSchool", fields: [paymentSchoolId], references: [id], onDelete: Restrict)
   feeStructureId             String?
@@ -1065,6 +1216,7 @@ model Invoice {
   payments     Payment[]
 
   @@unique([tenantId, invoiceNumber])
+  @@unique([id, tenantId])
   @@index([tenantId])
   @@index([studentId])
   @@index([termId])
@@ -1097,6 +1249,8 @@ model InvoiceItem {
 }
 
 model Payment {
+  refundedAmount Int @default(0)
+  refunds FinanceRefund[]
   allocatedTransactions PaymentGatewayTransaction[] @relation("AllocatedPayment")
   id                    String                      @id @default(uuid())
   tenantId              String
@@ -1126,6 +1280,7 @@ model Payment {
   gatewayTransaction PaymentGatewayTransaction? @relation(fields: [gatewayTransactionId], references: [id])
 
   @@unique([tenantId, reference])
+  @@unique([id, tenantId])
   @@index([tenantId])
   @@index([invoiceId])
   @@index([status])
@@ -2383,6 +2538,8 @@ model ComplianceReport {
 
 // Immutable snapshots of the exact bytes reviewed for manual submission.
 model ComplianceExport {
+  mappingId String?
+  mapping GovernmentPortalMapping? @relation(fields: [mappingId, tenantId], references: [id, tenantId], onDelete: Restrict)
   id          String   @id @default(uuid())
   tenantId    String
   reportId    String
@@ -2402,6 +2559,32 @@ model ComplianceExport {
 }
 
 // A serialized, append-only chain. Migration installs mutation-blocking triggers.
+model GovernmentPortalMapping {
+  id String @id @default(uuid())
+  tenantId String
+  templateId String
+  name String
+  officialVersion String
+  officialSourceUrl String
+  revision Int
+  validFrom DateTime @db.Date
+  validUntil DateTime @db.Date
+  definition Json
+  definitionHash String
+  status String @default("DRAFT")
+  createdBy String
+  approvedBy String?
+  approvedAt DateTime?
+  retiredAt DateTime?
+  createdAt DateTime @default(now())
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  exports ComplianceExport[]
+  @@unique([id, tenantId])
+  @@unique([tenantId, templateId, officialVersion, revision], map: "government_portal_mapping_version_revision_key")
+  @@index([tenantId, templateId, status])
+  @@map("government_portal_mappings")
+}
+
 model ComplianceLedger {
   id           String   @id @default(uuid())
   tenantId     String
@@ -3289,6 +3472,8 @@ model Employee {
 }
 
 model EmployeeBankAccount {
+  updatedBy String?
+  verifiedBy String?
   id                String   @id @default(uuid())
   tenantId          String
   employeeId        String   @unique

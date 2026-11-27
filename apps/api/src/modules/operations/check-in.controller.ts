@@ -1,9 +1,11 @@
 import { Body, Controller, Get, Param, Post, Request } from '@nestjs/common';
 import { IsString, IsUUID, MaxLength } from 'class-validator';
 import { CheckInService } from './check-in.service';
+import { PortalScope } from '../../common/decorators/portal-scope.decorator';
 class OpenCheckIn { @IsUUID() classId: string; }
 class ScanCheckIn { @IsString() @MaxLength(150) token: string; }
 @Controller('check-in')
+@PortalScope('school')
 export class CheckInController {
   constructor(private service: CheckInService) {}
   @Post('sessions') open(@Request() req: any, @Body() body: OpenCheckIn) { return this.service.open(req.user, body.classId); }

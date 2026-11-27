@@ -64,6 +64,7 @@ export function ResourcePage({ title, description, endpoint, columns, fields, ed
     } finally { setLoading(false); }
   }, [endpoint, setLoading, setError, setRows, setDenied, setPreview, setModal, setSelected]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const synced = () => { void load(); }; window.addEventListener('offline-writes-synced', synced); return () => window.removeEventListener('offline-writes-synced', synced); }, [load]);
   useEffect(() => { setPage(1); }, [search, status, sort, pageSize, endpoint]);
   const statusKey = columns.find(column => column.format === 'status')?.key;
   const statuses = useMemo(() => statusKey ? Array.from(new Set(rows.map(row => String(row[statusKey] || '')).filter(Boolean))).sort() : [], [rows, statusKey]);

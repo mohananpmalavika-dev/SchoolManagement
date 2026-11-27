@@ -52,6 +52,10 @@ export function navigationFor(portal: Portal, role: string, programme: string = 
   const allowed = portal === 'admin' ? role === 'SUPER_ADMIN' : portal === 'school' ? schoolRoles.includes(role) : portal === 'teacher' ? teacherRoles.includes(role) : role === (portal === 'parent' ? 'PARENT' : 'STUDENT');
   if (!allowed) return [];
   const groups = baseNavigation(portal, role);
+  if (portal === 'school' && ['SCHOOL_OWNER', 'PRINCIPAL', 'SCHOOL_ADMIN', 'ACCOUNTANT', 'AUDITOR'].includes(role)) {
+    const operations = groups.find(group => group.label === 'OPERATIONS');
+    operations?.items.push({ href: '/school/finance', label: 'Finance & accounting', icon: CreditCard });
+  }
   if (portal !== 'parent') groups[0].items.push({ href: '/notifications', label: 'Notifications', icon: Bell });
   const enabled = programme === 'PRESCHOOL' || programme === 'COMBINED';
   const sections = enabled ? preschoolSectionsFor(role) : [];

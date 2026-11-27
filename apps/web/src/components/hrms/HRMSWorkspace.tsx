@@ -1291,6 +1291,7 @@ function SchoolHRMSWorkspace({ tenantId }: { tenantId?: string }) {
               </Panel>
               <Panel title="Payslips">
                 <div className="panel-body">
+                  {payroll && role !== 'SUPER_ADMIN' && <p className="mb-4"><Link className="underline" href="/school/finance">Open finance to export bank instructions and record completed salary payments.</Link></p>}
                   {payroll &&
                     data.periods.map((p) => (
                       <div key={p.id} className="border rounded-xl p-3 mb-3">

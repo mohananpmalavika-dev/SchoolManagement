@@ -4,6 +4,8 @@ const compoundSelectors = new Map(Prisma.dmmf.datamodel.models.map(model => [mod
   ...(model.primaryKey ? [{ name: model.primaryKey.name || model.primaryKey.fields.join('_'), fields: model.primaryKey.fields }] : []),
 ]]));
 const directModels = new Set([
+  'GovernmentPortalMapping',
+  'FinanceAccount', 'FinanceJournal', 'FinanceJournalLine', 'FinanceCreditNote', 'FinanceRefund', 'FinanceExpense', 'FinanceBankStatement', 'FinanceBankStatementLine',
   'Department', 'Designation', 'EmployeeGrade', 'Employee', 'EmployeeBankAccount', 'EmployeeStatutoryProfile', 'EmployeeDocument',
   'Shift', 'ShiftAssignment', 'AttendanceDevice', 'PunchLog', 'AttendanceCorrection', 'GeofenceZone',
   'LeaveType', 'LeaveBalance', 'LeaveRequest', 'SalaryComponent', 'SalaryStructure', 'EmployeeSalaryAssignment',
