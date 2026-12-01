@@ -1,4 +1,5 @@
 'use client';
+import { useStudentPreference } from '@/hooks/useStudentPreference';
 import { useState, useEffect, useCallback, useRef, type FormEvent } from 'react';
 import { CalendarDays, Clock, RefreshCw, Plus, Check, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -15,7 +16,7 @@ export function MeetingsWorkspace() {
   const {user}=useAuth();const family=user?.role==='PARENT';const teaching=['TEACHER','CLASS_TEACHER','EXAM_OFFICER'].includes(user?.role||'');
   const [teachers,setTeachers]=useState<Teacher[]>([]);
   const [children,setChildren]=useState<any[]>([]);
-  const [teacherId,setTeacher]=useState('');const [studentId,setStudent]=useState('');
+  const [teacherId,setTeacher]=useState('');const [studentId,setStudent]=useStudentPreference();
   const [meetings,setMeetings]=useState<Meeting[]>([]);const [availability,setAvailability]=useState<Availability[]>([]);
   const [date,setDate]=useState('');const [slots,setSlots]=useState<Slot[]>([]);const [slotKey,setSlot]=useState('');
   const [purpose,setPurpose]=useState('');const [topic,setTopic]=useState('');

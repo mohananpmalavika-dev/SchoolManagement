@@ -2,6 +2,7 @@
 import {useState,useEffect,useCallback,useRef,type FormEvent} from 'react';
 import {Plus,RefreshCw,Printer,ExternalLink} from 'lucide-react';
 import {apiClient} from '@/lib/api-client';
+import { preferredStudent } from '@/hooks/useStudentPreference';
 import {useAuth} from '@/contexts/AuthContext';
 import {PageHeading,Panel,EmptyState,StatusPill} from './WorkspaceUI';
 import {Button} from './ui';
@@ -44,7 +45,7 @@ export function OperationsWorkspace({resource}:{resource:string}){
  },[resource,values.type,values.studentId,user?.role,tenantId]);
  useEffect(()=>{if(!attempt)return;const update=()=>setSeconds(Math.max(0,Math.ceil((new Date(attempt.expiresAt).getTime()-Date.now()-clockOffset)/1000)));update();const timer=setInterval(update,1000);return()=>clearInterval(timer);},[attempt,clockOffset]);
  const canCreate=config.roles.includes(user?.role||'');
- function open(title:string,fields:FormField[],path:string){setForm({title,fields,path});setValues({});setFormError('');setClearance(null);setForceClearance(false);setQuestions([{prompt:'',choices:['','','',''],answer:0,marks:1}]);}
+ function open(title:string,fields:FormField[],path:string){setForm({title,fields,path});setValues(fields.some(field=>field.key==='studentId')?{studentId:preferredStudent(user?.tenantId,user?.id,options.students||[])}:{});setFormError('');setClearance(null);setForceClearance(false);setQuestions([{prompt:'',choices:['','','',''],answer:0,marks:1}]);}
  async function save(event:FormEvent){event.preventDefault();if(!form||busy)return;setBusy(true);setFormError('');const data:Record<string,unknown>={};form.fields.forEach(field=>{const value=values[field.key];if(value)data[field.key]=field.type==='number'?Number(value):field.type==='currency'?Math.round(Number(value)*100):field.type==='datetime-local'?new Date(value).toISOString():value;});if(resource==='quizzes'&&form.path==='/operations/quizzes')data.questions=questions;if(resource==='certificates'&&values.type==='TRANSFER'&&forceClearance)data.forceClearance=true;
   try{const {data:result}=await apiClient.post(form.path,{data},{headers,...(form.path.endsWith('/admit')?{timeout:90000}:{})});setForm(null);setNotice(result.portalAccess?inviteNotice(result.portalAccess):result.applicationNumber?'Application '+result.applicationNumber+' saved.':'School record saved.');await load();}catch(err){setFormError(messageFor(err));}finally{setBusy(false);}}
  function inviteNotice(access:any){return [access.parent,access.student].every(account=>account.status==='SENT')?'Admission complete. Parent and student accounts are linked; portal emails sent.':'Admission complete. Accounts are linked, but some portal emails could not be sent. Check delivery status and resend invitations.';}

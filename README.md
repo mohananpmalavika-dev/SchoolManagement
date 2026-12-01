@@ -21,6 +21,7 @@ For existing deployments, back up the database, review the migration chain, then
 
 | Area | Setup and limitations |
 | --- | --- |
+| Guided school / family / student flows and MIS | [Flow setup and behavior](docs/SCHOOL_FLOW_AND_MIS.md), [coverage audit](docs/SCHOOL_FLOW_COVERAGE_AUDIT.md) |
 | School and preschool | [School readiness](docs/SCHOOL_PRODUCTION_READINESS.md), [Preschool implementation](docs/PRESCHOOL_IMPLEMENTATION.md) |
 | Admissions and account invitations | [Admission portal access](docs/ADMISSION_PORTAL_ACCESS.md) |
 | Academic year rollover | [Year-end promotion](docs/ACADEMIC_YEAR_ROLLOVER.md) |

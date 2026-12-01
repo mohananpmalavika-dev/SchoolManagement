@@ -14,6 +14,7 @@ import {
   UserX,
 } from 'lucide-react';
 import { apiClient } from '@/lib/api-client';
+import { useStudentPreference } from '@/hooks/useStudentPreference';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguageContext } from '@/contexts/LanguageContext';
 import {
@@ -71,9 +72,9 @@ export function PreschoolWorkspace({ family = false }: { family?: boolean }) {
     query.set('section', tab);
     router.push(pathname + '?' + query.toString(), { scroll: false });
   };
+  const [studentId, setStudent] = useStudentPreference();
   const [options, setOptions] = useState<PreschoolOptions>(emptyPreschoolOptions),
     [classId, setClass] = useState(''),
-    [studentId, setStudent] = useState(''),
     [roster, setRoster] = useState<PreschoolChild[]>([]),
     [pickupVerification, setPickupVerification] = useState<'OPTIONAL' | 'REQUIRED'>('OPTIONAL'),
     [total, setTotal] = useState(0),

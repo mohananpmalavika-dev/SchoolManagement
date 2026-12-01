@@ -410,8 +410,8 @@ async function session(role, linked = true) {
       (role === 'SUPER_ADMIN'
         ? '/admin/hrms'
         : role === 'TEACHER'
-          ? '/teacher/hrms'
-          : '/school/hrms')
+          ? (process.env.UI_FLOW_MODE === '1' ? '/teacher/flow?task=teacher-hrms' : '/teacher/hrms')
+          : (process.env.UI_FLOW_MODE === '1' ? '/school/flow?task=school-hrms' : '/school/hrms'))
   );
   if (role === 'SUPER_ADMIN') {
     await page.getByLabel('School workspace', { exact: true }).selectOption(id(100));

@@ -56,6 +56,8 @@ export function navigationFor(portal: Portal, role: string, programme: string = 
     const operations = groups.find(group => group.label === 'OPERATIONS');
     operations?.items.push({ href: '/school/finance', label: 'Finance & accounting', icon: CreditCard });
   }
+  if (portal !== 'admin') groups[0].items.splice(1, 0, { href: (portal === 'parent' ? '/dashboard' : '/' + portal) + '/flow', label: portal === 'teacher' ? 'Teaching flow' : portal === 'parent' ? 'Family flow' : portal === 'student' ? 'Student flow' : 'School flow', icon: ClipboardCheck });
+  if (portal === 'school' && predictiveAnalyticsRoles.includes(role) || ['teacher', 'parent', 'student'].includes(portal)) groups[0].items.push({ href: (portal === 'parent' ? '/dashboard' : '/' + portal) + '/reports', label: portal === 'parent' || portal === 'student' ? 'Progress reports' : 'MIS reports', icon: FileCheck });
   if (portal !== 'parent') groups[0].items.push({ href: '/notifications', label: 'Notifications', icon: Bell });
   const enabled = programme === 'PRESCHOOL' || programme === 'COMBINED';
   const sections = enabled ? preschoolSectionsFor(role) : [];

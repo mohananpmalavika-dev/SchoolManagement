@@ -1,4 +1,5 @@
 'use client';
+import { useStudentPreference } from '@/hooks/useStudentPreference';
 
 import { useState, useEffect, useCallback, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
@@ -34,7 +35,7 @@ const EmbeddedLiveBusMap = dynamic(
 export function TransportWorkspace({ family = false }: { family?: boolean }) {
   const [routes, setRoutes] = useState<any[]>([]);
   const [options, setOptions] = useState<any>({ students: [], staff: [] });
-  const [studentId, setStudent] = useState('');
+  const [studentId, setStudent] = useStudentPreference();
   const [tracking, setTracking] = useState<any>(null);
   const [trip, setTrip] = useState<any>(null);
   const [error, setError] = useState('');

@@ -185,7 +185,7 @@ async function contextFor(role = 'PRINCIPAL', viewport = { width: 1440, height: 
   });
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(base + '/school/finance', { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.goto(base + (process.env.UI_FLOW_MODE === '1' ? '/school/flow?task=school-finance' : '/school/finance'), { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.getByRole('heading', { name: 'Finance & accounting', exact: true }).waitFor();
   await page.getByRole('heading', { name: 'Trial balance', exact: true }).waitFor();
   return { context, page };

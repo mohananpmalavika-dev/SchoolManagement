@@ -16,6 +16,8 @@ datasource db {
 // ===================================
 
 model Tenant {
+  institutionProfile InstitutionProfile?
+  institutionRecords InstitutionRecord[]
   portalMappings GovernmentPortalMapping[]
   financeAccounts FinanceAccount[]
   financeJournals FinanceJournal[]
@@ -486,6 +488,7 @@ enum UserRole {
 // ===================================
 
 model Student {
+  institutionRecords InstitutionRecord[]
   @@unique([id, tenantId])
   preschoolDays         PreschoolDayRecord[]
   pickupPasses          PreschoolPickupPass[]
@@ -569,6 +572,41 @@ model Student {
   @@index([status])
   @@index([currentClassId])
   @@map("students")
+}
+
+// Institution extensions reuse the existing tenant and student identities.
+// Validated record definitions live in @krypton/types; version guards all updates.
+model InstitutionProfile {
+  tenantId String @id
+  types String[] @default(["SCHOOL"])
+  gradeBands Json
+  gradingConfirmed Boolean @default(false)
+  version Int @default(1)
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  @@map("institution_profiles")
+}
+
+model InstitutionRecord {
+  id String @id @default(uuid())
+  tenantId String
+  kind String
+  code String
+  name String
+  status String @default("DRAFT")
+  version Int @default(1)
+  studentId String?
+  data Json
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  student Student? @relation(fields: [studentId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  @@unique([tenantId, kind, code])
+  @@unique([id, tenantId])
+  @@index([tenantId, kind, status])
+  @@index([tenantId, studentId])
+  @@map("institution_records")
 }
 
 enum Gender {

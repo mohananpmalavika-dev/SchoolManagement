@@ -5,6 +5,7 @@ import './premium.css';
 import './workspace.css';
 import './product.css';
 import './future.css';
+import './flow.css';
 import { BrandProvider } from '@/contexts/BrandContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { AuthProvider } from '@/contexts/AuthContext';

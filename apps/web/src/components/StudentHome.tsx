@@ -25,6 +25,7 @@ const shortcuts = [
 export function StudentHome({ profile, data }: StudentHomeProps) {
   const next = data.pendingAssignments[0];
   return <div className="student-home">
+    <section className="flow-entry"><div><strong>Your next steps, together.</strong><p>Review progress, find attendance gaps, and continue your learning work.</p></div><Link href="/student/flow">Open student flow</Link></section>
     <section className="learning-hero" aria-label="Your learning day">
       <div className="learning-hero-copy">
         <span className="learning-kicker"><GraduationCap size={15}/> YOUR LEARNING WORKSPACE</span>

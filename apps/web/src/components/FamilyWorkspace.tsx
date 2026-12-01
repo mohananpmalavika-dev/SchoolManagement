@@ -1,4 +1,5 @@
 'use client';
+import { useStudentPreference } from '@/hooks/useStudentPreference';
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { Users, CreditCard, ClipboardCheck, BookOpen, CalendarDays, ArrowUpRight, RefreshCw, Printer, Smartphone, Sparkles } from 'lucide-react';
@@ -12,7 +13,7 @@ import { FeePaymentDialog } from './FeePaymentDialog';
 import { FeeReceiptModal, type FeeReceiptRecord } from './FeeReceiptModal';
 export function FamilyWorkspace({view='overview'}:{view?:'overview'|'fees'|'attendance'|'grades'}) {
   const [children,setChildren]=useState<any[]>([]);
-  const [studentId,setStudent]=useState('');
+  const [studentId,setStudent]=useStudentPreference();
   const [data,setData]=useState<any>(null);
   const [error,setError]=useState('');
   const [childError,setChildError]=useState('');
@@ -53,6 +54,7 @@ export function FamilyWorkspace({view='overview'}:{view?:'overview'|'fees'|'atte
 
     {loading?<div className="metric-grid" aria-busy="true" aria-label="Loading family records">{[1,2,3,4].map(index=><div className="skeleton h-32" key={index}/>)}</div>:!children.length&&!childError?<EmptyState title="Let’s connect your family" description="Ask your school office to link your parent account to your child’s guardian record."/>:data&&!error&&<>
       {view==='overview'&&<>
+        <section className="flow-entry"><div><strong>Know the next step for your child.</strong><p>Review attendance, published results, and fee follow-ups from one report.</p></div><Link href="/dashboard/flow">Open family flow</Link></section>
         <aside className="family-app-banner"><Smartphone size={22}/><div><strong>Stay connected on your phone</strong><p>Add Krypton to your home screen for school updates and quick access.</p></div><Button size="sm" variant="outline" onClick={()=>window.dispatchEvent(new CustomEvent('open-pwa-install'))}>Install app</Button></aside>
 
         <div className="dashboard-stage"><section className="overview-hero family-hero"><div className="overview-hero-copy"><span className="eyebrow">FAMILY OVERVIEW</span><h2>Your child’s school day, at a glance.</h2><p>Everything you need to support {data.student.firstName}’s next step.</p><Link className="overview-hero-link" href="/dashboard/grades">View learning progress<ArrowUpRight size={17}/></Link></div></section><div className="dashboard-metrics"><div className="metric-grid"><StatCard label="Outstanding fees" value={money(balance)} note="Across active invoices" icon={CreditCard}/><StatCard label="Fees paid" value={money(total-balance)} note="Confirmed payments" icon={ClipboardCheck}/><StatCard label="Attendance" value={data.attendance.length?data.attendanceSummary.attendanceRate+'%':'—'} note={data.attendanceSummary.totalDays+' records'} icon={CalendarDays}/><StatCard label="Latest grade" value={latest?.letterGrade||'—'} note={latest?.subject.name||'Awaiting published results'} icon={BookOpen}/></div>

@@ -3,6 +3,7 @@ import { IsObject, IsArray, ArrayMinSize, ArrayMaxSize, ValidateNested, IsUUID, 
 import { Type } from 'class-transformer';
 import { AttendanceStatus } from '@krypton/types';
 import { WorkspaceService } from './workspace.service';
+import { MisService } from './mis.service';
 import { InitiatePaymentDto } from '../payments-gateway/dto/gateway-payment.dto';
 
 class RecordDto { @IsObject() data: Record<string, unknown>; }
@@ -13,7 +14,8 @@ class MarksDto { @IsOptional() @IsObject() expectedVersions?: Record<string, str
 
 @Controller('workspace')
 export class WorkspaceController {
-  constructor(private service: WorkspaceService) {}
+  constructor(private service: WorkspaceService, private mis: MisService) {}
+  @Get('mis') reports(@Request() req: any, @Query('from') from?: string, @Query('to') to?: string, @Query('classId') classId?: string) { return this.mis.report(req.user, { from, to, classId }); }
   @Get('overview') overview(@Request() req: any) { return this.service.overview(req.user); }
   @Get('children') children(@Request() req: any) { return this.service.children(req.user); }
   @Get('student/:id') student(@Request() req: any, @Param('id') id: string) { return this.service.studentData(req.user, id); }
