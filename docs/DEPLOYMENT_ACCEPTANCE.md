@@ -1,14 +1,45 @@
-# Deployment acceptance — 27 November 2026
+# Deployment acceptance — 1 December 2026
 
 This is the current release gate. Current product scope is Indian schools and preschools, INR, Asia/Kolkata, and configurable CBSE/CISCE/state-board workflows. Historic Kenya/M-Pesa/CBC plans are retained as earlier design history. They do not establish current board compliance, a live provider connection or commercial production acceptance.
 
 **Production acceptance is pending.** Local implementation, local test results, deployed service reachability and actual provider/device acceptance are different evidence. No percentage score substitutes for these checks. [School release readiness](SCHOOL_PRODUCTION_READINESS.md) records dated implementation checks; [Government reporting](GOVERNMENT_REPORTING.md) describes current mappings and manual submission limits.
 
+## 1 December production hardening
+
+Release scope is the existing web application and installable mobile PWA. Production startup now rejects the camera HTTP testing flag, exact-origin recovery/CORS validation prevents credential-bearing or path-based origins, and authentication/encryption secrets must be independent. Recovery email requires encrypted SMTP. Cookie-authenticated mutations check the configured browser Origin or Referer rather than trusting a supplied Host header. Browser/provider API clients without session cookies retain their existing authentication and signature requirements.
+
+PWA registration and update polling are shared across shell components and notification setup. Updates wait for explicit user acceptance or closure of old windows; the app no longer opens competing native confirmation dialogs. The Reload action waits for worker activation, preserves the existing form while waiting and reports an activation failure. Existing opted-in push devices retry their account binding when connectivity returns. An isolated Chromium lifecycle check exercises actual service workers rather than an API fixture.
+
+CI now enables the current seven-test browser/database gate, verifies finance database transactions and the newer browser suites, and includes PWA update, offline-queue and push-worker checks. HR calendar fixtures use an explicit November 2026 business clock while reporting their actual execution time. Finance reconciliation includes the real database-generated posting dates. Database browser harnesses use HttpOnly cookies so they can verify the production authentication mode; the current proxy suite does not seed bearer tokens in browser storage.
+
+Run `pnpm verify:production:config .env.production` before starting the production Compose deployment. Missing/sample settings, mismatched hostname, unsafe database password characters, disabled backups and invalid runtime settings fail this command. It prints setting names and outcomes only. Configuration validity is separate from connectivity, private storage enforcement, secret-file custody and real provider/device acceptance. The example file deliberately fails until actual settings are supplied.
+
+### Local evidence from this review
+
+The initial full API run executed 67 suites and 1,061 tests with zero skips: 1,058 passed and three failed in the school/compliance browser harnesses. The failures were corrected by using production-mode HttpOnly cookies, forwarding compliance requests to its actual test API and scoping browser operations to their fixture records. The targeted preschool/compliance rerun passed; the final school suite passed all 45 Jest tests, including seven current browser workflows with zero skipped, unexpected or flaky results. These are separate runs, not a fabricated single passing full-suite report. Raw reports remain in ignored `qa/production-readiness-*.json`; hosted CI still needs to execute the final revision.
+
+Another coding session was confirmed active during verification. Additional backend and receipt UI edits appeared, including WhatsApp, SMS/DLT, backups, distributed throttling, fees, HR, certificates and operations. Those edits were preserved. Duplicate operational-email methods, a missing settings audit actor and a nullable pending-payment receipt number were corrected; the audit actor comes from the authenticated request and credential encryption has regression coverage. Earlier bundles, UI, full API and database evidence may predate these concurrent edits and must not be presented as sign-off for their final combined state. A clean full CI run of the completed working tree remains required.
+
+The preceding combined `pnpm type-check` run failed in the concurrently added `apps/web/src/components/FeeReceiptModal.tsx:73`: a `string | Date` argument was passed to a function requiring `string` (`TS2345`). The parallel session then normalized the date before formatting. The fresh combined `pnpm type-check` passed all eight tasks, and web `eslint src --quiet` passed with zero errors. Production builds and the full CI gate still need to run on the completed combined tree after concurrent work finishes.
+
+| Check | Local result and boundary |
+| --- | --- |
+| Production bundles, types and lint | API and web builds passed for the reviewed changes; the web build generated 146 pages. The final combined type check passed all eight tasks and web lint passed with zero errors. The completed combined tree still needs its final CI build and checks. |
+| Focused API regressions | Initial security scope: 36 passing tests for startup settings, trusted proxy throttling, request origins and encrypted email transport. Expanded scope: 80 test cases across ten suites have passing evidence from the focused run plus the corrected SMS fixture rerun. Provider calls are mocked; this does not verify delivery. |
+| HR transactions | 339 authenticated HTTP assertions across 23 groups passed against isolated PostgreSQL; November business-calendar clock recorded separately from execution time. |
+| Finance transactions | 80 authenticated HTTP assertions across nine groups passed against isolated PostgreSQL, including real posting dates. |
+| Migrations and recovery | Migration replay and historical data preservation passed; encrypted backup authentication and exact fixture restore into a different empty database passed. This is separate from offsite production recovery acceptance. |
+| PWA, offline and worker push | Actual Chromium update lifecycle, 11 offline queue/isolation checks and six push-worker checks passed. Live push delivery and physical mobile devices remain unverified. |
+| Operator configuration | Eight operation/configuration tests and production Compose inheritance/isolation checks passed. The unconfigured example file correctly fails validation. |
+| Production dependencies | Audit reported no known vulnerabilities. |
+
+Browser fixture corrections retain authentication and role checks, supply the actual school programme/roster response contracts and use current class/campus form labels. All 20 functional UI suite scopes have passing evidence across the initial pass (14 passed), the production-build rerun (five further scopes passed) and the final redesign rerun (one passed). The first pass and its failures are preserved under ignored `qa/production-readiness-ui-initial`; subsequent scopes are in `qa/production-readiness-ui-rerun` and `qa/functionality`. HR's 19 UI checks and finance's five UI checks also passed against the rebuilt app. These suites use API/browser capability fixtures, apart from the explicit real HTTP proxy check; database persistence has its separate evidence above. Physical Android/iOS installation, real provider delivery and a single final hosted CI pass remain pending.
+
 ## Deployment inputs and verification
 
 Copy `.env.production.example` into an ignored deployment file or populate a secret store. Configure the actual HTTPS origin and TLS contact, independent session/encryption secrets, PostgreSQL, password-protected Redis, recovery email, private media storage and offsite backups. Optional services need their corresponding provider settings before enabling them. Per-school payment credentials are managed in **Fees → School payment accounts**; environment Razorpay credentials only support legacy outstanding orders.
 
-No live endpoints or authorized verification tokens were provided for this review. The read-only preflight found no configured live web/API/gateway URL or private-storage QA inputs. The loopback Redis and object-storage endpoints in the local API inventory were unreachable. This establishes the state of this workspace only; it does not prove that an unrelated deployment is absent.
+No live endpoints or authorized verification tokens were provided for this review. The read-only preflight has no configured live web/API/gateway URL or private-storage QA inputs. Earlier loopback connectivity results describe their dated workspace runs; they do not certify a deployment. This work uses a separate generated PostgreSQL test cluster and never migrates school data. Absence of live inputs here does not prove that an unrelated deployment is absent.
 
 1. Copy `.env.live-verification.example` to ignored `.env.live-verification.local`.
 2. Set `LIVE_WEB_URL` and `LIVE_API_BASE_URL` (including `/api/v1`). Set `LIVE_DEPLOYMENT_ENV_FILE` if the presence inventory should read a deployment file other than `.env.production`.

@@ -40,6 +40,7 @@ export function signSessionToken(secret, claims, nowMs = Date.now()) {
     ref: String(claims.cameraRef),
     path: String(claims.streamPath),
     vid: String(claims.viewerId || ''),
+    ...(claims.viewerLabel ? { vlabel: String(claims.viewerLabel).slice(0, 80) } : {}),
     iat,
     exp: expMs,
   };

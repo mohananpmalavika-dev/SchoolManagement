@@ -3,6 +3,13 @@ import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { AIQuestion, TeacherAIProvider, TeacherAIStatus } from '@krypton/types';
 import { preschoolTemplate, preschoolGuidance } from '../preschool/preschool-templates';
+import { generateBuiltinStudentArtifact } from './student-ai-builtin';
+
+export interface AIGenerationOptions {
+  imageBase64?: string;
+  imageMimeType?: string;
+  allowZeroKeyLive?: boolean;
+}
 
 @Injectable()
 export class AIProviderService {
@@ -85,7 +92,13 @@ export class AIProviderService {
     };
   }
 
-  async generate(name: string, instructions: string, input: unknown, schema: object): Promise<unknown> {
+  async generate(
+    name: string,
+    instructions: string,
+    input: unknown,
+    schema: object,
+    options?: AIGenerationOptions,
+  ): Promise<unknown> {
     const status = this.status();
     if (!status.configured) throw new ServiceUnavailableException(status.message);
 
@@ -93,7 +106,7 @@ export class AIProviderService {
     try {
       let result: unknown = null;
       if (status.provider === 'Gemini') {
-        result = await this.generateWithGemini(instructions, input, schema, status.model);
+        result = await this.generateWithGemini(instructions, input, schema, status.model, options);
       } else if (status.provider === 'Groq') {
         result = await this.generateWithGroq(instructions, input, schema, status.model);
       } else if (status.provider === 'Ollama') {
@@ -102,6 +115,13 @@ export class AIProviderService {
         result = await this.generateWithPollinations(instructions, input, schema);
       } else if (status.provider === 'OpenAI') {
         result = await this.generateWithOpenAI(name, instructions, input, schema, status.model);
+      } else if (
+        status.provider === 'FreeAI' &&
+        options?.allowZeroKeyLive &&
+        String(this.config.get('AI_FREE_LIVE_POLLINATIONS', 'true')) === 'true' &&
+        this.config.get<string>('NODE_ENV') !== 'test'
+      ) {
+        result = await this.generateWithPollinations(instructions, input, schema, 12000);
       }
       if (result) return result;
       if (status.provider !== 'FreeAI') {
@@ -116,7 +136,12 @@ export class AIProviderService {
     return this.generateBuiltinArtifact(name, input);
   }
 
-  private async generateWithPollinations(instructions: string, input: unknown, schema: object): Promise<unknown> {
+  private async generateWithPollinations(
+    instructions: string,
+    input: unknown,
+    schema: object,
+    timeoutMs = 30000,
+  ): Promise<unknown> {
     const response = await axios.post('https://text.pollinations.ai/openai/chat/completions', {
       model: 'openai',
       messages: [
@@ -127,18 +152,33 @@ export class AIProviderService {
       temperature: 0.3,
     }, {
       headers: { 'Content-Type': 'application/json' },
-      timeout: 30000,
+      timeout: timeoutMs,
     });
     return this.parseJsonResponse(response.data?.choices?.[0]?.message?.content);
   }
 
-  private async generateWithGemini(instructions: string, input: unknown, schema: object, model: string): Promise<unknown> {
+  private async generateWithGemini(
+    instructions: string,
+    input: unknown,
+    schema: object,
+    model: string,
+    options?: AIGenerationOptions,
+  ): Promise<unknown> {
     const key = this.config.get<string>('GEMINI_API_KEY')?.trim();
     if (!key) return null;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
     const prompt = `${instructions}\n\nIMPORTANT: Return ONLY a valid JSON object matching this exact JSON schema (no markdown fences):\n${JSON.stringify(schema)}\n\nInput:\n${JSON.stringify(input)}`;
+    const parts: Array<Record<string, unknown>> = [{ text: prompt }];
+    if (options?.imageBase64 && options?.imageMimeType) {
+      parts.push({
+        inline_data: {
+          mime_type: options.imageMimeType,
+          data: options.imageBase64,
+        },
+      });
+    }
     const response = await axios.post(url, {
-      contents: [{ parts: [{ text: prompt }] }],
+      contents: [{ parts }],
       generationConfig: { response_mime_type: 'application/json', temperature: 0.3 },
     }, {
       headers: { 'Content-Type': 'application/json' },
@@ -209,6 +249,8 @@ export class AIProviderService {
   }
 
   private generateBuiltinArtifact(name: string, input: any): unknown {
+    const studentArtifact = generateBuiltinStudentArtifact(name, input);
+    if (studentArtifact) return studentArtifact;
     if (name === 'preschool_content') return preschoolTemplate(input);
     if (name === 'preschool_guidance') return preschoolGuidance(input);
     if (name === 'student_remarks') {

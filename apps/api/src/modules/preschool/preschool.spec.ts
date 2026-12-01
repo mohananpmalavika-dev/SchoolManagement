@@ -1350,6 +1350,14 @@ describe('Private classroom cameras', () => {
     const session = await httpSvc.session(parent, 'child', 'camera');
     expect(session.url).toBe('http://198.51.100.10/cctv/viewer/tok123');
 
+    const { cameras: productionSvc } = cameras({
+      NODE_ENV: 'production',
+      CCTV_GATEWAY_URL: 'http://cctv-gateway:4010/api',
+      CCTV_PLAYBACK_ORIGINS: 'http://198.51.100.10',
+      CCTV_ALLOW_INSECURE_HTTP: 'true',
+    });
+    await expect(productionSvc.session(parent, 'child', 'camera')).rejects.toBeInstanceOf(BadGatewayException);
+
     // Without opt-in, HTTP playback origin must still be rejected
     const { cameras: strictSvc } = cameras({
       CCTV_GATEWAY_URL: 'http://cctv-gateway:4010/api',

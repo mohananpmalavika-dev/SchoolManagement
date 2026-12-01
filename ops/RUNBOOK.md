@@ -4,9 +4,13 @@ These procedures implement deployment and recovery flows. They are not evidence 
 
 ## Deployment and key custody
 
-Copy `.env.production.example` to the untracked `.env.production`. Set independent database, Redis, JWT and encryption secrets. URL-encode the database password because Compose embeds it in a URL. Configure private media storage separately from an off-site backup bucket in another account or failure domain. Configure off-site retention/versioning or object lock with the storage provider; application pruning only removes local archives.
+Copy `.env.production.example` to the untracked `.env.production`. Set independent database, Redis, JWT and encryption secrets. Generate a URL-safe database password with at least 32 characters (for example, 32 random bytes encoded as hexadecimal). Do not URL-encode `DB_PASSWORD`: Compose uses the same value as the PostgreSQL password and inside the connection URL. Configure private media storage separately from an off-site backup bucket in another account or failure domain. Configure off-site retention/versioning or object lock with the storage provider; application pruning only removes local archives.
+
+Before starting services, run `pnpm verify:production:config .env.production` from the installed checkout. This read-only command validates required configuration, matching HTTPS hostname, independent runtime secrets and enabled backups without printing values or contacting providers. A passing configuration report is not production acceptance. Recovery SMTP requires implicit TLS or STARTTLS. Production refuses `CCTV_ALLOW_INSECURE_HTTP=true`; internal Docker gateway HTTP remains supported when public playback uses HTTPS. Cookie-authenticated writes must carry a configured `Origin` or a trusted `Referer`; proxies must preserve these browser headers.
 
 Provision DNS for `PUBLIC_HOSTNAME`, matching `PUBLIC_ORIGIN`, and permit ports 80/443 to the proxy. Set `TLS_CONTACT_EMAIL`. The `https` profile uses Caddy for certificates and renewal. PostgreSQL/Redis stay internal; API/web ports bind to host loopback.
+
+`TRUST_PROXY` configures explicit proxy addresses/CIDRs or Express's named local ranges. The bundled Compose topology trusts loopback/private proxy connections, keeps API/web ports private, and uses Caddy's default replacement of untrusted incoming forwarding headers. This lets throttling identify clients behind the gateway. Never expose API/web ports publicly with that trust list; restrict it to the actual proxy networks for a different topology. Boolean trust, hop counts and all-address networks are rejected. An extra CDN/load balancer requires a separately reviewed forwarding-header configuration.
 
 Create these secret files without putting values in command arguments or tracked files:
 

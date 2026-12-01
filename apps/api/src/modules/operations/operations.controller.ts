@@ -10,6 +10,7 @@ export class OperationPayload { @IsObject() data:Record<string,unknown>; }
 export class OperationsController {
  constructor(private service:OperationsService){}
  @Get('options') options(@Request() req:any){return this.service.options(req.user);}
+ @Get('certificates/clearance/:studentId') clearance(@Request() req:any,@Param('studentId') studentId:string){return this.service.getCertificateClearance(req.user,studentId);}
  @Get('learning/:studentId') learning(@Request() req:any,@Param('studentId') id:string){return this.service.learning(req.user,id);}
  @Get(':resource') list(@Request() req:any,@Param('resource') resource:string){return this.service.list(req.user,resource);}
  @Post(':resource') create(@Request() req:any,@Param('resource') resource:string,@Body() body:OperationPayload){return this.service.create(req.user,resource,body.data);}

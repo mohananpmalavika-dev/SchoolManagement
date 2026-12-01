@@ -1,5 +1,5 @@
 import { apiClient } from './api-client';
-import { isIOSDevice, isPWA } from './pwa';
+import { isIOSDevice, isPWA, registerServiceWorker } from './pwa';
 
 export function supportsBackgroundPush() {
   return typeof window !== 'undefined' && window.isSecureContext && 'Notification' in window &&
@@ -44,7 +44,7 @@ export async function enableBackgroundPush() {
     : 'Notification permission was not granted.');
   const config = await pushConfiguration();
   if (!config.enabled || !config.publicKey) throw new Error('Your school has not configured background push yet.');
-  await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+  if (!await registerServiceWorker()) throw new Error('Notification setup could not start. Reconnect and try again.');
   const registration = await navigator.serviceWorker.ready;
   let subscription = await registration.pushManager.getSubscription();
   const key = serverKey(config.publicKey);

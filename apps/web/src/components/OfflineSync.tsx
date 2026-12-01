@@ -6,18 +6,25 @@ import { listQueuedWrites, offlineHeaders, putQueuedWrite, queueChanged, removeQ
 
 export function OfflineSync() {
   const { user } = useAuth();
-  const [rows, setRows] = useState<QueuedWrite[]>([]);
+  const [storedRows, setRows] = useState<QueuedWrite[]>([]);
+  // Never render the previous account's queue while account-change effects settle.
+  const rows = user ? storedRows.filter(row => row.userId === user.id &&
+    (user.role === 'SUPER_ADMIN' || row.tenantId === user.tenantId)) : [];
   const [online, setOnline] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const syncing = useRef(false);
-  const mountedUser = useRef(user?.id);
-  mountedUser.current = user?.id;
+  const identity = user ? JSON.stringify([user.id, user.tenantId, user.role]) : '';
+  const mountedUser = useRef('');
+  useEffect(() => {
+    mountedUser.current = identity;
+    return () => { mountedUser.current = ''; };
+  }, [identity]);
   const load = useCallback(async () => {
     if (!user) { setRows([]); return; }
-    try { const writes = await listQueuedWrites(user); if (mountedUser.current === user.id) setRows(writes); }
+    try { const writes = await listQueuedWrites(user); if (mountedUser.current === identity) setRows(writes); }
     catch { /* Storage may be unavailable in private browsing. Online writes still work. */ }
-  }, [user]);
+  }, [user, identity]);
   const sync = useCallback(async () => {
     if (!user || syncing.current || !navigator.onLine) return;
     syncing.current = true; setBusy(true); setError('');

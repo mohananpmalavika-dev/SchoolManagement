@@ -3,7 +3,6 @@ set -e
 
 SSL_DOMAIN="${SSL_DOMAIN:-}"
 SSL_EMAIL="${SSL_EMAIL:-}"
-ENABLE_HTTP_CCTV="false"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -16,14 +15,13 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         --enable-http-cctv)
-            ENABLE_HTTP_CCTV="true"
-            shift
+            echo "HTTP CCTV mode is unavailable in production. Configure --domain and --email for HTTPS; use local development for HTTP camera testing."
+            exit 2
             ;;
         -h|--help)
-            echo "Usage: ./deploy-oci.sh [--domain erp.yourschool.edu.in --email admin@yourschool.edu.in] [--enable-http-cctv]"
+            echo "Usage: ./deploy-oci.sh [--domain erp.yourschool.edu.in --email admin@yourschool.edu.in]"
             echo "  --domain <host>       Provision Let's Encrypt HTTPS SSL & activate live CCTV over HTTPS"
             echo "  --email <email>       Contact email for Let's Encrypt SSL certificate notifications"
-            echo "  --enable-http-cctv    Activate CCTV over HTTP IP (staging/testing only before SSL domain is ready)"
             exit 0
             ;;
         *)
@@ -222,27 +220,6 @@ if ! grep -q '^CCTV_ALLOW_INSECURE_HTTP=' .env.oci; then
     echo "CCTV_ALLOW_INSECURE_HTTP=false" >> .env.oci
 fi
 
-# 5e. Optional: Enable HTTP IP-only CCTV mode for staging/testing before a domain is attached
-if [ "$ENABLE_HTTP_CCTV" = "true" ] && [ -z "$SSL_DOMAIN" ]; then
-    echo "⚠️ Enabling CCTV gateway in HTTP testing mode (internal Docker bridge + IP origin)..."
-    EXISTING_GW_KEY=$(grep '^CCTV_GATEWAY_SECRET=' .env.oci | cut -d'=' -f2-)
-    if [ -z "$EXISTING_GW_KEY" ]; then
-        EXISTING_GW_KEY=$(openssl rand -hex 32)
-        upsert_env .env.oci CCTV_GATEWAY_SECRET "$EXISTING_GW_KEY"
-    fi
-    CURRENT_PUBLIC_DOMAIN=$(grep '^PUBLIC_DOMAIN=' .env.oci | cut -d'=' -f2-)
-    if [ -z "$CURRENT_PUBLIC_DOMAIN" ]; then
-        PUBLIC_IP=$(curl -s https://api.ipify.org || echo "localhost")
-        CURRENT_PUBLIC_DOMAIN="http://${PUBLIC_IP}"
-        upsert_env .env.oci PUBLIC_DOMAIN "$CURRENT_PUBLIC_DOMAIN"
-    fi
-    upsert_env .env.oci CCTV_GATEWAY_URL "http://cctv-gateway:4010/api"
-    upsert_env .env.oci CCTV_PLAYBACK_ORIGINS "$CURRENT_PUBLIC_DOMAIN"
-    upsert_env .env.oci CCTV_GATEWAY_KEY "$EXISTING_GW_KEY"
-    upsert_env .env.oci CCTV_ALLOW_INSECURE_HTTP "true"
-    echo "✅ HTTP CCTV mode configured for ${CURRENT_PUBLIC_DOMAIN}!"
-fi
-
 # 6. Build and launch containers
 echo "🚀 Building and launching Krypton School ERP + MediaMTX CCTV Bridge containers..."
 sudo docker compose --env-file .env.oci -f docker-compose.oci.yml up -d --build
@@ -290,7 +267,7 @@ echo "=========================================================="
 echo "🎉 DEPLOYMENT COMPLETE ON ORACLE CLOUD INFRASTRUCTURE!"
 echo "=========================================================="
 echo "🌐 Web Application URL: ${ACTIVE_PUBLIC_URL}"
-echo "📡 Backend API URL:    ${ACTIVE_PUBLIC_URL}/api"
+echo "📡 Backend API URL:    ${ACTIVE_PUBLIC_URL}/api/v1"
 echo "🖼️ Photo Storage:      Private MinIO S3 (presigned URLs via /krypton-media/)"
 echo "📹 CCTV Gateway Ready: MediaMTX (WebRTC 8189, SRT 8890) + Writable Admin Sync API"
 echo ""

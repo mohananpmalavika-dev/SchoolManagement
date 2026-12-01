@@ -130,13 +130,49 @@ export class OperationsService {
  private async newQuiz(user:Actor,input:Record<string,unknown>){this.allow(user,[...managers,...teachers]);const {questions,...fields}=input;const data=this.parse({classId:'ref:class!',subjectId:'ref:subject!',title:'text!',instructions:'long',durationMinutes:'int:1:180!',closesAt:'date!'},fields);await this.classAccess(user,data.classId);if(!await this.db.subject.findFirst({where:{id:data.subjectId,tenantId:this.tenant()}}))throw new BadRequestException('Subject not found');if(data.closesAt<=new Date())throw new BadRequestException('Choose a future closing time');if(!Array.isArray(questions)||questions.length<1||questions.length>50)throw new BadRequestException('Add between 1 and 50 questions');const clean=questions.map((q:any)=>{if(!q||Object.keys(q).some(k=>!['prompt','choices','answer','marks'].includes(k))||typeof q.prompt!=='string'||!q.prompt.trim()||q.prompt.length>2000||!Array.isArray(q.choices)||q.choices.length<2||q.choices.length>6||q.choices.some((c:any)=>typeof c!=='string'||!c.trim()||c.length>500)||!Number.isInteger(q.answer)||q.answer<0||q.answer>=q.choices.length||!Number.isSafeInteger(q.marks)||q.marks<1||q.marks>100)throw new BadRequestException('Invalid quiz question');return {id:randomUUID(),prompt:q.prompt.trim(),choices:q.choices.map((c:string)=>c.trim()),answer:q.answer,marks:q.marks};});const row=await this.db.quizDefinition.create({data:{tenantId:this.tenant(),...data,questions:clean,createdBy:user.userId} as any});await this.audit(user,'QUIZ_CREATED',row.id);return {id:row.id};}
  private async startQuiz(user:Actor,id:string){this.allow(user,['STUDENT']);const quiz=await this.quiz(user,id);const student=await this.db.student.findFirst({where:{tenantId:this.tenant(),userId:user.userId,deletedAt:null}});if(!student||student.currentClassId!==quiz.classId||quiz.status!=='PUBLISHED')throw new ForbiddenException('Quiz is not assigned to you');if(quiz.closesAt<=new Date())throw new BadRequestException('Quiz is closed');const questions=quiz.questions as any[];const expiresAt=new Date(Math.min(quiz.closesAt.getTime(),Date.now()+quiz.durationMinutes*60000));const attempt=await this.db.quizAttempt.upsert({where:{quizId_studentId:{quizId:id,studentId:student.id}},create:{tenantId:this.tenant(),quizId:id,studentId:student.id,expiresAt,maximum:questions.reduce((sum,q)=>sum+q.marks,0)},update:{}});return {id:attempt.id,submittedAt:attempt.submittedAt,score:attempt.score,maximum:attempt.maximum,expiresAt:attempt.expiresAt,serverTime:new Date(),questions:questions.map(({answer,...q})=>q)};}
  private async submitQuiz(user:Actor,id:string,input:Record<string,unknown>){this.allow(user,['STUDENT']);if(Object.keys(input).some(k=>k!=='answers')||!Array.isArray(input.answers))throw new BadRequestException('Submit quiz answers only');const row=await this.db.quizAttempt.findFirst({where:{id,tenantId:this.tenant(),student:{userId:user.userId}},include:{quiz:true}});if(!row)throw new NotFoundException('Attempt not found');if(row.submittedAt)throw new ConflictException('Quiz has already been submitted');const questions=row.quiz.questions as any[];const answers=input.answers as any[];if(answers.length!==questions.length||answers.some((answer,i)=>answer!==null&&(!Number.isInteger(answer)||answer<0||answer>=questions[i].choices.length)))throw new BadRequestException('Invalid quiz answers');const expired=row.expiresAt<new Date();const score=expired?0:questions.reduce((sum,q,i)=>sum+(answers[i]===q.answer?q.marks:0),0);const result=await this.db.quizAttempt.updateMany({where:{id,tenantId:this.tenant(),submittedAt:null},data:{submittedAt:new Date(),answers,score}});if(!result.count)throw new ConflictException('Quiz has already been submitted');return {score,maximum:row.maximum,expired};}
+ async getCertificateClearance(user:Actor,studentId:string){
+  this.allow(user,managers);
+  const tenantId=this.tenant();
+  const student=await this.studentAccess(user,studentId);
+  const [invoices,activeLoans]=await Promise.all([
+   this.db.invoice.findMany({where:{tenantId,studentId:student.id,balanceAmount:{gt:0},status:{in:['PENDING','PARTIALLY_PAID','OVERDUE']}},select:{id:true,invoiceNumber:true,balanceAmount:true}}),
+   this.db.bookBorrowing.count({where:{tenantId,borrowerType:'STUDENT',borrowerId:student.id,status:{in:['BORROWED','OVERDUE']}}}),
+  ]);
+  const outstandingBalance=invoices.reduce((sum,inv)=>sum+inv.balanceAmount,0);
+  return {
+   studentId:student.id,
+   studentName:student.firstName+' '+student.lastName,
+   admissionNumber:student.admissionNumber,
+   status:student.status,
+   outstandingBalance,
+   pendingInvoices:invoices.length,
+   activeLoans,
+   cleared:student.status!=='TRANSFERRED'&&outstandingBalance===0&&activeLoans===0,
+  };
+ }
  async issueCertificate(user:Actor,input:Record<string,unknown>){
   this.allow(user,managers);
   const tenantId=this.tenant();
-  const data=this.parse({studentId:'ref:student!',type:'enum:BONAFIDE,TRANSFER,CHARACTER,ID_CARD!',remarks:'long!'},input);
+  const {forceClearance,...rest}=input;
+  const data=this.parse({studentId:'ref:student!',type:'enum:BONAFIDE,TRANSFER,CHARACTER,ID_CARD!',remarks:'long!'},rest);
   const student=await this.studentAccess(user,data.studentId);
   const school=await this.db.tenant.findFirst({where:{id:tenantId},select:{name:true}});
   if(!school)throw new NotFoundException('School not found');
+  if(data.type==='TRANSFER'){
+   if(student.status==='TRANSFERRED')throw new ConflictException('Transfer Certificate has already been issued for this student');
+   const [unpaid,activeLoans]=await Promise.all([
+    this.db.invoice.aggregate({where:{tenantId,studentId:student.id,balanceAmount:{gt:0},status:{in:['PENDING','PARTIALLY_PAID','OVERDUE']}},_sum:{balanceAmount:true},_count:true}),
+    this.db.bookBorrowing.count({where:{tenantId,borrowerType:'STUDENT',borrowerId:student.id,status:{in:['BORROWED','OVERDUE']}}}),
+   ]);
+   const dueMinor=unpaid._sum.balanceAmount||0;
+   const canOverride=Boolean(forceClearance)&&['SUPER_ADMIN','SCHOOL_OWNER','PRINCIPAL'].includes(user.role);
+   if((dueMinor>0||activeLoans>0)&&!canOverride){
+    const parts:string[]=[];
+    if(dueMinor>0)parts.push(`pending fee balance of INR ${(dueMinor/100).toFixed(2)}`);
+    if(activeLoans>0)parts.push(`${activeLoans} unreturned library book(s)`);
+    throw new ConflictException(`Clear student dues before issuing Transfer Certificate: ${parts.join(' and ')}`);
+   }
+  }
   const referenceNumber=data.type+'-'+new Date().getFullYear()+'-'+randomBytes(6).toString('hex').toUpperCase();
   const token=randomBytes(32).toString('hex');
   const snapshot={
@@ -153,6 +189,11 @@ export class OperationsService {
     tenantId,studentId:student.id,type:data.type,referenceNumber,
     verificationHash:createHash('sha256').update(token).digest('hex'),snapshot,issuedBy:user.userId,
    }});
+   if(data.type==='TRANSFER'){
+    await tx.student.update({where:{id:student.id,tenantId},data:{status:'TRANSFERRED',currentClassId:null,currentStreamId:null}});
+    await tx.travelAssignment.deleteMany({where:{tenantId,studentId:student.id}});
+    await this.audit(user,'STUDENT_TRANSFERRED_OUT',student.id,tx);
+   }
    await this.audit(user,'CERTIFICATE_ISSUED',row.id,tx);
    return row;
   });

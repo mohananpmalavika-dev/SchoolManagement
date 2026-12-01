@@ -55,6 +55,7 @@ export interface Translations {
     placeToGrow: string;
     oneCommunity: string;
     welcomeToKrypton: string;
+    welcomeToBrand: string;
     organizedSchools: string;
   };
 
@@ -365,6 +366,7 @@ export const translations: Record<'en' | 'hi' | 'ml', Translations> = {
       placeToGrow: 'A place to grow.',
       oneCommunity: 'One school. One community. One workspace.',
       welcomeToKrypton: 'WELCOME TO KRYPTON',
+      welcomeToBrand: 'WELCOME TO {{brand}}',
       organizedSchools: 'Organized schools. Empowered people.',
       appName: 'Krypton School ERP',
       welcome: 'Welcome',
@@ -686,6 +688,7 @@ export const translations: Record<'en' | 'hi' | 'ml', Translations> = {
       placeToGrow: 'विकास का स्थान।',
       oneCommunity: 'एक विद्यालय। एक समुदाय। एक कार्यक्षेत्र।',
       welcomeToKrypton: 'क्रिप्टन में स्वागत है',
+      welcomeToBrand: '{{brand}} में स्वागत है',
       organizedSchools: 'सुसंगठित विद्यालय। सशक्त लोग।',
       appName: 'Krypton स्कूल ईआरपी',
       welcome: 'स्वागत है',
@@ -1007,6 +1010,7 @@ export const translations: Record<'en' | 'hi' | 'ml', Translations> = {
       placeToGrow: 'വളർച്ചയ്ക്കുള്ള ഇടം.',
       oneCommunity: 'ഒരു സ്കൂൾ. ഒരു സമൂഹം. ഒരു വർക്ക്‌സ്‌പേസ്.',
       welcomeToKrypton: 'ക്രിപ്റ്റണിലേക്ക് സ്വാഗതം',
+      welcomeToBrand: '{{brand}}-ലേക്ക് സ്വാഗതം',
       organizedSchools: 'സംഘടിത സ്കൂളുകൾ. ശാക്തീകരിക്കപ്പെട്ട സമൂഹം.',
       appName: 'Krypton സ്കൂൾ ERP',
       welcome: 'സ്വാഗതം',

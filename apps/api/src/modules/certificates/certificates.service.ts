@@ -14,6 +14,10 @@ export class CertificatesService {
     return this.operations.list(user, 'certificates');
   }
 
+  getClearance(user: Actor, studentId: string) {
+    return this.operations.getCertificateClearance(user, studentId);
+  }
+
   issue(user: Actor, input: Record<string, unknown>) {
     return this.operations.issueCertificate(user, input);
   }

@@ -19,6 +19,7 @@ async function session(role) {
     if (path === '/auth/me') return ok({ id: 'fixture-user', tenantId: 'school-1', role, firstName: 'School', lastName: 'Leader' });
     if (path === '/admin/school-setup') return ok([{ id: 'school-1', name: 'Krypton School', programme, isActive: true, tenant: { name: 'Krypton School' } }, { id: 'school-2', name: 'Other School', programme: 'PRESCHOOL', isActive: true, tenant: { name: 'Other Tenant' } }]);
     if (path === '/preschool/navigation') return ok({ programme });
+    if (/^\/preschool\/classes\/[^/]+\/roster$/.test(path)) return ok({students: [], total: 0, pickupVerification});
     if (path === '/preschool/options') return ok({ today: '2026-11-19', timezone: 'Asia/Kolkata', schools: [{ id: 'school-1', name: 'Krypton School', programme, preschoolPickupVerification: pickupVerification }], classes: [{ id: 'class-1', name: 'Nursery', educationLevel: stage ? 'PRE_PRIMARY' : 'PRIMARY', preschoolStage: stage, school: { programme } }], staff: [{ id: 'teacher-1', firstName: 'Anu', lastName: 'Thomas' }], assignments, students: [] });
     if (method !== 'GET' && ['/admin/school-setup/school-1', '/preschool/schools/school-1', '/preschool/classes/class-1', '/preschool/staff-assignments'].includes(path)) {
       writes.push({ path, method, body, role });
@@ -118,7 +119,10 @@ try {
   for (const role of ['TEACHER', 'PARENT', 'ACCOUNTANT']) {
     const denied = await session(role), home = role === 'TEACHER' ? '**/teacher/dashboard' : role === 'PARENT' ? '**/dashboard' : '**/school/dashboard';
     for (const path of ['/school/setup', '/admin/school-setup']) {
-      await denied.page.goto(base + path); await denied.page.waitForURL(home);
+      await denied.page.goto(base + path);
+      if (role === 'ACCOUNTANT' && path === '/school/setup') {
+        await denied.page.getByRole('heading', { name: 'Access denied', exact: true }).waitFor();
+      } else await denied.page.waitForURL(home);
       assert.equal(await denied.page.getByRole('heading', { name: /^(School setup|Preschool setup)$/ }).count(), 0);
     }
     await denied.context.close();

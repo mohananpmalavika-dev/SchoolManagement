@@ -340,6 +340,17 @@ export class HrmsController {
     const csv = await this.service.payslipCsv(r.user, id);
     res.type('text/csv').attachment('payslip.csv').send(csv);
   }
+  @Get('statutory/presets') @Roles(...hrPayrollRoles) statutoryPresets(@Request() r: Req) {
+    return this.service.getStatutoryPresets(r.user);
+  }
+  @Get('payroll/runs/:id/ecr-csv') @Roles(...hrPayrollRoles) async ecrCsv(
+    @Request() r: Req,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response
+  ) {
+    const csv = await this.service.exportEcrCsv(r.user, id);
+    res.type('text/csv').attachment('epf-ecr.csv').send(csv);
+  }
   @Get('onboarding/offers') @Roles(...hrManagerRoles) offers(@Request() r: Req) {
     return this.service.listJobOffers(r.user);
   }

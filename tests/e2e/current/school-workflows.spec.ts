@@ -12,10 +12,6 @@ async function actor(browser: Browser, role: string) {
     baseURL: process.env.SCHOOL_UI_BASE_URL,
   });
   await context.addCookies([{ name: 'accessToken', value: fixture.tokens[role], url: process.env.SCHOOL_UI_BASE_URL!, httpOnly: true, sameSite: 'Lax' }]);
-  await context.addInitScript(
-    (token) => localStorage.setItem('accessToken', token),
-    fixture.tokens[role]
-  );
   const page = await context.newPage();
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname;
@@ -98,8 +94,9 @@ test('admissions create, accept and reload the same durable application', async 
     await form.getByLabel('Gender', { exact: false }).selectOption('FEMALE');
     await form.getByRole('button', { name: /Save/ }).click();
     await expect(form).not.toBeVisible();
-    await page.getByRole('button', { name: 'Accept application', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Enroll student', exact: true })).toBeVisible();
+    const application = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Browser Applicant', exact: true }) });
+    await application.getByRole('button', { name: 'Accept application', exact: true }).click();
+    await expect(application.getByRole('button', { name: 'Enroll student', exact: true })).toBeVisible();
     await page.reload();
     await expect(
       page.getByRole('heading', { name: 'Browser Applicant', exact: true })
@@ -218,7 +215,8 @@ test('transport starts a saved route and persists passenger and completed trip s
   const { context, page, errors } = await actor(browser, 'principal');
   try {
     await page.goto('/school/transport');
-    await page.getByRole('button', { name: 'Start pickup trip', exact: true }).click();
+    const route = page.locator('section.panel').filter({ has: page.getByRole('heading', { name: fixture.routeName, exact: true }) });
+    await route.getByRole('button', { name: 'Start pickup trip', exact: true }).click();
     await page.getByRole('button', { name: 'Boarded', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Dropped off', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Dropped off', exact: true }).click();
@@ -226,7 +224,7 @@ test('transport starts a saved route and persists passenger and completed trip s
     await expect(page.getByRole('status')).toContainText('Trip completed');
     await page.reload();
     await expect(
-      page.getByRole('button', { name: 'Start pickup trip', exact: true })
+      route.getByRole('button', { name: 'Start pickup trip', exact: true })
     ).toBeVisible();
     expect(errors).toEqual([]);
   } finally {

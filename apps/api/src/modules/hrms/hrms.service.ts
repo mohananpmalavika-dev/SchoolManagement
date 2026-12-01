@@ -2087,6 +2087,105 @@ export class HrmsService {
       details.push([line.name, line.type, line.amount]);
     return '\uFEFF' + details.map((line) => line.map(cell).join(',')).join('\r\n');
   }
+
+  getStatutoryPresets(u: HrActor) {
+    requireHr(u, hrPayrollRoles);
+    return {
+      epf: {
+        employeeRatePercent: 12,
+        employerEpfPercent: 3.67,
+        employerEpsPercent: 8.33,
+        wageCeilingInr: 15000,
+        edliRatePercent: 0.5,
+      },
+      esi: {
+        employeeRatePercent: 0.75,
+        employerRatePercent: 3.25,
+        grossWageCeilingInr: 21000,
+      },
+      professionalTaxNotes: 'Configure state-specific Professional Tax slabs (e.g. Kerala half-yearly, Maharashtra/Karnataka monthly) as FIXED/custom deduction components.',
+    };
+  }
+
+  async exportEcrCsv(u: HrActor, runId: string) {
+    requireHr(u, hrPayrollRoles);
+    const run = await this.prisma.payrollRun.findFirst({
+      where: { id: runId, tenantId: u.tenantId },
+      include: {
+        payslips: {
+          include: {
+            employee: {
+              select: {
+                id: true,
+                employeeCode: true,
+                firstName: true,
+                lastName: true,
+                statutoryProfile: { select: { uanNumber: true, pfApplicable: true } },
+              },
+            },
+          },
+          orderBy: { employeeId: 'asc' },
+        },
+      },
+    });
+    if (!run) throw new NotFoundException('Payroll run not found');
+    if (!['APPROVED', 'PAID'].includes(run.status)) {
+      throw new BadRequestException('Approve the payroll run before exporting EPF ECR');
+    }
+    const cell = (value: unknown) =>
+      '"' +
+      String(value ?? '')
+        .replace(/^[=+@\-\t\r]/, "'$&")
+        .replaceAll('"', '""') +
+      '"';
+    const header = [
+      'UAN',
+      'Employee Code',
+      'Member Name',
+      'Gross Wages',
+      'EPF Wages',
+      'EPS Wages',
+      'EDLI Wages',
+      'EE Share (12%)',
+      'ER EPS Share (8.33%)',
+      'ER EPF Diff (3.67%)',
+      'NCP Days',
+    ];
+    const rows: unknown[][] = [header];
+    for (const slip of run.payslips) {
+      if (slip.employee.statutoryProfile && !slip.employee.statutoryProfile.pfApplicable) continue;
+      const components = ((slip.breakdown as any)?.components || []) as Array<{
+        code?: string;
+        type?: string;
+        amount?: number;
+        statutoryType?: string;
+      }>;
+      const basic = components.find((c) => c.code === 'BASIC')?.amount ?? slip.grossSalary;
+      const epfWages = Math.min(Math.round(basic), 15000);
+      const epsWages = epfWages;
+      const edliWages = epfWages;
+      const pfDeduction = components
+        .filter((c) => c.type === 'DEDUCTION' && (c.statutoryType === 'PF' || c.code?.includes('PF')))
+        .reduce((sum, c) => sum + Number(c.amount || 0), 0);
+      const eeShare = Math.round(pfDeduction || epfWages * 0.12);
+      const erEps = Math.round(epsWages * 0.0833);
+      const erEpfDiff = Math.max(0, eeShare - erEps);
+      rows.push([
+        slip.employee.statutoryProfile?.uanNumber || '',
+        slip.employee.employeeCode,
+        `${slip.employee.firstName} ${slip.employee.lastName}`,
+        Math.round(slip.grossSalary),
+        epfWages,
+        epsWages,
+        edliWages,
+        eeShare,
+        erEps,
+        erEpfDiff,
+        Math.round(slip.lossOfPayDays || 0),
+      ]);
+    }
+    return '\uFEFF' + rows.map((line) => line.map(cell).join(',')).join('\r\n');
+  }
   async listJobOffers(u: HrActor) {
     requireHr(u, hrManagerRoles);
     return this.prisma.jobOffer.findMany({

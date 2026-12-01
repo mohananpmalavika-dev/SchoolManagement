@@ -3,10 +3,13 @@
 import { useState, useEffect } from 'react';
 import { usePWA } from '@/hooks/usePWA';
 import { Button, Alert } from '@/components/ui';
+import { activateServiceWorkerUpdate } from '@/lib/pwa';
 
 export function UpdatePrompt() {
   const { updateAvailable } = usePWA();
   const [showPrompt, setShowPrompt] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     if (updateAvailable) {
@@ -14,8 +17,15 @@ export function UpdatePrompt() {
     }
   }, [updateAvailable]);
 
-  const handleUpdate = () => {
-    window.location.reload();
+  const handleUpdate = async () => {
+    setUpdating(true); setError('');
+    try {
+      await activateServiceWorkerUpdate();
+      window.location.reload();
+    } catch {
+      setError('The update could not be applied. Check your connection and try again.');
+      setUpdating(false);
+    }
   };
 
   const handleDismiss = () => {
@@ -48,15 +58,16 @@ export function UpdatePrompt() {
               <div className="flex-1">
                 <p className="font-medium">Update Available</p>
                 <p className="text-sm mt-0.5">
-                  A new version is ready. Reload to update.
+                  A new version is ready. Save your changes, then reload to update.
                 </p>
+                {error && <p role="alert" className="text-sm mt-1">{error}</p>}
               </div>
             </div>
             <div className="flex items-center space-x-2 ml-4">
-              <Button size="sm" onClick={handleUpdate}>
-                Reload
+              <Button size="sm" onClick={handleUpdate} disabled={updating}>
+                {updating ? 'Updating…' : 'Reload'}
               </Button>
-              <Button size="sm" variant="ghost" onClick={handleDismiss}>
+              <Button size="sm" variant="ghost" onClick={handleDismiss} disabled={updating}>
                 Later
               </Button>
             </div>

@@ -27,8 +27,12 @@ import { formatCurrency } from '@krypton/utils';
 @Injectable()
 export class CommunicationsService {
   private readonly logger = new Logger(CommunicationsService.name);
+  private readonly smsProvider: string;
   private readonly smsApiKey: string;
   private readonly smsUsername: string;
+  private readonly smsSenderId: string;
+  private readonly smsDltEntityId: string;
+  private readonly smsDltTemplateId: string;
   private readonly smtpHost: string;
   private readonly smtpPort: number;
   private readonly smtpUser: string;
@@ -39,9 +43,31 @@ export class CommunicationsService {
     private tenantService: TenantService,
     private configService: ConfigService,
   ) {
-    // SMS Configuration (Africa's Talking)
-    this.smsApiKey = this.configService.get('SMS_API_KEY', '');
-    this.smsUsername = this.configService.get('SMS_USERNAME', '');
+    // SMS Configuration (Indian DLT gateways: MSG91, Gupshup, Twilio; legacy Africa's Talking retained only when explicitly configured)
+    this.smsApiKey =
+      this.configService.get('MSG91_AUTH_KEY', '') ||
+      this.configService.get('GUPSHUP_API_KEY', '') ||
+      this.configService.get('SMS_API_KEY', '');
+    this.smsUsername =
+      this.configService.get('GUPSHUP_SMS_USERID', '') ||
+      this.configService.get('SMS_USERNAME', '');
+    this.smsSenderId = this.configService.get('SMS_SENDER_ID', '');
+    this.smsDltEntityId = this.configService.get('SMS_DLT_ENTITY_ID', '');
+    this.smsDltTemplateId = this.configService.get('SMS_DLT_TEMPLATE_ID', '');
+    const explicitProvider = String(this.configService.get('SMS_PROVIDER', '')).toUpperCase();
+    if (explicitProvider) {
+      this.smsProvider = explicitProvider;
+    } else if (this.configService.get('MSG91_AUTH_KEY')) {
+      this.smsProvider = 'MSG91';
+    } else if (this.configService.get('GUPSHUP_SMS_USERID')) {
+      this.smsProvider = 'GUPSHUP';
+    } else if (this.configService.get('TWILIO_ACCOUNT_SID') && this.configService.get('TWILIO_AUTH_TOKEN') && this.configService.get('TWILIO_SMS_NUMBER')) {
+      this.smsProvider = 'TWILIO';
+    } else if (this.configService.get('SMS_API_KEY') && this.configService.get('SMS_USERNAME')) {
+      this.smsProvider = 'AFRICASTALKING';
+    } else {
+      this.smsProvider = '';
+    }
 
     // Email Configuration
     this.smtpHost = this.configService.get('SMTP_HOST', '');
@@ -80,7 +106,7 @@ export class CommunicationsService {
 
     // Send immediately or schedule
     if (!dto.scheduledAt) {
-      await this.processMessage(communication.id, dto.recipients);
+      await this.processMessage(communication.id, dto.recipients, dto.dltTemplateId);
     }
 
     return this.prisma.communication.findUnique({where:{id:communication.id}});
@@ -154,6 +180,7 @@ export class CommunicationsService {
         subject: dto.subject,
         message: dto.message,
         messageType: dto.messageType,
+        dltTemplateId: dto.dltTemplateId,
       },
       userId,
     );
@@ -163,7 +190,7 @@ export class CommunicationsService {
     const tenantId = this.tenantService.requireTenantContext();
 
     const attendanceDate = new Date(dto.date);
-    attendanceDate.setHours(0, 0, 0, 0);
+    attendanceDate.setUTCHours(0, 0, 0, 0);
 
     // Get absent students
     const absentRecords = await this.prisma.attendanceRecord.findMany({
@@ -367,7 +394,7 @@ export class CommunicationsService {
 
   // ==================== MESSAGE PROCESSING ====================
 
-  private async processMessage(communicationId: string, recipients: string[]) {
+  private async processMessage(communicationId: string, recipients: string[], dltTemplateId?: string) {
     const communication = await this.prisma.communication.findUnique({
       where: { id: communicationId },
     });
@@ -385,7 +412,7 @@ export class CommunicationsService {
     // Send messages based on channel
     switch (communication.channel) {
       case MessageChannel.SMS:
-        await this.sendSMS(communication, recipients, results);
+        await this.sendSMS(communication, recipients, results, dltTemplateId);
         break;
       case MessageChannel.EMAIL:
         await this.sendEmail(communication, recipients, results);
@@ -410,19 +437,152 @@ export class CommunicationsService {
     return results;
   }
 
+  private normalizeIndianPhone(phone: string): string {
+    const cleaned = String(phone || '').replace(/[^\d+]/g, '');
+    if (cleaned.startsWith('+')) return cleaned;
+    const digits = cleaned.startsWith('0') ? cleaned.slice(1) : cleaned;
+    return digits.length === 10 ? `+91${digits}` : `+${digits}`;
+  }
+
+  private async logSmsResult(
+    communicationId: string,
+    recipient: string,
+    accepted: boolean,
+    errorMessage?: string,
+  ) {
+    await this.prisma.communicationLog.create({
+      data: {
+        communicationId,
+        recipient,
+        channel: MessageChannel.SMS,
+        status: accepted ? 'SENT' : 'FAILED',
+        ...(errorMessage ? { errorMessage } : {}),
+        sentAt: new Date(),
+      },
+    });
+  }
+
   private async sendSMS(
     communication: any,
     recipients: string[],
     results: any,
+    dltTemplateId?: string,
   ) {
-    if (!this.smsApiKey || !this.smsUsername) {
-      this.logger.warn('SMS credentials not configured');
+    const templateId = dltTemplateId || this.smsDltTemplateId;
+
+    if (!this.smsProvider) {
+      this.logger.warn('SMS provider not configured');
+      for (const recipient of recipients) {
+        await this.logSmsResult(communication.id, recipient, false, 'SMS gateway not configured');
+      }
       results.failed = recipients.length;
+      results.errors.push({ error: 'SMS gateway not configured' });
+      return;
+    }
+
+    if (['MSG91', 'GUPSHUP'].includes(this.smsProvider) && (!this.smsDltEntityId || !templateId || !this.smsSenderId)) {
+      const dltError = 'TRAI DLT Entity ID, Sender ID, and Template ID are required for Indian SMS delivery';
+      this.logger.warn(dltError);
+      for (const recipient of recipients) {
+        await this.logSmsResult(communication.id, recipient, false, dltError);
+      }
+      results.failed = recipients.length;
+      results.errors.push({ error: dltError });
       return;
     }
 
     try {
-      // Africa's Talking SMS API
+      if (this.smsProvider === 'MSG91') {
+        const normalized = recipients.map((r) => this.normalizeIndianPhone(r).replace(/^\+/, ''));
+        await axios.post(
+          'https://control.msg91.com/api/v5/flow/',
+          {
+            template_id: templateId,
+            sender: this.smsSenderId,
+            DLT_TE_ID: templateId,
+            PE_ID: this.smsDltEntityId,
+            short_url: '0',
+            recipients: normalized.map((mobiles) => ({ mobiles, message: communication.body })),
+          },
+          {
+            headers: {
+              authkey: this.smsApiKey,
+              'Content-Type': 'application/json',
+            },
+            timeout: 15000,
+          },
+        );
+        for (const recipient of recipients) {
+          await this.logSmsResult(communication.id, recipient, true);
+          results.success++;
+        }
+        return;
+      }
+
+      if (this.smsProvider === 'GUPSHUP') {
+        for (const recipient of recipients) {
+          try {
+            const mobile = this.normalizeIndianPhone(recipient).replace(/^\+/, '');
+            const params = new URLSearchParams({
+              method: 'SendMessage',
+              send_to: mobile,
+              msg: communication.body,
+              msg_type: 'TEXT',
+              userid: this.smsUsername,
+              auth_scheme: 'plain',
+              password: this.smsApiKey,
+              v: '1.1',
+              format: 'json',
+              mask: this.smsSenderId,
+              principalEntityId: this.smsDltEntityId,
+              dltTemplateId: templateId,
+            });
+            const resp = await axios.post(
+              'https://enterprise.smsgupshup.com/GatewayAPI/rest',
+              params.toString(),
+              { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 15000 },
+            );
+            const accepted = resp.data?.response?.status === 'success' || String(resp.data || '').startsWith('success');
+            await this.logSmsResult(communication.id, recipient, accepted, accepted ? undefined : 'Gupshup rejected SMS');
+            if (accepted) results.success++;
+            else results.failed++;
+          } catch (err: any) {
+            await this.logSmsResult(communication.id, recipient, false, err?.message || 'SMS delivery failed');
+            results.failed++;
+            results.errors.push({ recipient, error: err?.message || 'SMS delivery failed' });
+          }
+        }
+        return;
+      }
+
+      if (this.smsProvider === 'TWILIO') {
+        const sid = this.configService.get<string>('TWILIO_ACCOUNT_SID', '');
+        const token = this.configService.get<string>('TWILIO_AUTH_TOKEN', '');
+        const from = this.configService.get<string>('TWILIO_SMS_NUMBER', '');
+        const twilioMod = await import('twilio');
+        const client = (twilioMod.default || twilioMod)(sid, token);
+        for (const recipient of recipients) {
+          try {
+            await client.messages.create({
+              to: this.normalizeIndianPhone(recipient),
+              from,
+              body: communication.body,
+            });
+            await this.logSmsResult(communication.id, recipient, true);
+            results.success++;
+          } catch (err: any) {
+            await this.logSmsResult(communication.id, recipient, false, err?.message || 'Twilio SMS failed');
+            results.failed++;
+            results.errors.push({ recipient, error: err?.message || 'Twilio SMS failed' });
+          }
+        }
+        return;
+      }
+
+      // Legacy Africa's Talking path retained only when SMS_PROVIDER=AFRICASTALKING
+      if (!this.smsApiKey || !this.smsUsername) {
+        throw new Error('SMS credentials not configured');
+      }
       const response = await axios.post(
         'https://api.africastalking.com/version1/messaging',
         {
@@ -435,28 +595,25 @@ export class CommunicationsService {
             'Content-Type': 'application/x-www-form-urlencoded',
             apiKey: this.smsApiKey,
           },
+          timeout: 15000,
         },
       );
 
       const reports = response.data?.SMSMessageData?.Recipients || [];
       for (const recipient of recipients) {
-        const report = reports.find((item:any) => item.number === recipient);
+        const report = reports.find((item: any) => item.number === recipient);
         const accepted = report?.status === 'Success';
-        await this.prisma.communicationLog.create({
-          data: {
-            communicationId: communication.id,
-            recipient,
-            channel: MessageChannel.SMS,
-            status: accepted ? 'SENT' : 'FAILED',
-            sentAt: new Date(),
-          },
-        });
-        if(accepted) results.success++; else results.failed++;
+        await this.logSmsResult(communication.id, recipient, accepted, accepted ? undefined : report?.status || 'SMS rejected');
+        if (accepted) results.success++;
+        else results.failed++;
       }
 
       this.logger.log(`SMS sent to ${recipients.length} recipients`);
     } catch (error: any) {
       this.logger.error('Failed to send SMS', error);
+      for (const recipient of recipients) {
+        await this.logSmsResult(communication.id, recipient, false, error?.message || 'SMS delivery failed');
+      }
       results.failed = recipients.length;
       results.errors.push({ error: error.message });
     }

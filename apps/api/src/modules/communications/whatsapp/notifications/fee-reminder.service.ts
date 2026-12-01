@@ -2,13 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import { WhatsAppService } from '../whatsapp.service';
 import { PrismaService } from '../../../../database/prisma.service';
 import { TenantService } from '../../../../database/tenant.service';
+import { extractPrimaryGuardianPhone, recordWhatsAppDelivery } from '../whatsapp-helpers';
 
 export interface FeeReminderOptions {
-  invoiceId?: string; // Send reminder for specific invoice
-  classId?: string; // Send reminders to all students in a class
-  studentId?: string; // Send reminder to specific student
-  daysBeforeDue?: number; // Send reminder X days before due date
-  overdueOnly?: boolean; // Only send to overdue invoices
+  invoiceId?: string;
+  classId?: string;
+  studentId?: string;
+  daysBeforeDue?: number;
+  overdueOnly?: boolean;
   language?: 'en' | 'hi' | 'ml';
 }
 
@@ -35,28 +36,16 @@ export class FeeReminderService {
     private readonly tenantService: TenantService,
   ) {}
 
-  /**
-   * Send fee reminders via WhatsApp based on options
-   */
   async sendFeeReminders(options: FeeReminderOptions): Promise<FeeReminderResult> {
     const tenantId = this.tenantService.requireTenantContext();
     const language = options.language || 'en';
-
-    // Build query to find invoices that need reminders
     const invoices = await this.getInvoicesForReminder(tenantId, options);
 
     if (invoices.length === 0) {
-      this.logger.log('No invoices found matching the reminder criteria');
-      return {
-        totalProcessed: 0,
-        successful: 0,
-        failed: 0,
-        details: [],
-      };
+      return { totalProcessed: 0, successful: 0, failed: 0, details: [] };
     }
 
-    this.logger.log(`Processing ${invoices.length} fee reminders`);
-
+    const defaultUpiVpa = await this.resolveTenantUpiVpa(tenantId);
     const results: FeeReminderResult = {
       totalProcessed: invoices.length,
       successful: 0,
@@ -64,23 +53,15 @@ export class FeeReminderService {
       details: [],
     };
 
-    // Send WhatsApp message to each guardian
     for (const invoice of invoices) {
+      const studentName = `${invoice.student.firstName} ${invoice.student.lastName}`;
       try {
-        const guardianPhone = invoice.student.guardian?.phoneNumber;
-        const guardianWhatsApp = invoice.student.guardian?.whatsappNumber;
-        
-        // Use WhatsApp number if available, otherwise try phone number
-        const recipientPhone = guardianWhatsApp || guardianPhone;
-
+        const recipientPhone = extractPrimaryGuardianPhone(invoice.student);
         if (!recipientPhone) {
-          this.logger.warn(
-            `No contact number for student ${invoice.student.firstName} ${invoice.student.lastName}`,
-          );
           results.failed++;
           results.details.push({
             studentId: invoice.student.id,
-            studentName: `${invoice.student.firstName} ${invoice.student.lastName}`,
+            studentName,
             guardianPhone: 'N/A',
             success: false,
             error: 'No contact number available',
@@ -88,70 +69,50 @@ export class FeeReminderService {
           continue;
         }
 
-        // Format and validate phone number
         const formattedPhone = this.whatsAppService.validatePhoneNumber(recipientPhone)
           ? recipientPhone
-          : this.whatsAppService.formatPhoneNumber(recipientPhone, '91'); // Default to India
-
-        // Build message
-        const message = this.buildFeeReminderMessage(invoice, language);
-
-        // Send WhatsApp message
-        const result = await this.whatsAppService.sendMessage({
-          to: formattedPhone,
-          body: message,
-        });
+          : this.whatsAppService.formatPhoneNumber(recipientPhone, '91');
+        const upiVpa = invoice.paymentSchool?.upiVpa || defaultUpiVpa;
+        const message = this.buildFeeReminderMessage(invoice, language, upiVpa);
+        const result = await this.whatsAppService.sendMessage({ to: formattedPhone, body: message });
 
         if (result) {
           results.successful++;
           results.details.push({
             studentId: invoice.student.id,
-            studentName: `${invoice.student.firstName} ${invoice.student.lastName}`,
+            studentName,
             guardianPhone: formattedPhone,
             success: true,
           });
-
-          // Log the reminder in database
-          await this.logFeeReminder(invoice.id, formattedPhone, result.sid);
+          await this.logFeeReminder(tenantId, invoice.id, formattedPhone, message, true);
         } else {
           results.failed++;
           results.details.push({
             studentId: invoice.student.id,
-            studentName: `${invoice.student.firstName} ${invoice.student.lastName}`,
+            studentName,
             guardianPhone: formattedPhone,
             success: false,
             error: 'Failed to send message',
           });
+          await this.logFeeReminder(tenantId, invoice.id, formattedPhone, message, false, 'Provider rejected');
         }
-
-        // Small delay to respect rate limits
         await this.delay(100);
-      } catch (error) {
-        this.logger.error(
-          `Failed to send reminder for invoice ${invoice.invoiceNumber}`,
-          error.message,
-        );
+      } catch (error: any) {
+        this.logger.error(`Failed to send reminder for invoice ${invoice.invoiceNumber}`, error?.message);
         results.failed++;
         results.details.push({
           studentId: invoice.student.id,
-          studentName: `${invoice.student.firstName} ${invoice.student.lastName}`,
+          studentName,
           guardianPhone: 'N/A',
           success: false,
-          error: error.message,
+          error: error?.message || 'Unexpected error',
         });
       }
     }
 
-    this.logger.log(
-      `Fee reminders completed: ${results.successful} successful, ${results.failed} failed`,
-    );
-
     return results;
   }
 
-  /**
-   * Send immediate payment confirmation via WhatsApp
-   */
   async sendPaymentConfirmation(
     paymentId: string,
     language: 'en' | 'hi' | 'ml' = 'en',
@@ -165,7 +126,10 @@ export class FeeReminderService {
           include: {
             student: {
               include: {
-                guardian: true,
+                guardianLinks: {
+                  include: { guardian: true },
+                  orderBy: { isPrimary: 'desc' },
+                },
               },
             },
           },
@@ -177,11 +141,7 @@ export class FeeReminderService {
       throw new Error('Payment not found');
     }
 
-    const paymentData = payment as any;
-    const guardianPhone =
-      paymentData.invoice?.student?.guardian?.whatsappNumber ||
-      paymentData.invoice?.student?.guardian?.phoneNumber;
-
+    const guardianPhone = extractPrimaryGuardianPhone(payment.invoice?.student);
     if (!guardianPhone) {
       this.logger.warn('No contact number for payment confirmation');
       return false;
@@ -190,276 +150,171 @@ export class FeeReminderService {
     const formattedPhone = this.whatsAppService.validatePhoneNumber(guardianPhone)
       ? guardianPhone
       : this.whatsAppService.formatPhoneNumber(guardianPhone, '91');
-
     const message = this.buildPaymentConfirmationMessage(payment, language);
+    const result = await this.whatsAppService.sendMessage({ to: formattedPhone, body: message });
 
-    const result = await this.whatsAppService.sendMessage({
-      to: formattedPhone,
-      body: message,
-    });
-
+    await this.logFeeReminder(
+      tenantId,
+      payment.invoiceId,
+      formattedPhone,
+      message,
+      !!result,
+      result ? undefined : 'Provider rejected',
+    );
     return !!result;
   }
 
-  /**
-   * Query invoices that need reminders
-   */
+  private async resolveTenantUpiVpa(tenantId: string): Promise<string | null> {
+    const account = await this.prisma.schoolPaymentAccount.findFirst({
+      where: { tenantId, upiVpa: { not: null } },
+      select: { upiVpa: true },
+    });
+    if (account?.upiVpa) return account.upiVpa;
+    const school = await this.prisma.school.findFirst({
+      where: { tenantId, isActive: true, upiVpa: { not: null } },
+      select: { upiVpa: true },
+    });
+    return school?.upiVpa || null;
+  }
+
   private async getInvoicesForReminder(tenantId: string, options: FeeReminderOptions) {
     const where: any = {
       tenantId,
-      status: { not: 'PAID' }, // Don't send reminders for paid invoices
+      status: { notIn: ['PAID', 'CANCELLED', 'DRAFT'] },
+      balanceAmount: { gt: 0 },
     };
 
-    // Specific invoice
-    if (options.invoiceId) {
-      where.id = options.invoiceId;
-    }
+    if (options.invoiceId) where.id = options.invoiceId;
+    if (options.classId) where.student = { currentClassId: options.classId };
+    if (options.studentId) where.studentId = options.studentId;
 
-    // Filter by class
-    if (options.classId) {
-      where.student = {
-        classId: options.classId,
-      };
-    }
-
-    // Filter by student
-    if (options.studentId) {
-      where.studentId = options.studentId;
-    }
-
-    // Overdue only
     if (options.overdueOnly) {
-      where.dueDate = {
-        lt: new Date(),
-      };
-      where.status = 'OVERDUE';
-    }
-
-    // Days before due
-    if (options.daysBeforeDue && !options.overdueOnly) {
+      where.dueDate = { lt: new Date() };
+      where.status = { in: ['OVERDUE', 'PENDING', 'PARTIALLY_PAID'] };
+    } else if (options.daysBeforeDue !== undefined) {
       const targetDate = new Date();
       targetDate.setDate(targetDate.getDate() + options.daysBeforeDue);
-
-      where.dueDate = {
-        lte: targetDate,
-        gte: new Date(),
-      };
+      where.dueDate = { lte: targetDate, gte: new Date() };
     }
 
-    return (this.prisma as any).invoice.findMany({
+    return this.prisma.invoice.findMany({
       where,
       include: {
+        paymentSchool: { select: { upiVpa: true, name: true } },
+        term: true,
         student: {
           include: {
-            guardian: true,
-            class: true,
-          },
-        },
-        feeStructure: {
-          include: {
-            term: true,
+            currentClass: true,
+            guardianLinks: {
+              include: { guardian: true },
+              orderBy: { isPrimary: 'desc' },
+            },
           },
         },
       },
-      orderBy: {
-        dueDate: 'asc',
-      },
+      orderBy: { dueDate: 'asc' },
     });
   }
 
-  /**
-   * Build fee reminder message
-   */
-  private buildFeeReminderMessage(invoice: any, language: 'en' | 'hi' | 'ml'): string {
+  private buildFeeReminderMessage(
+    invoice: any,
+    language: 'en' | 'hi' | 'ml',
+    upiVpa: string | null,
+  ): string {
     const studentName = `${invoice.student.firstName} ${invoice.student.lastName}`;
-    const amount = this.formatAmount(invoice.totalAmount - invoice.paidAmount);
-    const dueDate = this.formatDate(invoice.dueDate);
+    const balanceMinor = Math.max(0, Number(invoice.balanceAmount ?? (invoice.totalAmount - invoice.paidAmount - (invoice.creditedAmount || 0))));
+    const amount = this.formatAmount(balanceMinor);
+    const amountRupees = (balanceMinor / 100).toFixed(2);
+    const dueDate = invoice.dueDate ? this.formatDate(invoice.dueDate) : 'Immediate';
     const invoiceNumber = invoice.invoiceNumber;
-    const className = invoice.student.class?.name || 'N/A';
-    const termName = invoice.feeStructure?.term?.name || 'Current Term';
-    const isOverdue = new Date(invoice.dueDate) < new Date();
-    const upiLink = `upi://pay?pa=schoolfees@icici&pn=School+Fees&am=${invoice.totalAmount - invoice.paidAmount}&cu=INR&tn=${invoiceNumber}`;
+    const className = invoice.student.currentClass?.name || 'N/A';
+    const termName = invoice.term?.name || 'Current Term';
+    const isOverdue = invoice.dueDate ? new Date(invoice.dueDate) < new Date() : false;
+    const merchantName = invoice.paymentSchool?.name || 'School Fees';
+    const upiLink = upiVpa
+      ? `upi://pay?pa=${encodeURIComponent(upiVpa)}&pn=${encodeURIComponent(merchantName)}&am=${amountRupees}&cu=INR&tn=${encodeURIComponent(invoiceNumber)}`
+      : null;
 
     if (language === 'ml') {
-      if (isOverdue) {
-        return `🏫 *സ്കൂൾ ഫീ കുടിശ്ശിക അറിയിപ്പ് (Overdue Fee)*\n\n` +
-          `പ്രിയ രക്ഷിതാവേ,\n\n` +
-          `വിദ്യാർത്ഥി: *${studentName}*\n` +
-          `ക്ലാസ്സ്: *${className}*\n` +
-          `ടേം: *${termName}*\n\n` +
-          `⚠️ നിങ്ങളുടെ കുട്ടിയുടെ സ്കൂൾ ഫീസ് അവസാന തീയതി കഴിഞ്ഞിരിക്കുന്നു.\n\n` +
-          `• അടയ്ക്കേണ്ട തുക: *${amount}*\n` +
-          `• അവസാന തീയതി: *${dueDate}*\n` +
-          `• ഇൻവോയ്സ് നമ്പർ: ${invoiceNumber}\n\n` +
-          `⚡ *1-ക്ലിക്ക് യു.പി.ഐ പേയ്‌മെന്റ് ലിങ്ക്:*\n` +
-          `${upiLink}\n\n` +
-          `താഴെയുള്ള ലിങ്കിൽ ക്ലിക്ക് ചെയ്ത് ഗൂഗിൾ പേ/ഫോൺപേ/Paytm വഴി സെക്കൻഡുകൾക്കുള്ളിൽ പണമടയ്ക്കാം.\n\n` +
-          `നന്ദി`;
-      } else {
-        return `🏫 *സ്കൂൾ ഫീ പേയ്‌മെന്റ് റിമൈൻഡർ*\n\n` +
-          `പ്രിയ രക്ഷിതാവേ,\n\n` +
-          `വിദ്യാർത്ഥി: *${studentName}*\n` +
-          `ക്ലാസ്സ്: *${className}*\n` +
-          `ടേം: *${termName}*\n\n` +
-          `• അടയ്ക്കേണ്ട തുക: *${amount}*\n` +
-          `• അവസാന തീയതി: *${dueDate}*\n` +
-          `• ഇൻവോയ്സ് നമ്പർ: ${invoiceNumber}\n\n` +
-          `⚡ *1-ക്ലിക്ക് യു.പി.ഐ പേയ്‌മെന്റ് ലിങ്ക്:*\n` +
-          `${upiLink}\n\n` +
-          `ബാങ്കിലോ സ്കൂളിലോ വരിനിൽക്കാതെ മുകളിലെ ലിങ്കിൽ ക്ലിക്ക് ചെയ്ത് യു.പി.ഐ വഴി ഉടൻ പണമടയ്ക്കാം.\n\n` +
-          `നന്ദി`;
-      }
-    } else if (language === 'hi') {
-      // Hindi message
-      if (isOverdue) {
-        return `🏫 *विद्यालय शुल्क बकाया सूचना (Overdue Fee)*\n\n` +
-          `प्रिय अभिभावक,\n\n` +
-          `विद्यार्थी: *${studentName}*\n` +
-          `कक्षा: *${className}*\n` +
-          `सत्र: *${termName}*\n\n` +
-          `⚠️ आपके बच्चे का विद्यालय शुल्क निर्धारित तिथि से लंबित है।\n\n` +
-          `• बकाया राशि: *${amount}*\n` +
-          `• अंतिम तिथि: *${dueDate}*\n` +
-          `• चालान संख्या: ${invoiceNumber}\n\n` +
-          `⚡ *तुरंत UPI भुगतान लिंक:*\n` +
-          `${upiLink}\n\n` +
-          `किसी भी असुविधा से बचने के लिए कृपया शीघ्र भुगतान करें।\n\n` +
-          `धन्यवाद`;
-      } else {
-        return `🏫 *विद्यालय शुल्क अनुस्मारक*\n\n` +
-          `प्रिय अभिभावक,\n\n` +
-          `विद्यार्थी: *${studentName}*\n` +
-          `कक्षा: *${className}*\n` +
-          `सत्र: *${termName}*\n\n` +
-          `• बकाया राशि: *${amount}*\n` +
-          `• अंतिम तिथि: *${dueDate}*\n` +
-          `• चालान संख्या: ${invoiceNumber}\n\n` +
-          `⚡ *तुरंत UPI भुगतान लिंक:*\n` +
-          `${upiLink}\n\n` +
-          `कृपया निर्धारित तिथि से पहले भुगतान सुनिश्चित करें।\n\n` +
-          `धन्यवाद`;
-      }
-    } else {
-      // English message
-      if (isOverdue) {
-        return `🏫 *School Fee Notice*\n\n` +
-          `Dear Parent,\n\n` +
-          `Student: *${studentName}*\n` +
-          `Class: *${className}*\n` +
-          `Term: *${termName}*\n\n` +
-          `⚠️ Your child's fee payment is overdue.\n\n` +
-          `Outstanding Amount: *${amount}*\n` +
-          `Due Date: *${dueDate}*\n` +
-          `Invoice Number: ${invoiceNumber}\n\n` +
-          `Please make the payment as soon as possible to avoid any inconvenience.\n\n` +
-          `Thank you`;
-      } else {
-        return `🏫 *School Fee Reminder*\n\n` +
-          `Dear Parent,\n\n` +
-          `Student: *${studentName}*\n` +
-          `Class: *${className}*\n` +
-          `Term: *${termName}*\n\n` +
-          `Outstanding Amount: *${amount}*\n` +
-          `Due Date: *${dueDate}*\n` +
-          `Invoice Number: ${invoiceNumber}\n\n` +
-          `Please ensure payment is made by the due date.\n\n` +
-          `Thank you`;
-      }
+      return (
+        `🏫 *${isOverdue ? 'സ്കൂൾ ഫീ കുടിശ്ശിക അറിയിപ്പ് (Overdue Fee)' : 'സ്കൂൾ ഫീ പേയ്‌മെന്റ് റിമൈൻഡർ'}*\n\n` +
+        `പ്രിയ രക്ഷിതാവേ,\n\nവിദ്യാർത്ഥി: *${studentName}*\nക്ലാസ്സ്: *${className}*\nടേം: *${termName}*\n\n` +
+        `• അടയ്ക്കേണ്ട തുക: *${amount}*\n• അവസാന തീയതി: *${dueDate}*\n• ഇൻവോയ്സ് നമ്പർ: ${invoiceNumber}\n\n` +
+        (upiLink ? `⚡ *യു.പി.ഐ പേയ്‌മെന്റ് ലിങ്ക്:*\n${upiLink}\n\n` : '') +
+        `നന്ദി`
+      );
     }
+
+    if (language === 'hi') {
+      return (
+        `🏫 *${isOverdue ? 'विद्यालय शुल्क बकाया सूचना (Overdue Fee)' : 'विद्यालय शुल्क अनुस्मारक'}*\n\n` +
+        `प्रिय अभिभावक,\n\nविद्यार्थी: *${studentName}*\nकक्षा: *${className}*\nसत्र: *${termName}*\n\n` +
+        `• बकाया राशि: *${amount}*\n• अंतिम तिथि: *${dueDate}*\n• चालान संख्या: ${invoiceNumber}\n\n` +
+        (upiLink ? `⚡ *तुरंत UPI भुगतान लिंक:*\n${upiLink}\n\n` : '') +
+        `धन्यवाद`
+      );
+    }
+
+    return (
+      `🏫 *${isOverdue ? 'Overdue School Fee Notice' : 'School Fee Reminder'}*\n\n` +
+      `Dear Parent,\n\nStudent: *${studentName}*\nClass: *${className}*\nTerm: *${termName}*\n\n` +
+      `Outstanding Amount: *${amount}*\nDue Date: *${dueDate}*\nInvoice Number: ${invoiceNumber}\n\n` +
+      (upiLink ? `UPI Payment Link: ${upiLink}\n\n` : '') +
+      `Please make the payment via the school portal or fee counter.\n\nThank you`
+    );
   }
 
-  /**
-   * Build payment confirmation message
-   */
   private buildPaymentConfirmationMessage(payment: any, language: 'en' | 'hi' | 'ml'): string {
     const studentName = `${payment.invoice.student.firstName} ${payment.invoice.student.lastName}`;
     const amount = this.formatAmount(payment.amount);
     const paymentDate = this.formatDate(payment.paymentDate);
     const receiptNumber = payment.receiptNumber;
-    const balance = this.formatAmount(
-      payment.invoice.totalAmount - payment.invoice.paidAmount - payment.amount,
-    );
+    const balance = this.formatAmount(Math.max(0, payment.invoice.balanceAmount));
 
     if (language === 'ml') {
-      return `✅ *ഫീസ് പേയ്‌മെന്റ് സ്ഥിരീകരണം*\n\n` +
-        `പ്രിയ രക്ഷിതാവേ,\n\n` +
-        `വിദ്യാർത്ഥി: *${studentName}*\n\n` +
-        `നിങ്ങളുടെ ഫീസ് പേയ്‌മെന്റ് വിജയകരമായി ലഭിച്ചു.\n\n` +
-        `അടച്ച തുക: *${amount}*\n` +
-        `തീയതി: ${paymentDate}\n` +
-        `രസീത് നമ്പർ: ${receiptNumber}\n` +
-        `ബാക്കി തുക: *${balance}*\n\n` +
-        `നന്ദി!`;
-    } else if (language === 'hi') {
-      return `✅ *शुल्क भुगतान पुष्टि*\n\n` +
-        `प्रिय अभिभावक,\n\n` +
-        `विद्यार्थी: *${studentName}*\n\n` +
-        `आपका शुल्क भुगतान सफलतापूर्वक प्राप्त हो गया है।\n\n` +
-        `भुगतान राशि: *${amount}*\n` +
-        `दिनांक: ${paymentDate}\n` +
-        `रसीद संख्या: ${receiptNumber}\n` +
-        `शेष राशि: *${balance}*\n\n` +
-        `धन्यवाद!`;
-    } else {
-      return `✅ *Payment Confirmation*\n\n` +
-        `Dear Parent,\n\n` +
-        `Student: *${studentName}*\n\n` +
-        `Your payment has been successfully received.\n\n` +
-        `Amount Paid: *${amount}*\n` +
-        `Date: ${paymentDate}\n` +
-        `Receipt Number: ${receiptNumber}\n` +
-        `Balance: *${balance}*\n\n` +
-        `Thank you!`;
+      return `✅ *ഫീസ് പേയ്‌മെന്റ് സ്ഥിരീകരണം*\n\nപ്രിയ രക്ഷിതാവേ,\n\nവിദ്യാർത്ഥി: *${studentName}*\nഅടച്ച തുക: *${amount}*\nതീയതി: ${paymentDate}\nരസീത് നമ്പർ: ${receiptNumber}\nബാക്കി തുക: *${balance}*\n\nനന്ദി!`;
     }
+    if (language === 'hi') {
+      return `✅ *शुल्क भुगतान पुष्टि*\n\nप्रिय अभिभावक,\n\nविद्यार्थी: *${studentName}*\nभुगतान राशि: *${amount}*\nदिनांक: ${paymentDate}\nरसीद संख्या: ${receiptNumber}\nशेष राशि: *${balance}*\n\nधन्यवाद!`;
+    }
+    return `✅ *Payment Confirmation*\n\nDear Parent,\n\nStudent: *${studentName}*\n\nYour payment has been received.\nAmount Paid: *${amount}*\nDate: ${paymentDate}\nReceipt Number: ${receiptNumber}\nRemaining Balance: *${balance}*\n\nThank you!`;
   }
 
-  /**
-   * Log fee reminder in database
-   */
   private async logFeeReminder(
+    tenantId: string,
     invoiceId: string,
     recipientPhone: string,
-    twilioSid: string,
+    body: string,
+    success: boolean,
+    errorMessage?: string,
   ): Promise<void> {
     try {
-      await (this.prisma as any).communicationLog.create({
-        data: {
-          channel: 'WHATSAPP',
-          recipient: recipientPhone,
-          status: 'SENT',
-          sentAt: new Date(),
-          metadata: {
-            invoiceId,
-            twilioSid,
-          },
-        } as any,
+      await recordWhatsAppDelivery(this.prisma, {
+        tenantId,
+        messageType: 'FEE_REMINDER',
+        subject: `Fee Reminder (${invoiceId})`,
+        body,
+        recipient: recipientPhone,
+        success,
+        errorMessage,
       });
     } catch (error) {
       this.logger.error('Failed to log fee reminder', error);
     }
   }
 
-  /**
-   * Format amount with currency
-   */
-  private formatAmount(amount: number): string {
-    return `₹${(amount / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  private formatAmount(amountMinor: number): string {
+    return `₹${(amountMinor / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
 
-  /**
-   * Format date
-   */
   private formatDate(date: Date): string {
-    return new Date(date).toLocaleDateString('en-GB', {
+    return new Date(date).toLocaleDateString('en-IN', {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
     });
   }
 
-  /**
-   * Utility delay function
-   */
   private delay(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }

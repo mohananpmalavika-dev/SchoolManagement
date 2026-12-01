@@ -27,6 +27,7 @@ async function contextFor(role) {
     const path = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '/api');
     const body = route.request().postDataJSON(); requests.push({ path, body });
     const ok = data => route.fulfill({ json: { success: true, data } });
+    if (path === '/api/preschool/navigation') return ok({ programme: 'STANDARD' });
     if (path === '/api/auth/me') return ok({ id: 'user-1', firstName: 'School', lastName: 'Teacher', role, tenantId: 'tenant-1', email: 'teacher@example.test' });
     if (path === '/api/teacher-ai/options') return ok(options());
     if (path === '/api/teacher-ai/roster') return ok({ classId: 'class-1', termId: 'term-1', students });

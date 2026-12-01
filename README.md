@@ -32,6 +32,8 @@ The finance workspace connects invoices, receipts, credit notes, recorded refund
 
 ## Verification
 
+The mobile release is the installable web PWA. `pnpm test:pwa:updates` checks the real browser service-worker lifecycle: one shared registration, an update waiting while a form is open, and explicit activation without an automatic reload. `pnpm verify:production:config .env.production` checks the required deployment settings without printing secret values; it does not certify live delivery.
+
 `pnpm test:e2e` runs the current Playwright release checks against an isolated PostgreSQL school harness and a local web server. Follow [the E2E instructions](tests/e2e/README.md); the command rejects an absent or unsafe test database. It covers admissions, substitutions, check-in, PTM and transport through the Next proxy, plus authentication/tenant denial and retired-route contracts.
 
 `pnpm test:db:school` exercises the wider authenticated school database suite. Browser fixture suites remain available under `test:ui:*`; their mock provider/API results are separate from real database evidence. `pnpm verify:live:preflight` performs read-only deployment checks and records missing inputs without printing secrets. It deliberately exits nonzero while acceptance remains pending.

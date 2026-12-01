@@ -8,49 +8,41 @@ export interface BeforeInstallPromptEvent extends Event {
 /**
  * Register the service worker
  */
-export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
+let registrationPromise: Promise<ServiceWorkerRegistration | null> | null = null;
+let updateTimer: ReturnType<typeof setInterval> | null = null;
+
+export function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
-    console.log('Service Workers not supported');
-    return null;
+    return Promise.resolve(null);
   }
-
-  try {
-    const registration = await navigator.serviceWorker.register('/sw.js', {
-      scope: '/',
-    });
-    if (!registration) return null;
-
-    console.log('Service Worker registered:', registration);
-
-    // Check for updates every hour
-    setInterval(() => {
-      registration.update();
-    }, 60 * 60 * 1000);
-
-    // Handle updates
-    registration.addEventListener('updatefound', () => {
-      const newWorker = registration.installing;
-      if (!newWorker) return;
-
-      newWorker.addEventListener('statechange', () => {
-        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-          // New service worker available
-          console.log('New content available, please refresh');
-
-          // Notify user about update
-          if (window.confirm('New version available! Reload to update?')) {
-            newWorker.postMessage({ type: 'SKIP_WAITING' });
-            window.location.reload();
-          }
-        }
-      });
-    });
-
+  // Several shell components use usePWA; share registration and the update timer.
+  return registrationPromise ||= navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).then(registration => {
+    updateTimer = setInterval(() => { void registration.update().catch(() => undefined); }, 60 * 60 * 1000);
     return registration;
-  } catch (error) {
-    console.error('Service Worker registration failed:', error);
+  }).catch(() => {
+    registrationPromise = null;
     return null;
-  }
+  });
+}
+
+export async function activateServiceWorkerUpdate(): Promise<void> {
+  const registration = await navigator.serviceWorker.getRegistration();
+  const waiting = registration?.waiting;
+  if (!waiting) return;
+  await new Promise<void>((resolve, reject) => {
+    const changed = () => { clearTimeout(timer); resolve(); };
+    const timer = setTimeout(() => {
+      navigator.serviceWorker.removeEventListener('controllerchange', changed);
+      reject(new Error('The update could not be activated. Try again when connected.'));
+    }, 15000);
+    navigator.serviceWorker.addEventListener('controllerchange', changed, { once: true });
+    try { waiting.postMessage({ type: 'SKIP_WAITING' }); }
+    catch (error) {
+      clearTimeout(timer);
+      navigator.serviceWorker.removeEventListener('controllerchange', changed);
+      reject(error);
+    }
+  });
 }
 
 /**
@@ -64,7 +56,12 @@ export async function unregisterServiceWorker(): Promise<boolean> {
   try {
     const registration = await navigator.serviceWorker.getRegistration();
     if (registration) {
-      return await registration.unregister();
+      const removed = await registration.unregister();
+      if (removed) {
+        if (updateTimer) clearInterval(updateTimer);
+        updateTimer = null; registrationPromise = null;
+      }
+      return removed;
     }
     return false;
   } catch (error) {

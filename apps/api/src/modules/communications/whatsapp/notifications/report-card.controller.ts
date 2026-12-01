@@ -4,7 +4,6 @@ import {
   Body,
   HttpCode,
   HttpStatus,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -12,12 +11,17 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
+import { UserRole } from '@krypton/types';
+import { Roles } from '../../../../common/decorators/roles.decorator';
+import { PortalScope } from '../../../../common/decorators/portal-scope.decorator';
 import { ReportCardService } from './report-card.service';
 import { SendReportCardsDto } from './dto/send-report-cards.dto';
 
 @ApiTags('WhatsApp - Report Cards')
+@ApiBearerAuth()
+@PortalScope('school')
+@Roles(UserRole.SCHOOL_OWNER, UserRole.PRINCIPAL, UserRole.DEPUTY_PRINCIPAL, UserRole.SCHOOL_ADMIN, UserRole.EXAM_OFFICER)
 @Controller('whatsapp/report-cards')
-// @UseGuards(JwtAuthGuard) // Uncomment when auth is set up
 export class ReportCardController {
   constructor(private readonly reportCardService: ReportCardService) {}
 

@@ -1449,8 +1449,9 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     await mkdir(output, { recursive: true });
     async function pageFor(user: string) {
       const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 1000 } });
-      await context.addInitScript(token => localStorage.setItem('accessToken', token),
-        jwt.sign({ sub: user, ver: 0, type: 'access' }, { expiresIn: '10m' }));
+      await context.addCookies([{ name: 'accessToken',
+        value: jwt.sign({ sub: user, ver: 0, type: 'access' }, { expiresIn: '10m' }),
+        url: process.env.SCHOOL_UI_BASE_URL!, httpOnly: true, sameSite: 'Lax' }]);
       await context.route('**/api/v1/**', async route => {
         const url = new URL(route.request().url());
         const response = await route.fetch({ url: base + url.pathname.replace(/^\/api\/v1/, '') + url.search });
@@ -1525,12 +1526,17 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     const vehicle = await db.vehicle.create({ data: { tenantId: tenant, registrationNumber: 'QA-' + id(), capacity: 20 } });
     const route = await db.route.create({ data: { tenantId: tenant, name: 'Browser school route', vehicleId: vehicle.id } });
     const stop = await db.routeStop.create({ data: { routeId: route.id, name: 'Browser home stop', sequence: 1 } });
-    await db.travelAssignment.create({ data: { tenantId: tenant, studentId: child, routeId: route.id, stopId: stop.id } });
+    await db.travelAssignment.upsert({
+      where: { tenantId_studentId: { tenantId: tenant, studentId: child } },
+      create: { tenantId: tenant, studentId: child, routeId: route.id, stopId: stop.id },
+      update: { routeId: route.id, stopId: stop.id },
+    });
     const monday = new Date();
     monday.setUTCDate(monday.getUTCDate() + ((8 - monday.getUTCDay()) % 7 || 7));
     const actors = { principal, teacher, parent, student: studentUser, outsider };
     const tokens = Object.fromEntries(Object.entries(actors).map(([role, sub]) => [role, jwt.sign({ sub, ver: 0, type: 'access' }, { expiresIn: '15m' })]));
-    const fixture = { tokens, school, classId: cls, child, staff, coverStaff: otherStaff, entry: entry.id, monday: monday.toISOString().slice(0, 10) };
+    const fixture = { tokens, school, classId: cls, child, staff, coverStaff: otherStaff, entry: entry.id,
+      routeName: route.name, monday: monday.toISOString().slice(0, 10) };
     const root = resolve(process.cwd(), '../..');
     const browserEnv: NodeJS.ProcessEnv = { ...process.env, SCHOOL_E2E_FIXTURE: JSON.stringify(fixture) };
     delete browserEnv.JEST_WORKER_ID;

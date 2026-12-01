@@ -7,6 +7,7 @@ import {
   IsString,
   IsOptional,
   IsDateString,
+  IsBoolean,
   MinLength,
 } from 'class-validator';
 import { PaymentMethod } from '@krypton/types';
@@ -53,4 +54,33 @@ export class RecordPaymentDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @ApiPropertyOptional({
+    description: 'Mark cheque/DD/bank transfer payment as pending bank clearing until cleared by finance staff',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  pendingClearance?: boolean;
+}
+
+export class BouncePaymentDto {
+  @ApiProperty({ description: 'Reason for cheque/payment bounce' })
+  @IsString()
+  @MinLength(3)
+  reason: string;
+
+  @ApiPropertyOptional({ description: 'Optional bank/cheque dishonour fee in minor units (paise)', default: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  bounceFee?: number;
+}
+
+export class AssessOverdueInvoicesDto {
+  @ApiPropertyOptional({ description: 'Optional late fee per overdue invoice in minor units (paise)', default: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  lateFee?: number;
 }

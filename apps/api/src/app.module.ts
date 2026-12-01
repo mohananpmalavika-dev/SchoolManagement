@@ -5,6 +5,7 @@ import { ThrottlerGuard } from '@nestjs/throttler';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { PortalScopeGuard } from './common/guards/portal-scope.guard';
+import { RequestOriginGuard } from './common/guards/request-origin.guard';
 import { TenantService } from './database/tenant.service';
 import { TenantResolutionMiddleware } from './common/middleware/tenant-resolution.middleware';
 import { EncryptionUtil } from './common/utils/encryption.util';
@@ -32,6 +33,7 @@ import { TimetableModule } from './modules/timetable/timetable.module';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 import { PredictiveAnalyticsModule } from './modules/predictive-analytics/predictive-analytics.module';
 import { TeacherAIModule } from './modules/teacher-ai/teacher-ai.module';
+import { StudentAIModule } from './modules/student-ai/student-ai.module';
 import { AdvancedAnalyticsModule } from './modules/advanced-analytics/advanced-analytics.module';
 import { ActivityFeedModule } from './modules/activity-feed/activity-feed.module';
 import { MediaModule } from './modules/media/media.module';
@@ -47,6 +49,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { OperationsHealthService } from './operations-health.service';
 import { OperationsHealthController } from './operations-health.controller';
 import { RedisService } from './common/services/redis.service';
+import { RedisThrottlerStorage } from './common/services/redis-throttler.storage';
 import { OperationsModule } from './modules/operations/operations.module';
 import { CertificatesModule } from './modules/certificates/certificates.module';
 import { PreschoolModule } from './modules/preschool/preschool.module';
@@ -64,13 +67,20 @@ import { PushModule } from './modules/push/push.module';
     // Schedule Module (for automated tasks like backups)
     ScheduleModule.forRoot(),
 
-    // Rate Limiting
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60000, // 1 minute
-        limit: 100, // 100 requests
-      },
-    ]),
+    // Rate Limiting (distributed via Redis with safe in-memory fallback)
+    ThrottlerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        throttlers: [
+          {
+            ttl: 60000, // 1 minute
+            limit: 100, // 100 requests
+          },
+        ],
+        storage: new RedisThrottlerStorage(new RedisService(configService)),
+      }),
+    }),
 
     // Bull Queue (for background jobs)
     BullModule.forRootAsync({
@@ -110,6 +120,7 @@ import { PushModule } from './modules/push/push.module';
     SubscriptionsModule,
     PredictiveAnalyticsModule,
     TeacherAIModule,
+    StudentAIModule,
     AdvancedAnalyticsModule,
     ActivityFeedModule,
     MediaModule,
@@ -129,6 +140,7 @@ import { PushModule } from './modules/push/push.module';
     RedisService,
     EncryptionUtil, // Global encryption utility for sensitive credentials
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: RequestOriginGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: PortalScopeGuard },

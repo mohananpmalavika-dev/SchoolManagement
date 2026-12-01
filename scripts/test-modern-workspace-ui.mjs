@@ -15,6 +15,7 @@ async function session(role = 'SCHOOL_ADMIN') {
     const path = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '/api');
     const method = route.request().method();
     const ok = data => route.fulfill({ json: { success: true, data } });
+    if (path === '/api/preschool/navigation') return ok({ programme: 'STANDARD' });
     if (method !== 'GET') writes.push({ path, method, body: route.request().postDataJSON() });
     if (path === '/api/auth/me') return ok({ id: 'user-' + role, firstName: 'Amara', lastName: 'Mwangi', email: 'qa@example.test', role, tenantId: 'tenant-1' });
     if (path === '/api/teacher-ai/options') return ok({ status: { configured: false } });

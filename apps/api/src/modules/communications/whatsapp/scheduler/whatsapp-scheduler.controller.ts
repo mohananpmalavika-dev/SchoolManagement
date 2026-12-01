@@ -8,11 +8,17 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { UserRole } from '@krypton/types';
+import { Roles } from '../../../../common/decorators/roles.decorator';
+import { PortalScope } from '../../../../common/decorators/portal-scope.decorator';
 import { WhatsAppSchedulerService } from './whatsapp-scheduler.service';
 import { ScheduleJobDto } from './dto/schedule-job.dto';
 
 @ApiTags('WhatsApp - Scheduler')
+@ApiBearerAuth()
+@PortalScope('school')
+@Roles(UserRole.SCHOOL_OWNER, UserRole.PRINCIPAL, UserRole.SCHOOL_ADMIN)
 @Controller('whatsapp/scheduler')
 export class WhatsAppSchedulerController {
   constructor(

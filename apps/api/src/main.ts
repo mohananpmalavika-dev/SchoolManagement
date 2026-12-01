@@ -7,9 +7,11 @@ import {AppModule} from './app.module';
 import {HttpExceptionFilter} from './common/filters/http-exception.filter';
 import {TransformInterceptor} from './common/interceptors/transform.interceptor';
 import {LoggingInterceptor} from './common/interceptors/logging.interceptor';
+import {configureTrustedProxy} from './config/trusted-proxy';
 async function bootstrap(){
  const app=await NestFactory.create(AppModule,{rawBody:true,logger:['error','warn','log']});const config=app.get(ConfigService);
  const production=config.get('NODE_ENV')==='production';
+ configureTrustedProxy(app.getHttpAdapter().getInstance(),config.get('TRUST_PROXY'));
  app.getHttpAdapter().getInstance().disable('x-powered-by');
  app.enableShutdownHooks();
  app.use(cookieParser());

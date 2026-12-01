@@ -11,6 +11,12 @@ const url = process.env.HRMS_TEST_DATABASE_URL;
 if (!url || !new URL(url).pathname.endsWith('_test'))
   throw new Error('Set HRMS_TEST_DATABASE_URL to a migrated disposable database ending in _test');
 process.env.DATABASE_URL = url;
+// Business-calendar fixtures use November 2026 payroll, notice and accrual rules.
+// Mock only Date; HTTP, JWT validation, real timers and PostgreSQL remain active.
+// https://nodejs.org/api/test.html#dates
+const executedAt = new Date().toISOString();
+const { mock } = require('node:test');
+mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-20T06:00:00Z') });
 req('ts-node').register({
   project: path.join(root, 'apps/api/tsconfig.json'),
   transpileOnly: true,
@@ -2293,6 +2299,8 @@ const check = (label) => {
     JSON.stringify(
       {
         checks,
+        executedAt,
+        businessClock: '2026-11-20T06:00:00Z',
         httpAssertions: testCount,
         database: 'Disposable PostgreSQL database ending in _test; generated tenant fixtures only',
         authentication:
@@ -2309,6 +2317,7 @@ const check = (label) => {
     process.exitCode = 1;
   })
   .finally(async () => {
+    mock.timers.reset();
     if (app) await app.close();
     await scoped.$disconnect();
     await db.$disconnect();

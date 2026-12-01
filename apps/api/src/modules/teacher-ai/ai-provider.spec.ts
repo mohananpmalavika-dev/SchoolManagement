@@ -156,4 +156,40 @@ describe('Free AI provider boundary', () => {
       expect(error.getStatus()).toBe(503);
     }
   });
+
+  it('attaches multimodal inline_data on Gemini free tier when notebook image is supplied', async () => {
+    post.mockResolvedValue({
+      data: {
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ readinessScore: 84, strengths: ['Clear steps'], missingOrUnclear: [], stepByStepSuggestions: ['Verify units'], grammarAndClarityNotes: 'Neat handwriting.', checklist: ['Checked'] }) }] } }],
+      },
+    });
+    const service = new AIProviderService(config({ AI_TEACHER_ENABLED: 'true', GEMINI_API_KEY: 'free-gemini-key' }) as any);
+    const result = await service.generate(
+      'student_homework_review',
+      'Inspect homework photo',
+      { assignmentTitle: 'Algebra' },
+      { type: 'object' },
+      { imageBase64: 'ZmFrZS1pbWFnZQ==', imageMimeType: 'image/jpeg' },
+    ) as any;
+    expect(result.readinessScore).toBe(84);
+    const [, payload] = post.mock.calls[0];
+    expect(payload.contents[0].parts[1]).toEqual({
+      inline_data: { mime_type: 'image/jpeg', data: 'ZmFrZS1pbWFnZQ==' },
+    });
+  });
+
+  it('uses zero-key Pollinations free API for student requests when enabled outside test mode and falls back cleanly on error', async () => {
+    post.mockRejectedValueOnce(new Error('Offline'));
+    const service = new AIProviderService(config({ AI_TEACHER_ENABLED: 'true', NODE_ENV: 'production' }) as any);
+    const res = await service.generate(
+      'student_doubt_solver',
+      'Tutor student',
+      { subject: 'Science', question: 'Why is the sky blue?', language: 'English', mode: 'SOCRATIC_HINT' },
+      {},
+      { allowZeroKeyLive: true },
+    ) as any;
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][0]).toContain('pollinations.ai');
+    expect(res.socraticHints.length).toBeGreaterThan(0);
+  });
 });

@@ -27,6 +27,7 @@ async function contextFor(role) {
   await context.route('**/api/**', async route => {
     const url = new URL(route.request().url()), path = url.pathname.replace(/^\/api\/v1/, '/api'); requests.push({ path, params: Object.fromEntries(url.searchParams) });
     const ok = data => route.fulfill({ json: { success: true, data } });
+    if (path === '/api/preschool/navigation') return ok({ programme: 'STANDARD' });
     if (path === '/api/auth/me') return ok({ id: id(1), tenantId: id(2), firstName: 'School', lastName: 'Leader', role, email: 'leader@example.test' });
     if (path === '/api/advanced-analytics/options') return ok(options);
     if (path === '/api/advanced-analytics/report') {

@@ -88,6 +88,11 @@ export class SendMessageDto {
   @IsOptional()
   @IsString()
   scheduledAt?: string;
+
+  @ApiPropertyOptional({ description: 'TRAI DLT approved Template ID for Indian SMS delivery' })
+  @IsOptional()
+  @IsString()
+  dltTemplateId?: string;
 }
 
 export class SendBulkMessageDto {
@@ -130,6 +135,11 @@ export class SendBulkMessageDto {
   @IsOptional()
   @IsEnum(MessageType)
   messageType?: MessageType;
+
+  @ApiPropertyOptional({ description: 'TRAI DLT approved Template ID for Indian SMS delivery' })
+  @IsOptional()
+  @IsString()
+  dltTemplateId?: string;
 }
 
 export class SendAbsentAlertDto {

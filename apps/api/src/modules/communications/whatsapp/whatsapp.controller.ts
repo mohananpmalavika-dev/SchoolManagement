@@ -1,4 +1,5 @@
 import { Roles } from '../../../common/decorators/roles.decorator';
+import { PortalScope } from '../../../common/decorators/portal-scope.decorator';
 import { UserRole } from '@krypton/types';
 import {
   Controller,
@@ -20,6 +21,7 @@ import {
 } from './dto/send-message.dto';
 
 @ApiTags('WhatsApp')
+@PortalScope('school')
 @Roles(UserRole.SCHOOL_OWNER, UserRole.PRINCIPAL, UserRole.SCHOOL_ADMIN)
 @Controller('whatsapp')
 export class WhatsAppController {

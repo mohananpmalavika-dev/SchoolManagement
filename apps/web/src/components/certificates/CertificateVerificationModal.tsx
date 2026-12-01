@@ -53,7 +53,7 @@ export function CertificateVerificationModal({ isOpen, onClose, initialCode = ''
         <form className="p-6 space-y-5" onSubmit={event => { event.preventDefault(); void verify(); }}>
           <label className="block text-sm font-semibold" htmlFor="certificate-verification-token">Verification token</label>
           <input id="certificate-verification-token" value={query} onChange={event => setQuery(event.target.value)} required disabled={busy} autoComplete="off" className="w-full px-3 py-2 border rounded-xl font-mono text-sm" />
-          <p className="text-sm text-gray-600">Use the token from the document's verification link or QR code.</p>
+          <p className="text-sm text-gray-600">Use the token from the document&apos;s verification link or QR code.</p>
           <button type="submit" disabled={busy} className="px-4 py-2 bg-indigo-600 text-white rounded-xl disabled:opacity-50">{busy ? 'Checking…' : 'Verify'}</button>
           {error && <p role="alert" className="text-red-700">{error}</p>}
           {result && <div role="status" className="border rounded-xl p-4 space-y-2">

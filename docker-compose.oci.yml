@@ -85,6 +85,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 3001
+      TRUST_PROXY: ${TRUST_PROXY:-loopback,uniquelocal}
       DATABASE_URL: postgresql://krypton:${DB_PASSWORD}@postgres:5432/krypton
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
@@ -157,7 +158,7 @@ services:
       NODE_ENV: production
       PORT: 3000
       API_URL: http://api:3001
-      NEXT_PUBLIC_API_URL: ${PUBLIC_DOMAIN:-http://localhost}/api
+      NEXT_PUBLIC_API_URL: ${PUBLIC_DOMAIN:-}
     depends_on:
       - api
     expose:

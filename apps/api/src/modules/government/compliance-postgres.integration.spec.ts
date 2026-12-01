@@ -706,12 +706,15 @@ integration('Compliance real PostgreSQL and authenticated HTTP', () => {
           viewport: { width: 1440, height: 1100 },
           serviceWorkers: 'block',
         });
-        await context.addInitScript(
-          (token) => {
-            if (!localStorage.getItem('accessToken')) localStorage.setItem('accessToken', token);
-          },
-          jwt.sign({ sub: maker, ver: 0, type: 'access' })
-        );
+        const useActor = async (user: string) => context.addCookies([{ name: 'accessToken',
+          value: jwt.sign({ sub: user, ver: 0, type: 'access' }),
+          url: process.env.COMPLIANCE_UI_BASE_URL!, httpOnly: true, sameSite: 'Lax' as const }]);
+        await useActor(maker);
+        await context.route('**/api/v1/**', async route => {
+          const url = new URL(route.request().url());
+          const response = await route.fetch({ url: 'http://127.0.0.1:15437' + url.pathname + url.search });
+          await route.fulfill({ response });
+        });
         const page = await context.newPage(),
           errors: string[] = [];
         page.setDefaultTimeout(15000);
@@ -728,10 +731,7 @@ integration('Compliance real PostgreSQL and authenticated HTTP', () => {
         await page.getByRole('heading', { name: 'Review: ' + period, exact: true }).waitFor();
         await page.getByRole('button', { name: 'Request review', exact: true }).click();
         await page.getByText('A different school manager must approve the report.').waitFor();
-        await page.evaluate(
-          (token) => localStorage.setItem('accessToken', token),
-          jwt.sign({ sub: reviewer, ver: 0, type: 'access' })
-        );
+        await useActor(reviewer);
         await page.reload();
         await page.getByRole('button', { name: 'Review ' + period, exact: true }).click();
         await page.getByRole('button', { name: 'Approve report', exact: true }).click();

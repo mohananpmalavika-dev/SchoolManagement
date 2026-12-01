@@ -15,7 +15,7 @@ const records={
   'student-accounts':[{id:'student-account',firstName:'Anu',lastName:'Nair',role:'STUDENT'}],
   'guardian-links':[{id:'link-1',guardianId:'guardian-1',studentId:'student-1',guardianName:'Parent Nair',studentName:'Anu Nair',relationship:'MOTHER'}],
   years:[{id:'year-1',name:'2026–27',startDate:'2026-04-01',endDate:'2027-03-31'}],
-  terms:[],subjects:[],schools:[],
+  terms:[],subjects:[],schools:[{id:'school-1',name:'Fixture campus',programme:'STANDARD'}],
   inventory:[{id:'item-1',name:'Art supplies',category:'ART',quantity:5,unit:'box',reorderLevel:2}],
   books:[{id:'book-1',title:'Reading time',author:'Author',quantity:1,available:0}],
   borrowings:[{id:'loan-1',bookId:'book-1',bookTitle:'Reading time',borrowerId:'student-1',borrowerName:'Anu Nair',dueDate:'2030-01-01',status:'BORROWED'}],
@@ -29,6 +29,7 @@ async function session(role){
     const path=new URL(route.request().url()).pathname.replace(/^\/api\/v1/,'/api');
     const method=route.request().method();
     const ok=data=>route.fulfill({json:{success:true,data}});
+    if(path==='/api/preschool/navigation')return ok({programme:'STANDARD'});
     if(path==='/api/auth/me')return ok({id:'user-'+role,firstName:'School',lastName:'Staff',role,tenantId:'tenant-1'});
     if(path==='/api/workspace/users')return route.fulfill({status:403,json:{message:'Administrator access required'}});
     if(path.startsWith('/api/workspace/')){
@@ -89,7 +90,8 @@ try{
   assert.equal(writes.at(-1).body.data.endDate,'2027-03-30');
   checks.push('Academic year dates are editable through the setup screen');
   await admin.page.getByRole('button',{name:'Classes',exact:true}).click();
-  await admin.page.getByRole('button',{name:'Add record',exact:true}).click();
+  await admin.page.getByRole('button',{name:'Add class',exact:true}).click();
+  await admin.page.getByRole('dialog').getByLabel('Campus',{exact:false}).selectOption('school-1');
   const levels=await admin.page.getByRole('dialog').getByLabel('Education level',{exact:false}).locator('option').evaluateAll(options=>options.map(option=>option.value));
   assert.ok(levels.includes('MIDDLE')&&levels.includes('SECONDARY'));
   assert.ok(!levels.includes('JUNIOR_SECONDARY'));

@@ -10,6 +10,7 @@ const url = process.env.FINANCE_TEST_DATABASE_URL;
 if (!url || !new URL(url).pathname.endsWith('_test'))
   throw Error('Set FINANCE_TEST_DATABASE_URL to a migrated disposable database ending in _test');
 process.env.DATABASE_URL = url;
+const executedAt = new Date().toISOString();
 req('ts-node').register({
   project: path.join(root, 'apps/api/tsconfig.json'),
   transpileOnly: true,
@@ -560,7 +561,9 @@ async function call(
     'Payroll approval accrues liabilities, bank details require independent fresh review, export uses verified details and repeated execution pays once'
   );
 
-  const end = '2026-11-30';
+  // Adjustments use PostgreSQL-generated creation timestamps as their posting dates.
+  // Include the real run date as well as the historical billing/payroll fixtures.
+  const end = [executedAt.slice(0, 10), '2026-11-30'].sort().at(-1);
   const correctionBank = await call('post', 'finance/accounts', {
     code: '1020',
     name: 'Correction test bank',
@@ -674,7 +677,7 @@ async function call(
   assert.equal((await call('get', 'finance', undefined, 'foreign')).creditNotes.length, 0);
   const filtered = await call(
     'get',
-    `finance/ledger?accountId=${account('1010')}&from=2026-11-01&to=2026-11-30&pageSize=2`
+    `finance/ledger?accountId=${account('1010')}&from=2026-11-01&to=${end}&pageSize=2`
   );
   assert.equal(filtered.lines.length, 2);
   assert.equal(filtered.trialBalance[0].openingBalance, 200000);
@@ -689,6 +692,8 @@ async function call(
     JSON.stringify(
       {
         checks,
+        executedAt,
+        statementEnd: end,
         httpAssertions: assertions,
         fixtures: 'Disposable PostgreSQL only; immutable finance fixtures retained',
         tenantId: tid,

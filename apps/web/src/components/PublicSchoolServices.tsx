@@ -2,13 +2,13 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { School } from 'lucide-react';
+import { BrandMark, BrandName } from './BrandIdentity';
 import {apiClient} from '@/lib/api-client';
 import {Button} from './ui';
 import {PageHeading,Panel,StatusPill} from './WorkspaceUI';
 import {dateLabel,messageFor} from '@/lib/workspace';
 function PublicServiceFrame({ children }: { children: ReactNode }) {
- return <div className="public-service-page"><header className="public-brandbar"><Link href="/login" className="brand"><span className="brand-mark"><School size={21}/></span><span>Krypton<small>Connected school workspace</small></span></Link><Link href="/login">Sign in to your workspace</Link></header>{children}</div>;
+ return <div className="public-service-page"><header className="public-brandbar"><Link href="/login" className="brand"><BrandMark/><span><BrandName/><small>EDUCATION OS</small></span></Link><Link href="/login">Sign in to your workspace</Link></header>{children}</div>;
 }
 export function PublicAdmissions({track=false}:{track?:boolean}){
  const [schools,setSchools]=useState<any[]>([]);const [error,setError]=useState('');const [result,setResult]=useState<any>(null);const [busy,setBusy]=useState(false);const [token,setToken]=useState('');const [values,setValues]=useState<Record<string,string>>({});

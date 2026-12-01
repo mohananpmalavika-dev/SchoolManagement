@@ -1,8 +1,14 @@
 name: Verify
 on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     services:
       redis:
         image: redis:7-alpine
@@ -26,6 +32,8 @@ jobs:
       REDIS_HOST: 127.0.0.1
       REDIS_PORT: 16379
       NEXT_TELEMETRY_DISABLED: 1
+      API_URL: http://127.0.0.1:15439
+      UI_PROXY_BACKEND_PORT: 15439
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -40,22 +48,28 @@ jobs:
       - run: pnpm type-check
       - run: pnpm --filter @krypton/web lint
       - name: Verify operator commands and CI acceptance gate
-        run: node --test scripts/test-operations.cjs
+        run: node --test scripts/test-operations.cjs scripts/test-production-config.mjs
       - name: Validate production Compose inheritance and isolation
         run: node scripts/test-production-compose.cjs
       - run: pnpm db:deploy && pnpm db:seed:demo
       - run: pnpm exec playwright install --with-deps chromium
+      - name: Verify PWA update consent, offline isolation and push worker behavior
+        run: |
+          pnpm test:pwa:updates
+          pnpm test:offline
+          pnpm test:push:worker
       - name: Verify preschool staff and family browser workflows
         run: |
           pnpm --filter @krypton/web exec next start --hostname 127.0.0.1 --port 3102 > preschool-web.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3102/login && break || sleep 2; done
+          curl -fsS http://127.0.0.1:3102/login > /dev/null
           pnpm test:ui:all
         env:
           UI_BASE_URL: http://127.0.0.1:3102
       - name: Verify all API suites with PostgreSQL and browser checks; reject skips
         run: |
           mkdir -p qa/ci
-          pnpm --filter @krypton/api test -- --runInBand --json --outputFile=../../qa/ci/api-results.json
+          pnpm --filter @krypton/api exec jest --runInBand --testTimeout=30000 --json --outputFile=../../qa/ci/api-results.json
           node scripts/check-jest-results.cjs qa/ci/api-results.json
         env:
           PRESCHOOL_TEST_DATABASE_URL: postgresql://krypton_qa:local-qa-only@127.0.0.1:15432/krypton_qa
@@ -64,6 +78,18 @@ jobs:
           SCHOOL_UI_BASE_URL: http://127.0.0.1:3102
           LIVE_UI_BASE_URL: http://127.0.0.1:3102
           COMPLIANCE_UI_BASE_URL: http://127.0.0.1:3102
+          RUN_CURRENT_E2E: 'true'
+      - name: Verify finance accounting, payroll settlement and bank reconciliation
+        run: |
+          createdb -h 127.0.0.1 -p 15432 -U krypton_qa finance_release_test
+          pnpm --filter @krypton/database db:migrate:deploy
+          pnpm test:db:finance
+          pnpm test:ui:finance
+        env:
+          PGPASSWORD: local-qa-only
+          DATABASE_URL: postgresql://krypton_qa:local-qa-only@127.0.0.1:15432/finance_release_test
+          FINANCE_TEST_DATABASE_URL: postgresql://krypton_qa:local-qa-only@127.0.0.1:15432/finance_release_test
+          UI_BASE_URL: http://127.0.0.1:3102
       - name: Replay migrations and verify historical data preservation
         run: |
           createdb -h 127.0.0.1 -p 15432 -U krypton_qa krypton_migrations_test
@@ -97,6 +123,8 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://localhost:3001/api/v1/health/ready && break || sleep 2; done
           curl -fsS http://localhost:3001/api/v1/health/ready
           pnpm test:smoke
+        env:
+          RUN_CURRENT_E2E: 'false'
       - run: pnpm audit --prod --audit-level high
       - name: Retain test reports and startup logs
         if: always()
@@ -107,6 +135,7 @@ jobs:
             qa/
             api.log
             preschool-web.log
+            .next/diagnostics/
             playwright-report/
             test-results/
           retention-days: 14

@@ -9,7 +9,11 @@ const suites = [
   'school-payments-ui', 'school-records-ui', 'chat-ui', 'meetings-ui',
   'teacher-ai-ui', 'advanced-analytics-ui', 'predictive-analytics-ui',
   'modern-workspace-ui', 'api-proxy', 'durable-modules-ui',
+  'school-payment-settings-ui', 'academic-rollover-ui', 'push-notifications-ui',
+  'master-setup-ui', 'school-setup-ui', 'preschool-academics-ui',
 ].filter(suite => !process.env.UI_SUITES || process.env.UI_SUITES.split(',').includes(suite));
+if (!suites.length || process.env.UI_SUITES?.split(',').some(suite => !suites.includes(suite)))
+  throw new Error('UI_SUITES must select at least one known browser suite');
 const results = [];
 for (const suite of suites) {
   const start = Date.now();

@@ -11,7 +11,7 @@ import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
 import { CreateFeeStructureDto } from './dto/create-fee-structure.dto';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
-import { RecordPaymentDto } from './dto/record-payment.dto';
+import { RecordPaymentDto, BouncePaymentDto, AssessOverdueInvoicesDto } from './dto/record-payment.dto';
 import { QueryInvoicesDto } from './dto/query-invoices.dto';
 import { GenerateInvoicesDto } from './dto/generate-invoices.dto';
 import { formatCurrency } from '@krypton/utils';
@@ -471,8 +471,37 @@ export class FeesService {
         await lockFinance(tx, tenantId);
         const posted = await tx.payment.findFirst({ where: { tenantId, reference: dto.reference } });
         if (posted) {
-          if (posted.invoiceId === dto.invoiceId && posted.amount === dto.amount && ['COMPLETED', 'REFUNDED'].includes(posted.status)) return posted;
+          if (
+            posted.invoiceId === dto.invoiceId &&
+            posted.amount === dto.amount &&
+            ['COMPLETED', 'REFUNDED', 'PENDING'].includes(posted.status)
+          ) {
+            return posted;
+          }
           throw new ConflictException('Payment reference is already in use');
+        }
+        if (dto.pendingClearance) {
+          const invoice = await tx.invoice.findFirst({
+            where: { id: dto.invoiceId, tenantId, status: { in: ['PENDING', 'PARTIALLY_PAID', 'OVERDUE'] } },
+          });
+          if (!invoice || dto.amount > invoice.balanceAmount) {
+            throw new BadRequestException('Invoice unavailable or payment exceeds the remaining balance');
+          }
+          return tx.payment.create({
+            data: {
+              tenantId,
+              invoiceId: dto.invoiceId,
+              amount: dto.amount,
+              paymentMethod: dto.paymentMethod,
+              reference: dto.reference,
+              status: 'PENDING',
+              paymentDate: dto.paymentDate ? new Date(dto.paymentDate) : new Date(),
+              receiptNumber: 'PND-' + randomUUID().slice(0, 12).toUpperCase(),
+              receiptIssued: false,
+              notes: dto.notes ? `${dto.notes} (Pending clearing)` : 'Pending bank clearing',
+              processedBy: userId,
+            },
+          });
         }
         // The conditional decrement obtains the invoice row lock and prevents concurrent overpayments.
         const changed=await tx.invoice.updateMany({where:{id:dto.invoiceId,tenantId,status:{in:['PENDING','PARTIALLY_PAID','OVERDUE']},balanceAmount:{gte:dto.amount}},data:{paidAmount:{increment:dto.amount},balanceAmount:{decrement:dto.amount}}});
@@ -500,6 +529,165 @@ export class FeesService {
       }
       throw error;
     }
+  }
+
+  async clearPayment(paymentId: string, userId?: string) {
+    const tenantId = this.tenantService.requireTenantContext();
+    return this.prisma.$transaction(async (tx) => {
+      await lockFinance(tx, tenantId);
+      const pending = await tx.payment.findFirst({ where: { id: paymentId, tenantId } });
+      if (!pending) throw new NotFoundException('Payment not found');
+      if (pending.status === 'COMPLETED') return pending;
+      if (pending.status !== 'PENDING') {
+        throw new BadRequestException('Only pending payments can be cleared');
+      }
+      const changed = await tx.invoice.updateMany({
+        where: {
+          id: pending.invoiceId,
+          tenantId,
+          status: { in: ['PENDING', 'PARTIALLY_PAID', 'OVERDUE'] },
+          balanceAmount: { gte: pending.amount },
+        },
+        data: { paidAmount: { increment: pending.amount }, balanceAmount: { decrement: pending.amount } },
+      });
+      if (!changed.count) {
+        throw new BadRequestException('Invoice unavailable or payment exceeds remaining balance');
+      }
+      const invoice = await tx.invoice.findFirstOrThrow({ where: { id: pending.invoiceId, tenantId } });
+      await tx.invoice.update({
+        where: { id: invoice.id, tenantId },
+        data: { status: invoice.balanceAmount === 0 ? 'PAID' : 'PARTIALLY_PAID' },
+      });
+      const cleared = await tx.payment.update({
+        where: { id: pending.id, tenantId },
+        data: {
+          status: 'COMPLETED',
+          receiptNumber: !pending.receiptNumber || pending.receiptNumber.startsWith('PND-')
+            ? 'RCT-' + randomUUID().slice(0, 12).toUpperCase()
+            : pending.receiptNumber,
+          receiptIssued: true,
+          receiptIssuedAt: new Date(),
+          processedBy: userId || pending.processedBy,
+        },
+      });
+      await postInvoice(tx, tenantId, invoice, userId);
+      await postPayment(tx, tenantId, cleared, userId);
+      return cleared;
+    });
+  }
+
+  async bouncePayment(paymentId: string, dto: BouncePaymentDto, userId?: string) {
+    const tenantId = this.tenantService.requireTenantContext();
+    const bounceFee = dto.bounceFee || 0;
+    return this.prisma.$transaction(async (tx) => {
+      await lockFinance(tx, tenantId);
+      const pending = await tx.payment.findFirst({ where: { id: paymentId, tenantId } });
+      if (!pending) throw new NotFoundException('Payment not found');
+      if (pending.status !== 'PENDING') {
+        throw new BadRequestException('Only pending cheque/transfer payments can be marked bounced');
+      }
+      const bounced = await tx.payment.update({
+        where: { id: pending.id, tenantId },
+        data: {
+          status: 'FAILED',
+          notes: `${pending.notes ? pending.notes + ' | ' : ''}Bounced: ${dto.reason}`,
+          processedBy: userId || pending.processedBy,
+        },
+      });
+      if (bounceFee > 0) {
+        const invoice = await tx.invoice.findFirstOrThrow({ where: { id: pending.invoiceId, tenantId } });
+        await postInvoice(tx, tenantId, invoice, userId);
+        await tx.invoiceItem.create({
+          data: {
+            invoiceId: invoice.id,
+            description: `Cheque/Payment dishonour fee (${pending.reference})`,
+            feeCategory: FeeCategory.OTHER,
+            amount: bounceFee,
+          },
+        });
+        await tx.invoice.update({
+          where: { id: invoice.id, tenantId },
+          data: {
+            totalAmount: { increment: bounceFee },
+            balanceAmount: { increment: bounceFee },
+            status: invoice.paidAmount > 0 ? 'PARTIALLY_PAID' : 'OVERDUE',
+          },
+        });
+        const a = await defaultAccounts(tx, tenantId);
+        await postJournal(tx, tenantId, {
+          source: 'INVOICE_BOUNCE_FEE',
+          sourceId: `${pending.id}:bounce`,
+          reference: invoice.invoiceNumber,
+          description: `Cheque dishonour charge for ${pending.reference}`,
+          postingDate: new Date(),
+          createdBy: userId,
+          lines: [
+            { accountId: a['1100'], debit: bounceFee, credit: 0 },
+            { accountId: a['4000'], debit: 0, credit: bounceFee },
+          ],
+        });
+      }
+      return bounced;
+    });
+  }
+
+  async assessOverdueInvoices(dto: AssessOverdueInvoicesDto, userId?: string) {
+    const tenantId = this.tenantService.requireTenantContext();
+    const lateFee = dto.lateFee || 0;
+    const now = new Date();
+    return this.prisma.$transaction(async (tx) => {
+      await lockFinance(tx, tenantId);
+      const dueInvoices = await tx.invoice.findMany({
+        where: {
+          tenantId,
+          status: { in: ['PENDING', 'PARTIALLY_PAID'] },
+          dueDate: { lt: now },
+          balanceAmount: { gt: 0 },
+        },
+      });
+      let updatedCount = 0;
+      const a = lateFee > 0 ? await defaultAccounts(tx, tenantId) : null;
+      for (const inv of dueInvoices) {
+        await postInvoice(tx, tenantId, inv, userId);
+        if (lateFee > 0 && a) {
+          await tx.invoiceItem.create({
+            data: {
+              invoiceId: inv.id,
+              description: 'Late payment surcharge',
+              feeCategory: FeeCategory.OTHER,
+              amount: lateFee,
+            },
+          });
+          await tx.invoice.update({
+            where: { id: inv.id, tenantId },
+            data: {
+              status: 'OVERDUE',
+              totalAmount: { increment: lateFee },
+              balanceAmount: { increment: lateFee },
+            },
+          });
+          await postJournal(tx, tenantId, {
+            source: 'INVOICE_LATE_FEE',
+            sourceId: `${inv.id}:overdue`,
+            reference: inv.invoiceNumber,
+            description: `Late fee on overdue invoice ${inv.invoiceNumber}`,
+            postingDate: now,
+            createdBy: userId,
+            lines: [
+              { accountId: a['1100'], debit: lateFee, credit: 0 },
+              { accountId: a['4000'], debit: 0, credit: lateFee },
+            ],
+          });
+        } else {
+          await tx.invoice.update({
+            where: { id: inv.id, tenantId },
+            data: { status: 'OVERDUE' },
+          });
+        }
+        updatedCount++;
+      }
+      return { processed: updatedCount, lateFeeApplied: lateFee };
+    });
   }
 
   async findAllPayments(invoiceId?: string) {

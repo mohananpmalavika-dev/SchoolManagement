@@ -5,5 +5,10 @@ import { AIProviderService } from './ai-provider.service';
 import { TeacherAIController } from './teacher-ai.controller';
 import { TeacherAIService } from './teacher-ai.service';
 
-@Module({ imports: [ExaminationsModule, PredictiveAnalyticsModule], controllers: [TeacherAIController], providers: [AIProviderService, TeacherAIService] })
+@Module({
+  imports: [ExaminationsModule, PredictiveAnalyticsModule],
+  controllers: [TeacherAIController],
+  providers: [AIProviderService, TeacherAIService],
+  exports: [AIProviderService],
+})
 export class TeacherAIModule {}

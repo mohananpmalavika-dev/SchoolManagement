@@ -21,7 +21,7 @@ const overview = { schools: 0, students: 0, staff: 0, classes: 0, balance: 0, ex
 async function session(role = 'SCHOOL_ADMIN') {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block' });
   const user = { id: 'user-' + role, email: 'account@example.test', firstName: 'Amara', lastName: 'Mwangi', role, tenantId: 'tenant-1' };
-  let invalid = false;
+  let invalid = false, authenticated = false;
   await context.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '/api');
     const ok = data => route.fulfill({ json: { success: true, data } });
@@ -29,10 +29,12 @@ async function session(role = 'SCHOOL_ADMIN') {
       const body = route.request().postDataJSON();
       assert.deepEqual(Object.keys(body).sort(), ['email', 'password']);
       if (invalid) return route.fulfill({ status: 401, json: { message: 'Invalid account details.' } });
+      authenticated = true;
       return ok({ accessToken: 'qa-access', refreshToken: 'qa-refresh', user });
     }
-    if (path === '/api/auth/me') return ok(user);
-    if (path === '/api/auth/logout') return ok({ success: true });
+    if (path === '/api/auth/me') return authenticated ? ok(user) : route.fulfill({ status: 401, json: { message: 'Sign in required' } });
+    if (path === '/api/auth/logout') { authenticated = false; return ok({ success: true }); }
+    if (path === '/api/preschool/navigation') return ok({ programme: 'STANDARD' });
     if (path.endsWith('/overview')) return ok(overview);
     if (path === '/api/students/me') return ok({ id: 'student-1', firstName: 'Amara', lastName: 'Mwangi', school: 'School community', class: null });
     if (path === '/api/students/me/dashboard') return ok({ attendance: { totalDays: 0, attendanceRate: 0 }, todaySchedule: [], pendingAssignments: [], recentGrades: [], announcements: [] });

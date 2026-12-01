@@ -4,6 +4,8 @@ import './design.css';
 import './premium.css';
 import './workspace.css';
 import './product.css';
+import './future.css';
+import { BrandProvider } from '@/contexts/BrandContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { FeatureBoundary } from '@/components/FeatureBoundary';
@@ -13,7 +15,7 @@ import { UpdatePrompt } from '@/components/UpdatePrompt';
 
 export const metadata: Metadata = {
   title: { default: 'Krypton | School Workspace ERP', template: '%s | Krypton ERP' },
-  description: 'One connected workspace for school teams and families.',
+  description: 'A connected, multi-brand education workspace for school teams, students, and families.',
   manifest: '/manifest.json',
   icons: {
     icon: '/krypton-icon.png',
@@ -37,7 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <LanguageProvider>
+        <BrandProvider><LanguageProvider>
           <AuthProvider>
             <FeatureBoundary>
               {children}
@@ -46,7 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <UpdatePrompt />
             </FeatureBoundary>
           </AuthProvider>
-        </LanguageProvider>
+        </LanguageProvider></BrandProvider>
       </body>
     </html>
   );

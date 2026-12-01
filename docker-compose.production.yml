@@ -46,6 +46,7 @@ services:
     init: true
     environment: &api-environment
       NODE_ENV: production
+      TRUST_PROXY: ${TRUST_PROXY:-loopback,uniquelocal}
       DATABASE_URL: postgresql://krypton:${DB_PASSWORD}@postgres:5432/krypton
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET}

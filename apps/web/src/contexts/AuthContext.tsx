@@ -5,6 +5,7 @@ import { api, apiClient } from '@/lib/api-client';
 import { clearSession, homeForRole, usesCookieAuth, writeSessionItem, removeSessionItem } from '@/lib/session';
 import { disableBackgroundPush, syncBackgroundPush } from '@/lib/push-notifications';
 import { setQueueIdentity } from '@/lib/offline-queue';
+import { registerServiceWorker } from '@/lib/pwa';
 export interface User { id: string; email: string; firstName: string; lastName: string; role: string; tenantId: string }
 interface AuthState { user: User | null; isLoading: boolean; isAuthenticated: boolean; login: (email: string, password: string) => Promise<string | null>; verifyMfa: (session: string, code: string) => Promise<void>; logout: () => Promise<void>; refreshUser: () => Promise<void> }
 const AuthContext = createContext<AuthState | undefined>(undefined);
@@ -24,16 +25,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
   useEffect(() => {
-    if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+    void registerServiceWorker();
     refreshUser().catch(() => { clearSession(); setUser(null); }).finally(() => setLoading(false));
   }, []);
   useEffect(() => {
     if (!user) return;
     const sync = () => { void syncBackgroundPush().catch(() => undefined); };
     sync();
+    window.addEventListener('online', sync);
     const changed = (event: MessageEvent) => { if (event.data?.type === 'PUSH_SUBSCRIPTION_CHANGED') sync(); };
     navigator.serviceWorker?.addEventListener('message', changed);
-    return () => navigator.serviceWorker?.removeEventListener('message', changed);
+    return () => {
+      window.removeEventListener('online', sync);
+      navigator.serviceWorker?.removeEventListener('message', changed);
+    };
   }, [user?.id, user?.tenantId]);
   const finishLogin = (response: { accessToken?: string; refreshToken?: string; user: User }) => {
     if (!response.user?.role) throw new Error('Invalid sign-in response. Please try again.');

@@ -2,14 +2,17 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowRight, Eye, EyeOff, ShieldCheck, Users, BookOpen, School, Smartphone } from 'lucide-react';
+import { Eye, EyeOff, ShieldCheck, Users, BookOpen, Smartphone } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button, Input, Alert, PageLoader } from './ui';
 import { useTranslation } from '@/hooks/useTranslation';
 import LanguageSwitcher from './LanguageSwitcher';
-import { WorkspacePreview } from './WorkspacePreview';
+import { BrandMark, BrandName, BrandSwitcher } from './BrandIdentity';
+import { OrbitArtwork } from './OrbitArtwork';
 import { homeForRole } from '@/lib/session';
+import { useBrand } from '@/contexts/BrandContext';
 export function LoginScreen() {
+  const { brand } = useBrand();
   const { login, verifyMfa, user, isLoading } = useAuth();
   const router = useRouter();
   const { t } = useTranslation();
@@ -47,13 +50,14 @@ export function LoginScreen() {
   return (
     <div className="login-page" data-portal="school">
       <header className="login-brandbar"><Link href="/" className="brand">
-          <span className="brand-mark"><School size={23}/></span>
+          <BrandMark/>
           <span>
-            Krypton
-            <small>{t('common.schoolWorkspace')}</small>
+            <BrandName/>
+            <small>EDUCATION OS</small>
           </span>
         </Link>
         <div className="flex items-center gap-2">
+          <BrandSwitcher/>
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('open-pwa-install'))}
@@ -70,7 +74,7 @@ export function LoginScreen() {
 
         <div className="login-form-wrap">
           <div className="login-portal-emblem"><ShieldCheck size={26} strokeWidth={1.7}/></div>
-          <span className="eyebrow">{t('common.welcomeToKrypton')}</span>
+          <span className="eyebrow">{t('common.welcomeToBrand', { brand: brand.name })}</span>
           <h2>{t('auth.goodToSeeYou')}</h2>
           <p className="muted">
             {t('auth.signInToWorkspace')}
@@ -107,7 +111,7 @@ export function LoginScreen() {
               </button>
             </div>
             <Link className="forgot-link" href="/forgot-password">Forgot your password?</Link></>}
-            <Button type="submit" fullWidth isLoading={busy} rightIcon={<ArrowRight size={18} />}>
+            <Button type="submit" fullWidth isLoading={busy}>
               {mfaSession ? 'Verify and sign in' : t('auth.signIn')}
             </Button>
           </form>
@@ -145,7 +149,7 @@ export function LoginScreen() {
               <span>{t('common.accessProtected')}</span>
             </div>
           </div>
-          <WorkspacePreview />
+          <OrbitArtwork />
           <small>{t('common.oneCommunity')}</small>
         </div>
       </section></div>

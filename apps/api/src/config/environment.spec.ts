@@ -26,4 +26,21 @@ describe('production environment',()=>{
  it('requires HTTPS password recovery links',()=>expect(()=>validateEnvironment({...valid,WEB_URL:'http://localhost:3000'})).toThrow('HTTPS'));
  it('requires recovery email configuration',()=>expect(()=>validateEnvironment({...valid,SMTP_HOST:''})).toThrow('SMTP_HOST'));
  it('requires a usable sender address',()=>expect(()=>validateEnvironment({...valid,EMAIL_FROM:'bad sender'})).toThrow('sender address'));
+ it('never permits the camera test flag to bypass production security',()=>{
+  expect(()=>validateEnvironment({...valid,CCTV_ALLOW_INSECURE_HTTP:'true',WEB_URL:'http://school.example.com',SMTP_HOST:'',CORS_ORIGIN:'*'})).toThrow('local development only');
+ });
+ it.each(['https://school.example.com@attacker.test','https://school.example.com/path','https://school.example.com?token=secret','https://school.example.com#fragment','https://*.example.com','https://school.example.com/'])('rejects non-origin recovery and CORS URLs: %s',value=>{
+  expect(()=>validateEnvironment({...valid,WEB_URL:value})).toThrow('HTTPS origin');
+  expect(()=>validateEnvironment({...valid,CORS_ORIGIN:value})).toThrow('HTTPS origins');
+ });
+ it('requires the recovery origin to be allowed by CORS',()=>expect(()=>validateEnvironment({...valid,CORS_ORIGIN:'https://another.school.test'})).toThrow('include WEB_URL'));
+ it('accepts multiple explicit trusted web origins',()=>expect(()=>validateEnvironment({...valid,CORS_ORIGIN:valid.WEB_URL+', https://another.school.test'})).not.toThrow());
+ it('rejects authentication/encryption key reuse',()=>{
+  expect(()=>validateEnvironment({...valid,ENCRYPTION_KEY:valid.ENCRYPTION_MASTER_KEY})).toThrow('must differ');
+  expect(()=>validateEnvironment({...valid,ENCRYPTION_MASTER_KEY:valid.JWT_SECRET})).toThrow('must differ');
+ });
+ it('rejects partial SMTP credentials',()=>{
+  expect(()=>validateEnvironment({...valid,SMTP_USER:'school'})).toThrow('together');
+  expect(()=>validateEnvironment({...valid,SMTP_PASS:'private'})).toThrow('together');
+ });
 });

@@ -15,6 +15,7 @@ const overview = { students:1248, staff:86, classes:6, balance:24800000, examina
 let classChoicesError = false;
 let recordError = false, mfaEnabled = false, mfaValid = false, submittedWork = false;
 async function contextFor(role, auth = true) {
+  let authenticated = auth;
   const context = await browser.newContext({ viewport:{width:1440,height:1000}, serviceWorkers:'block' });
   if (auth) await context.addInitScript(() => localStorage.setItem('accessToken','qa-access'));
   await context.route('**/api/**', async route => {
@@ -22,9 +23,10 @@ async function contextFor(role, auth = true) {
     const body = route.request().postDataJSON();
     requests.push({path,body});
     const ok = data => route.fulfill({json:{success:true,data}});
-    if (path === '/api/auth/me') return ok(userFor(role));
+    if (path === '/api/preschool/navigation') return ok({ programme: 'STANDARD' });
+    if (path === '/api/auth/me') return authenticated ? ok(userFor(role)) : route.fulfill({status:401,json:{message:'Sign in required'}});
     if (path === '/api/auth/login') return ok({requiresMfa:true,mfaSessionToken:'pending-only',user:userFor(role)});
-    if (path === '/api/auth/mfa/verify-login') return mfaValid ? ok({accessToken:'verified-access',refreshToken:'verified-refresh',user:userFor(role)}) : route.fulfill({status:401,json:{message:'Invalid verification code'}});
+    if (path === '/api/auth/mfa/verify-login') { if (mfaValid) authenticated = true; return mfaValid ? ok({accessToken:'verified-access',refreshToken:'verified-refresh',user:userFor(role)}) : route.fulfill({status:401,json:{message:'Invalid verification code'}}); }
     if (path.startsWith('/api/auth/password-reset/')) return ok({success:true,message:'Request accepted'});
     if (path === '/api/auth/mfa/status') return ok({enabled:mfaEnabled,required:false,backupCodesRemaining:mfaEnabled?10:0});
     if (path === '/api/auth/mfa/setup') return ok({secret:'PRIVATE-SETUP',qrCodeDataUrl:'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180"><rect width="180" height="180" fill="white"/></svg>',backupCodes:Array.from({length:10},(_,i)=>'code000'+i)});
@@ -64,7 +66,8 @@ try {
   await page.getByText('1,248',{exact:true}).waitFor();
   await page.screenshot({path:fileURLToPath(new URL('school-dashboard-desktop.png',output)),fullPage:true});
   await page.getByRole('button',{name:'Find a page',exact:true}).click();
-  await page.getByLabel('Search workspace pages').fill('learning');
+  await page.getByLabel('Search workspace pages').fill('Assignments & resources');
+  await page.getByRole('dialog').getByRole('link', {name:'Assignments & resources',exact:true}).waitFor();
   assert.equal(await page.getByRole('dialog').getByRole('link').count(),1);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+k');
@@ -179,7 +182,8 @@ try {
   await login.page.getByLabel('Verification code',{exact:true}).fill('123456');
   await login.page.getByRole('button',{name:'Verify and sign in'}).click();
   await login.page.waitForURL('**/school/dashboard');
-  assert.equal(await login.page.evaluate(()=>localStorage.getItem('accessToken')),'verified-access');
+  assert.equal(await login.page.evaluate(()=>localStorage.getItem('accessToken')),null);
+  assert.equal(await login.page.evaluate(()=>localStorage.getItem('refreshToken')),null);
   checks.push('MFA login never authenticates the pending challenge; invalid code can be retried before successful redirect');
   await login.page.goto(base+'/forgot-password');
   await login.page.getByLabel('Email address').fill('amara@example.test');

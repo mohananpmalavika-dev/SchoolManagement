@@ -9,8 +9,12 @@ import {
   Query,
   HttpCode,
   HttpStatus,
+  Req,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { UserRole } from '@krypton/types';
+import { Roles } from '../../../../common/decorators/roles.decorator';
+import { PortalScope } from '../../../../common/decorators/portal-scope.decorator';
 import { WhatsAppSettingsService } from './whatsapp-settings.service';
 import {
   UpdateSettingsDto,
@@ -21,6 +25,9 @@ import {
 } from './dto/settings.dto';
 
 @ApiTags('WhatsApp - Settings & Admin')
+@ApiBearerAuth()
+@PortalScope('school')
+@Roles(UserRole.SCHOOL_OWNER, UserRole.PRINCIPAL, UserRole.SCHOOL_ADMIN)
 @Controller('whatsapp/settings')
 export class WhatsAppSettingsController {
   constructor(
@@ -45,8 +52,8 @@ export class WhatsAppSettingsController {
     status: 200,
     description: 'Settings updated successfully',
   })
-  async updateSettings(@Body() dto: UpdateSettingsDto) {
-    return this.settingsService.updateSettings(dto);
+  async updateSettings(@Body() dto: UpdateSettingsDto, @Req() request: { user: { id: string } }) {
+    return this.settingsService.updateSettings(dto, request.user.id);
   }
 
   // ==================== TEMPLATES ====================

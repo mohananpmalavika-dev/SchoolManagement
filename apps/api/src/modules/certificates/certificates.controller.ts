@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Body, Param, Request, GoneException } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
-import { IsIn, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
 import { CertificatesService } from './certificates.service';
@@ -10,6 +10,7 @@ export class IssueCertificateDto {
   @IsUUID() studentId: string;
   @IsIn(['BONAFIDE', 'TRANSFER', 'CHARACTER', 'ID_CARD']) type: string;
   @IsString() @MinLength(1) @MaxLength(10000) remarks: string;
+  @IsOptional() @IsBoolean() forceClearance?: boolean;
 }
 
 export class RevokeCertificateDto {
@@ -25,6 +26,11 @@ export class CertificatesController {
   @Get('students')
   getStudents(@Request() req: any) {
     return this.certificates.getStudents(req.user);
+  }
+
+  @Get('clearance/:studentId')
+  getClearance(@Request() req: any, @Param('studentId') studentId: string) {
+    return this.certificates.getClearance(req.user, studentId);
   }
 
   @Get()

@@ -4,15 +4,19 @@ import {
   Body,
   HttpCode,
   HttpStatus,
-  UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { UserRole } from '@krypton/types';
+import { Roles } from '../../../../common/decorators/roles.decorator';
+import { PortalScope } from '../../../../common/decorators/portal-scope.decorator';
 import { FeeReminderService } from './fee-reminder.service';
 import { SendFeeRemindersDto } from './dto/send-fee-reminders.dto';
 
 @ApiTags('WhatsApp - Fee Reminders')
+@ApiBearerAuth()
+@PortalScope('school')
+@Roles(UserRole.SCHOOL_OWNER, UserRole.PRINCIPAL, UserRole.DEPUTY_PRINCIPAL, UserRole.SCHOOL_ADMIN, UserRole.ACCOUNTANT)
 @Controller('whatsapp/fee-reminders')
-// @UseGuards(JwtAuthGuard) // Uncomment when auth is set up
 export class FeeReminderController {
   constructor(private readonly feeReminderService: FeeReminderService) {}
 

@@ -4,7 +4,6 @@ import {
   Body,
   HttpCode,
   HttpStatus,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -12,12 +11,17 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
+import { UserRole } from '@krypton/types';
+import { Roles } from '../../../../common/decorators/roles.decorator';
+import { PortalScope } from '../../../../common/decorators/portal-scope.decorator';
 import { AttendanceAlertService } from './attendance-alert.service';
 import { SendAttendanceAlertsDto } from './dto/send-attendance-alerts.dto';
 
 @ApiTags('WhatsApp - Attendance Alerts')
+@ApiBearerAuth()
+@PortalScope('school')
+@Roles(UserRole.SCHOOL_OWNER, UserRole.PRINCIPAL, UserRole.DEPUTY_PRINCIPAL, UserRole.SCHOOL_ADMIN, UserRole.TEACHER, UserRole.CLASS_TEACHER)
 @Controller('whatsapp/attendance-alerts')
-// @UseGuards(JwtAuthGuard) // Uncomment when auth is set up
 export class AttendanceAlertController {
   constructor(
     private readonly attendanceAlertService: AttendanceAlertService,

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CheckCheck, ClipboardCheck, Clock3, GraduationCap, Library, Zap } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CheckCheck, ClipboardCheck, Clock3, GraduationCap, Library, Sparkles, Zap } from 'lucide-react';
 import { dateLabel } from '@/lib/workspace';
 import { EmptyState, Panel, StatCard } from './WorkspaceUI';
 
@@ -15,6 +15,7 @@ interface StudentHomeProps {
 }
 
 const shortcuts = [
+  { href: 'ai-buddy', title: 'AI Study Buddy', caption: 'Free tutor, quizzes & planner', icon: Sparkles, tone: 'mint' },
   { href: 'assignments', title: 'Assignments', caption: 'Homework & submissions', icon: ClipboardCheck, tone: 'lilac' },
   { href: 'quizzes', title: 'Quizzes', caption: 'Assess your understanding', icon: Zap, tone: 'peach' },
   { href: 'materials', title: 'Resources & library', caption: 'Notes & class resources', icon: Library, tone: 'mint' },

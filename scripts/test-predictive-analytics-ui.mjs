@@ -28,6 +28,7 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 1080
 await context.addInitScript(() => localStorage.setItem('accessToken', 'ui-test-token'));
 await context.route('**/api/**', async route => {
   const path = new URL(route.request().url()).pathname.replace(/^\/api\/v1/,'/api');
+  if (path === '/api/preschool/navigation') return route.fulfill({ json: { success: true, data: { programme: 'STANDARD' } } });
   if (path === '/api/auth/me') return route.fulfill({ json: { success: true, data: user } });
   if (path === '/api/predictive-analytics') {
     if (mode === 'error') return route.fulfill({ status: 500, json: { error: { message: 'Analytics temporarily unavailable' } } });

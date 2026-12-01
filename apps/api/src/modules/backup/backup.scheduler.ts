@@ -1,7 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { ConfigService } from '@nestjs/config';
+import axios from 'axios';
 import { BackupService } from './backup.service';
+import { EmailService } from '../../common/services/email.service';
 
 @Injectable()
 export class BackupScheduler {
@@ -13,6 +15,7 @@ export class BackupScheduler {
   constructor(
     private readonly backupService: BackupService,
     private readonly configService: ConfigService,
+    @Optional() private readonly emailService?: EmailService,
   ) {
     this.backupEnabled = this.configService.get<string>('BACKUP_ENABLED', 'false') === 'true';
     this.backupSchedule = this.configService.get<string>('BACKUP_SCHEDULE', '0 2 * * *'); // Default: 2 AM daily
@@ -55,15 +58,24 @@ export class BackupScheduler {
           this.logger.log(`Backup verification passed: ${result.backupId}`);
         } else {
           this.logger.error(`Backup verification failed: ${result.backupId}`);
-          // TODO: Send alert notification
+          await this.sendAlert(
+            'Krypton Backup Verification Failed',
+            `Automated backup ${result.backupId} failed checksum/decryption verification at ${new Date().toISOString()}.`,
+          );
         }
       } else {
         this.logger.error(`Automated backup failed: ${result.error}`);
-        // TODO: Send alert notification
+        await this.sendAlert(
+          'Krypton Automated Backup Failed',
+          `Automated backup failed at ${new Date().toISOString()}: ${result.error || 'Unknown error'}`,
+        );
       }
     } catch (error: any) {
       this.logger.error(`Automated backup error: ${error.message}`, error.stack);
-      // TODO: Send alert notification
+      await this.sendAlert(
+        'Krypton Automated Backup Error',
+        `Automated backup threw an exception at ${new Date().toISOString()}: ${error.message}`,
+      );
     }
   }
 
@@ -131,10 +143,34 @@ export class BackupScheduler {
       );
 
       if (failedCount > 0) {
-        // TODO: Send alert notification
+        await this.sendAlert(
+          'Krypton Weekly Backup Verification Failed',
+          `${failedCount} of ${recentBackups.length} recent backup(s) failed verification at ${new Date().toISOString()}.`,
+        );
       }
     } catch (error: any) {
       this.logger.error(`Weekly verification error: ${error.message}`, error.stack);
+    }
+  }
+
+  private async sendAlert(subject: string, details: string): Promise<void> {
+    const alertEmail =
+      this.configService.get<string>('BACKUP_ALERT_EMAIL') ||
+      this.configService.get<string>('EMAIL_FROM');
+    if (alertEmail && this.emailService) {
+      try {
+        await this.emailService.sendOperationalAlert(alertEmail, subject, details);
+      } catch (err: any) {
+        this.logger.warn(`Backup alert email failed: ${err?.message || 'unknown error'}`);
+      }
+    }
+    const webhookUrl = this.configService.get<string>('OPS_ALERT_WEBHOOK_URL');
+    if (webhookUrl) {
+      try {
+        await axios.post(webhookUrl, { subject, details, timestamp: new Date().toISOString() }, { timeout: 5000 });
+      } catch (err: any) {
+        this.logger.warn(`Backup alert webhook failed: ${err?.message || 'unknown error'}`);
+      }
     }
   }
 }

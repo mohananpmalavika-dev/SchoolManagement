@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { mkdir, writeFile } from 'node:fs/promises';
 
-// Run against a production web build using its default local API_URL. A local
+// Run against a production web build using its configured loopback API_URL. A local
 // HTTP fixture checks routing and bytes; no browser interception hides rewrites.
 const base = process.env.UI_BASE_URL || 'http://127.0.0.1:3106';
 const checks = [];
@@ -24,12 +24,18 @@ const backend = createServer(async (req, res) => {
       method: req.method,
       authorization: req.headers.authorization,
       tenant: req.headers['x-tenant-id'],
+      origin: req.headers.origin,
+      referer: req.headers.referer,
+      cookie: req.headers.cookie,
       contentType: req.headers['content-type'],
       body: Buffer.concat(chunks).toString(),
     })
   );
 });
-backend.listen(3001, '127.0.0.1');
+const backendPort = Number(process.env.UI_PROXY_BACKEND_PORT || 3001);
+if (!Number.isInteger(backendPort) || backendPort < 1 || backendPort > 65535)
+  throw new Error('UI_PROXY_BACKEND_PORT must match the web build API_URL loopback port');
+backend.listen(backendPort, '127.0.0.1');
 await once(backend, 'listening');
 try {
   for (const path of ['/api/v1/health', '/api/health']) {
@@ -49,6 +55,9 @@ try {
       'Content-Type': 'application/json',
       Authorization: 'Bearer fixture-access',
       'x-tenant-id': 'fixture-school',
+      Origin: 'https://school.production.test',
+      Referer: 'https://school.production.test/login',
+      Cookie: 'accessToken=fixture-cookie',
     },
     body,
   });
@@ -59,6 +68,9 @@ try {
   assert.equal(data.body, body);
   assert.equal(data.authorization, 'Bearer fixture-access');
   assert.equal(data.tenant, 'fixture-school');
+  assert.equal(data.origin, 'https://school.production.test');
+  assert.equal(data.referer, 'https://school.production.test/login');
+  assert.equal(data.cookie, 'accessToken=fixture-cookie');
   checks.push('Real HTTP sign-in routing preserves request JSON and authorization headers');
   const legacy = await fetch(base + '/api/v1/operations/admissions/fixture-id/accept?mode=review', {
     method: 'POST',

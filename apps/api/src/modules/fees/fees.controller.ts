@@ -24,7 +24,7 @@ import {
 import { FeesService } from './fees.service';
 import { CreateFeeStructureDto } from './dto/create-fee-structure.dto';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
-import { RecordPaymentDto } from './dto/record-payment.dto';
+import { RecordPaymentDto, BouncePaymentDto, AssessOverdueInvoicesDto } from './dto/record-payment.dto';
 import { QueryInvoicesDto } from './dto/query-invoices.dto';
 import { GenerateInvoicesDto } from './dto/generate-invoices.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -233,6 +233,58 @@ export class FeesController {
     @CurrentUser() user: any,
   ) {
     return this.feesService.recordPayment(recordPaymentDto, user?.userId);
+  }
+
+  @Post('payments/:id/clear')
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.SCHOOL_OWNER,
+    UserRole.PRINCIPAL,
+    UserRole.DEPUTY_PRINCIPAL,
+    UserRole.SCHOOL_ADMIN,
+    UserRole.ACCOUNTANT,
+  )
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Clear a pending cheque/DD/transfer payment and update invoice balance' })
+  clearPayment(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.feesService.clearPayment(id, user?.userId);
+  }
+
+  @Post('payments/:id/bounce')
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.SCHOOL_OWNER,
+    UserRole.PRINCIPAL,
+    UserRole.DEPUTY_PRINCIPAL,
+    UserRole.SCHOOL_ADMIN,
+    UserRole.ACCOUNTANT,
+  )
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Mark a pending cheque/DD payment as bounced and optionally assess dishonour fee' })
+  bouncePayment(
+    @Param('id') id: string,
+    @Body() dto: BouncePaymentDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.feesService.bouncePayment(id, dto, user?.userId);
+  }
+
+  @Post('invoices/assess-overdue')
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.SCHOOL_OWNER,
+    UserRole.PRINCIPAL,
+    UserRole.DEPUTY_PRINCIPAL,
+    UserRole.SCHOOL_ADMIN,
+    UserRole.ACCOUNTANT,
+  )
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Mark past-due invoices as OVERDUE and optionally apply late fee' })
+  assessOverdueInvoices(
+    @Body() dto: AssessOverdueInvoicesDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.feesService.assessOverdueInvoices(dto, user?.userId);
   }
 
   @Get('payments')

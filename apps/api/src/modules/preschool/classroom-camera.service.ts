@@ -83,6 +83,7 @@ export class ClassroomCameraService {
 
   private allowInsecureHttp() {
     return (
+      this.config.get<string>('NODE_ENV') !== 'production' &&
       String(this.config.get<string>('CCTV_ALLOW_INSECURE_HTTP') || '').toLowerCase() === 'true'
     );
   }
@@ -457,6 +458,9 @@ export class ClassroomCameraService {
     }
 
     const { base, key } = this.gatewayEndpoint();
+    const viewerLabel = [user.firstName, user.lastName].filter(Boolean).join(' ').trim()
+      ? `${user.role} · ${[user.firstName, user.lastName].filter(Boolean).join(' ').trim()}`
+      : `${user.role} · ${user.userId.slice(0, 8)}`;
     try {
       // The gateway owns RTSP credentials, transcoding and playback expiry. The ERP
       // only asks for a short-lived browser viewer, never returns a raw camera URL.
@@ -466,6 +470,7 @@ export class ClassroomCameraService {
           tenantId: this.access.tenant(),
           cameraRef: camera.externalCameraRef,
           viewerId: user.userId,
+          viewerLabel,
           expiresIn: 120,
         },
         {

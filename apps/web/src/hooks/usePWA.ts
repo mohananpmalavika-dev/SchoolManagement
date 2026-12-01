@@ -43,6 +43,9 @@ export function usePWA(): PWAState {
   const [updateAvailable, setUpdateAvailable] = useState(false);
 
   useEffect(() => {
+    let active = true;
+    let removeUpdateListener = () => {};
+    const workerListeners = new Map<ServiceWorker, () => void>();
     const installed = isPWA();
     const ios = isIOSDevice();
     const android = isAndroidDevice();
@@ -62,17 +65,23 @@ export function usePWA(): PWAState {
 
     // Register service worker
     registerServiceWorker().then((registration) => {
-      if (registration) {
-        registration.addEventListener('updatefound', () => {
+      if (registration && active) {
+        const watchUpdate = () => {
+          if (registration.waiting) setUpdateAvailable(true);
           const newWorker = registration.installing;
-          if (!newWorker) return;
+          if (!newWorker || workerListeners.has(newWorker)) return;
 
-          newWorker.addEventListener('statechange', () => {
+          const changed = () => {
             if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
               setUpdateAvailable(true);
             }
-          });
-        });
+          };
+          workerListeners.set(newWorker, changed);
+          newWorker.addEventListener('statechange', changed);
+        };
+        watchUpdate();
+        registration.addEventListener('updatefound', watchUpdate);
+        removeUpdateListener = () => registration.removeEventListener('updatefound', watchUpdate);
       }
     });
 
@@ -109,6 +118,9 @@ export function usePWA(): PWAState {
     );
 
     return () => {
+      active = false;
+      removeUpdateListener();
+      workerListeners.forEach((listener, worker) => worker.removeEventListener('statechange', listener));
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('krypton-pwa-ready', handlePWAReady);
       window.removeEventListener('appinstalled', handleAppInstalled);

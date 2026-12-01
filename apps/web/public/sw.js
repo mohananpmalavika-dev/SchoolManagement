@@ -1,4 +1,4 @@
-const CACHE = 'krypton-static-v8';
+const CACHE = 'krypton-static-v9';
 const ASSETS_TO_CACHE = [
   '/',
   '/krypton-icon.png',
@@ -13,7 +13,7 @@ self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE).then(cache => cache.addAll(ASSETS_TO_CACHE)).catch(() => undefined)
   );
-  self.skipWaiting();
+  // Updates wait until all old windows close or the user chooses Reload.
 });
 
 self.addEventListener('activate', event => {
@@ -67,7 +67,7 @@ self.addEventListener('fetch', event => {
 
 self.addEventListener('message', event => {
   if (event.data?.type === 'SKIP_WAITING') {
-    self.skipWaiting();
+    event.waitUntil(self.skipWaiting());
   }
   if (event.data?.type === 'PUSH_LOGOUT') {
     event.waitUntil(Promise.all([

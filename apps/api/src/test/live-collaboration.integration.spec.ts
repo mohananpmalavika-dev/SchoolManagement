@@ -354,8 +354,9 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
           viewport: { width: 1440, height: 1000 },
           serviceWorkers: 'block',
         });
-        await context.addInitScript((token) => {
-          localStorage.setItem('accessToken', token);
+        await context.addCookies([{ name: 'accessToken', value: token(user),
+          url: process.env.LIVE_UI_BASE_URL!, httpOnly: true, sameSite: 'Lax' }]);
+        await context.addInitScript(() => {
           (window as any).auditPeers = [];
           (window as any).auditMedia = [];
           const Native = window.RTCPeerConnection;
@@ -371,7 +372,7 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
             (window as any).auditMedia.push(stream);
             return stream;
           };
-        }, token(user));
+        });
         await context.addInitScript(() => {
           (window as any).auditScreens = [];
           navigator.mediaDevices.getDisplayMedia = async () => {
@@ -397,7 +398,8 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
           };
         });
         await context.route('**/api/v1/**', async (route) => {
-          const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
+          const url = new URL(route.request().url());
+          const path = url.pathname.replace('/api/v1', '') + url.search;
           try {
             const response = await route.fetch({ url: base + path });
             await route.fulfill({ response });

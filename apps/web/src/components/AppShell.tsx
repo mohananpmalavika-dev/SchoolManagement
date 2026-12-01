@@ -2,7 +2,7 @@
 import { Suspense, useState, useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowUpRight, ChevronRight, LogOut, Menu, Search, Settings, X, Smartphone } from 'lucide-react';
+import { Bell, ChevronRight, LogOut, Menu, Search, Settings, X, Smartphone } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { canAccessWorkspacePage, navigationFor, navigationMatches, preschoolSectionsFor, portalLabels, isSchoolAgePage, type Portal, type PreschoolSection } from '@/lib/navigation';
 import { teacherRoles, schoolRoles } from '@/lib/session';
@@ -12,6 +12,7 @@ import { apiClient } from '@/lib/api-client';
 import { portalDesign } from '@/lib/portal-design';
 import { PreschoolSectionLocation } from './PreschoolSectionLocation';
 import { OfflineSync } from './OfflineSync';
+import { BrandMark, BrandName, BrandSwitcher } from './BrandIdentity';
 
 export function AppShell({ portal, children }: { portal: Portal; children: ReactNode }) {
   const [programme, setProgramme] = useState('');
@@ -117,17 +118,17 @@ export function AppShell({ portal, children }: { portal: Portal; children: React
     <a className="skip-link" href="#main-content">Skip to content</a>
     {modalNavigation && <button className="nav-scrim" aria-label="Close navigation" onClick={closeNavigation}/>}
     <aside ref={sidebar} id="workspace-navigation" className={'sidebar ' + (open ? 'is-open' : '')} aria-label="Main navigation" role={modalNavigation ? 'dialog' : undefined} aria-modal={modalNavigation || undefined}>
-      <div className="sidebar-brand-row"><Link href={base + (portal === 'parent' ? '' : '/dashboard')} className="brand" onClick={followMenuLink}><span className="brand-mark"><PortalIcon size={22}/></span><span>Krypton<small>{portalLabels[portal]}</small></span></Link><button className="icon-button sidebar-close" aria-label="Close navigation" onClick={closeNavigation}><X size={20}/></button></div>
+      <div className="sidebar-brand-row"><Link href={base + (portal === 'parent' ? '' : '/dashboard')} className="brand" onClick={followMenuLink}><BrandMark/><span><BrandName/><small>EDUCATION OS</small></span></Link><button className="icon-button sidebar-close" aria-label="Close navigation" onClick={closeNavigation}><X size={20}/></button></div>
       <div className="workspace-label"><span className="workspace-portal-icon"><PortalIcon size={20}/></span><span><strong>{portalLabels[portal]}</strong><small>{user?.role.replaceAll('_', ' ').toLowerCase()}</small></span></div>
       <nav className="school-navigation" aria-label="Workspace sections">
-        <p className="nav-caption">Explore modules</p>
+        <p className="nav-caption">YOUR ECOSYSTEM</p>
         <div className="school-module-grid" role="group" aria-label="Choose a module">{groups.map(group => {
           const Icon = group.items[0].icon;
           return <button type="button" key={group.label} className="school-module-tile" aria-label={group.label.toLowerCase()} aria-pressed={visibleGroup?.label === group.label} aria-controls="school-module-pages" onClick={() => setExpandedGroup(group.label)}><span className="school-module-icon"><Icon size={19}/></span><span>{group.label.toLowerCase()}</span></button>;
         })}</div>
         {visibleGroup && <div className="school-menu-pages" id="school-module-pages" key={visibleGroup.label}>
           <div className="school-navigation-heading"><strong>{visibleGroup.label.toLowerCase()}</strong><span>{visibleGroup.items.length} {visibleGroup.items.length === 1 ? 'page' : 'pages'}</span></div>
-          {visibleGroup.items.map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={followMenuLink} className={'nav-link ' + (selected(href) ? 'active' : '')} aria-current={selected(href) ? 'page' : undefined}><span className="nav-link-icon"><Icon size={18}/></span><span>{label}</span>{selected(href) ? <i className="nav-active-dot" aria-hidden="true"/> : <ArrowUpRight className="nav-page-arrow" size={13}/>}</Link>)}
+          {visibleGroup.items.map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={followMenuLink} className={'nav-link ' + (selected(href) ? 'active' : '')} aria-current={selected(href) ? 'page' : undefined}><span className="nav-link-icon"><Icon size={18}/></span><span>{label}</span>{selected(href) && <i className="nav-active-dot" aria-hidden="true"/>}</Link>)}
         </div>}
       </nav>
       <div className="sidebar-bottom">
@@ -140,14 +141,14 @@ export function AppShell({ portal, children }: { portal: Portal; children: React
     <div className="workspace-body" inert={modalNavigation || undefined}>
       <OfflineSync />
       <header className="topbar">
-        <Link href={base + (portal === 'parent' ? '' : '/dashboard')} className="brand"><span className="brand-mark"><PortalIcon size={21}/></span><span>Krypton<small>{portalLabels[portal]}</small></span></Link>
+        <Link href={base + (portal === 'parent' ? '' : '/dashboard')} className="brand"><BrandMark/><span><BrandName/><small>EDUCATION OS</small></span></Link>
         <div className="school-page-context">{accountPage ? <Settings size={18}/> : <PortalIcon size={18}/>}<span>{accountPage ? 'Settings' : preschoolSetupPage ? 'preschool' : activeGroup?.label.toLowerCase() || portalLabels[portal]}</span><ChevronRight size={14}/><strong>{accountPage ? 'Account settings' : preschoolSetupPage ? 'Preschool setup' : pathname === '/notifications' ? 'Notifications' : active?.label || 'Workspace'}</strong></div>
-        <div className="topbar-actions"><button className="command-trigger" onClick={openSearch} aria-label="Find a page"><Search size={17}/><span>Find anything</span><kbd>Ctrl K</kbd></button><Link href="/account" className="profile-link" aria-label="Account settings"><span className="avatar">{user?.firstName?.[0]}{user?.lastName?.[0]}</span><span className="hidden xl:block"><strong>{user?.firstName} {user?.lastName}</strong><small>{user?.role.replaceAll('_',' ').toLowerCase()}</small></span></Link><button ref={menu} className="module-launcher" onClick={() => browse()} aria-controls="workspace-navigation" aria-expanded={open} aria-label="Open navigation"><Menu size={20}/><span>Menu</span></button></div>
+        <div className="topbar-actions"><button className="command-trigger" onClick={openSearch} aria-label="Find a page"><Search size={17}/><span>Find anything</span><kbd>Ctrl K</kbd></button><BrandSwitcher/><Link href="/notifications" className="notification-link icon-button" aria-label="Notifications"><Bell size={19}/></Link><Link href="/account" className="profile-link" aria-label="Account settings"><span className="avatar">{user?.firstName?.[0]}{user?.lastName?.[0]}</span><span className="hidden xl:block"><strong>{user?.firstName} {user?.lastName}</strong><small>{user?.role.replaceAll('_',' ').toLowerCase()}</small></span></Link><button ref={menu} className="module-launcher" onClick={() => browse()} aria-controls="workspace-navigation" aria-expanded={open} aria-label="Open navigation"><Menu size={20}/><span>Menu</span></button></div>
       </header>
 
       <main ref={main} id="main-content" tabIndex={-1} className="page-content">{!pageAllowed ? <div className="state-box" role="alert"><h1>Access denied</h1><p>Your role does not have access to this page.</p><Link className="panel-link mt-3" href={base + (portal === 'parent' ? '' : '/dashboard')}>Back to workspace</Link></div> : needsProgramme && !programme ? programmeError ? <div className="state-box" role="alert">School configuration could not be loaded.<button className="underline ml-3" onClick={() => window.dispatchEvent(new Event('preschool-configuration-changed'))}>Try again</button></div> : <p role="status">Loading school workspace…</p> : schoolAgeRedirect ? <p role="status">Opening preschool workspace…</p> : <FeatureBoundary inWorkspace>{children}</FeatureBoundary>}</main>
-      <footer className="workspace-footer"><span>&copy; {new Date().getFullYear()} Krypton School ERP</span><span>One connected school community</span></footer>
+      <footer className="workspace-footer"><span>&copy; {new Date().getFullYear()} <BrandName/> <span className="footer-divider">/</span> Education OS</span><span>People. Learning. Possibility.</span></footer>
     </div>
-    <dialog ref={dialog} className="command-dialog" aria-labelledby="command-title" onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}><div className="command-header"><Search size={20}/><h2 id="command-title" className="sr-only">Find a page</h2><input autoFocus aria-label="Search workspace pages" placeholder="Where would you like to go?" value={search} onChange={event => setSearch(event.target.value)}/><button className="icon-button" aria-label="Close search" onClick={() => dialog.current?.close()}><X size={18}/></button></div><div className="command-results">{results.map(({href,label,icon:Icon}) => <Link key={href} href={href} onClick={() => { dialog.current?.close(); followMenuLink(); }}><Icon size={18}/><span>{label}</span><ArrowUpRight size={16}/></Link>)}{!results.length && <p className="command-empty">No pages match &ldquo;{search}&rdquo;. Try another keyword.</p>}</div><div className="command-footer"><span>Search your {portalLabels[portal].toLowerCase()}</span><span><kbd>Esc</kbd> to close</span></div></dialog>
+    <dialog ref={dialog} className="command-dialog" aria-labelledby="command-title" onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}><div className="command-header"><Search size={20}/><h2 id="command-title" className="sr-only">Find a page</h2><input autoFocus aria-label="Search workspace pages" placeholder="Where would you like to go?" value={search} onChange={event => setSearch(event.target.value)}/><button className="icon-button" aria-label="Close search" onClick={() => dialog.current?.close()}><X size={18}/></button></div><div className="command-results">{results.map(({href,label,icon:Icon}) => <Link key={href} href={href} onClick={() => { dialog.current?.close(); followMenuLink(); }}><Icon size={18}/><span>{label}</span><ChevronRight size={16}/></Link>)}{!results.length && <p className="command-empty">No pages match &ldquo;{search}&rdquo;. Try another keyword.</p>}</div><div className="command-footer"><span>Search your {portalLabels[portal].toLowerCase()}</span><span><kbd>Esc</kbd> to close</span></div></dialog>
   </div></ProtectedRoute>;
 }

@@ -43,8 +43,9 @@ export function renderExpiredHtml() {
  * Primary transport: WebRTC (WHEP) for sub-second latency on Android Chrome, iOS Safari & Desktop.
  * Automatic fallback: HLS (native on iOS Safari / Apple browsers).
  */
-export function renderViewerHtml({ token, label, expiresAtMs, iceServers = [] }) {
+export function renderViewerHtml({ token, label, viewerLabel = '', expiresAtMs, iceServers = [] }) {
   const safeLabel = escapeHtml(label || 'Classroom Camera');
+  const watermarkPrefix = viewerLabel ? `${label || 'Classroom Camera'} · ${viewerLabel}` : (label || 'Classroom Camera');
   const configJson = safeJsonForScript({
     whepUrl: `/cctv/play/${encodeURIComponent(token)}/whep`,
     hlsUrl: `/cctv/play/${encodeURIComponent(token)}/hls/index.m3u8`,
@@ -189,7 +190,7 @@ export function renderViewerHtml({ token, label, expiresAtMs, iceServers = [] })
         const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
         const sec = String(totalSec % 60).padStart(2, '0');
         timerEl.textContent = min + ':' + sec;
-        watermarkEl.textContent = ${safeJsonForScript(label || 'Classroom Camera')} + ' · ' + new Date().toLocaleTimeString();
+        watermarkEl.textContent = ${safeJsonForScript(watermarkPrefix)} + ' · ' + new Date().toLocaleTimeString();
       }
 
       function startHlsFallback() {

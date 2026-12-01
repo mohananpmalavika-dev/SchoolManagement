@@ -104,12 +104,8 @@ Mobile browsers **cannot** play H.265/HEVC over WebRTC. Configure each classroom
    - Configures `.env.oci` with `PUBLIC_DOMAIN=https://erp.yourschool.edu.in`, direct internal Docker gateway URL `CCTV_GATEWAY_URL=http://cctv-gateway:4010/api`, `CCTV_PLAYBACK_ORIGINS=https://erp.yourschool.edu.in`, `CCTV_GATEWAY_KEY`, and `CCTV_ALLOW_INSECURE_HTTP=false`.
    - Restarts Nginx, Web, API, and CCTV Gateway with HTTPS live.
 
-### Option B (Staging / IP-Only Testing without a Domain Yet)
-If you want to register and test cameras on an OCI Public IP before attaching a domain & SSL certificate, run:
-```bash
-./deploy-oci.sh --enable-http-cctv
-```
-This sets `CCTV_ALLOW_INSECURE_HTTP=true`, `CCTV_GATEWAY_URL=http://cctv-gateway:4010/api`, and `CCTV_PLAYBACK_ORIGINS=http://<OCI_PUBLIC_IP>`. Switch to Option A (`--domain ...`) before enabling parent mobile access in production.
+### Local HTTP testing
+`CCTV_ALLOW_INSECURE_HTTP=true` is supported only in local development. Production startup and the OCI deployment command reject HTTP testing mode. Configure a public HTTPS domain and recovery email before enabling the production API or parent camera access. The internal Docker gateway may still use HTTP when playback is served over HTTPS.
 
 ---
 

@@ -16,6 +16,7 @@ const services = model.services;
 assert.equal(model.volumes.backups.external,true);
 assert.equal(model.volumes['tls-data'].external,true);
 for (const name of ['api','maintenance','bootstrap','rehearsal']) {
+  assert.equal(services[name].environment.TRUST_PROXY,'loopback,uniquelocal');
   assert.equal(services[name].environment.BACKUP_REQUIRE_OFFSITE,'true');
   assert.equal(services[name].environment.BACKUP_DIR,'/app/backups');
   assert(services[name].volumes.some(volume=>volume.source==='backups' && volume.target==='/app/backups'));

@@ -63,6 +63,7 @@ export class EmailService {
         host: smtpHost,
         port: parseInt(smtpPort || '587', 10),
         secure: smtpSecure,
+        requireTLS: this.configService.get('NODE_ENV') === 'production',
         connectionTimeout: 10000,
         socketTimeout: 20000,
         disableFileAccess: true,
@@ -94,6 +95,16 @@ export class EmailService {
     const text = `Hi ${userName},\n\nYou requested to reset your password. Click the link below to reset it:\n\n${resetUrl}\n\nThis link will expire in 24 hours.\n\nIf you didn't request this, please ignore this email.\n\nRegards,\nKrypton School ERP Team`;
 
     return await this.sendEmail(to, subject, html, text);
+  }
+
+  /**
+   * Send operational alert email (e.g., backup or verification failure)
+   */
+  async sendOperationalAlert(to: string, subject: string, details: string): Promise<boolean> {
+    const escapedSubject = subject.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
+    const escapedDetails = details.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
+    const html = `<!DOCTYPE html><html><body style="font-family:sans-serif;color:#1f2937"><h2>${escapedSubject}</h2><pre style="background:#f3f4f6;padding:12px;border-radius:6px;white-space:pre-wrap">${escapedDetails}</pre></body></html>`;
+    return await this.sendEmail(to, subject, html, details);
   }
 
   async sendAccountInvitation(to: string, user: {

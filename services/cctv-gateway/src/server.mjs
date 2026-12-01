@@ -347,6 +347,7 @@ export function createGatewayServer(options = {}) {
         const tenantId = String(body?.tenantId || '').trim();
         const cameraRef = String(body?.cameraRef || '').trim();
         const viewerId = String(body?.viewerId || '').trim();
+        const viewerLabel = String(body?.viewerLabel || '').trim().slice(0, 80);
         const expiresIn = Math.min(MAX_SESSION_TTL_SECONDS, Number(body?.expiresIn || MAX_SESSION_TTL_SECONDS));
 
         if (!isSafeTenantId(tenantId) || !isSafeCameraRef(cameraRef) || !viewerId) {
@@ -372,6 +373,7 @@ export function createGatewayServer(options = {}) {
             cameraRef: camera.cameraRef,
             streamPath: camera.streamPath,
             viewerId,
+            viewerLabel,
             expiresIn,
           },
           nowFn()
@@ -396,6 +398,7 @@ export function createGatewayServer(options = {}) {
         const html = renderViewerHtml({
           token,
           label: camera?.label || claims.ref,
+          viewerLabel: claims.vlabel || claims.vid || '',
           expiresAtMs: claims.exp,
           iceServers,
         });
