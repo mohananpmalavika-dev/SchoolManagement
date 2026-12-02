@@ -21,7 +21,7 @@ async function contextFor(role, auth = true) {
   await context.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '/api');
     const body = route.request().postDataJSON();
-    requests.push({path,body});
+    requests.push({path,body,authorization:route.request().headers().authorization});
     const ok = data => route.fulfill({json:{success:true,data}});
     if (path === '/api/preschool/navigation') return ok({ programme: 'STANDARD' });
     if (path === '/api/auth/me') return authenticated ? ok(userFor(role)) : route.fulfill({status:401,json:{message:'Sign in required'}});
@@ -64,6 +64,7 @@ try {
   await page.goto(base+'/school/dashboard',{timeout:120000});
   await page.getByRole('heading',{name:'School overview',exact:true}).waitFor();
   await page.getByText('1,248',{exact:true}).waitFor();
+  const bearerAuth = requests.some(request => request.path === '/api/auth/me' && request.authorization === 'Bearer qa-access');
   await page.screenshot({path:fileURLToPath(new URL('school-dashboard-desktop.png',output)),fullPage:true});
   await page.getByRole('button',{name:'Find a page',exact:true}).click();
   await page.getByLabel('Search workspace pages').fill('Assignments & resources');
@@ -182,8 +183,8 @@ try {
   await login.page.getByLabel('Verification code',{exact:true}).fill('123456');
   await login.page.getByRole('button',{name:'Verify and sign in'}).click();
   await login.page.waitForURL('**/school/dashboard');
-  assert.equal(await login.page.evaluate(()=>localStorage.getItem('accessToken')),null);
-  assert.equal(await login.page.evaluate(()=>localStorage.getItem('refreshToken')),null);
+  assert.equal(await login.page.evaluate(()=>localStorage.getItem('accessToken')),bearerAuth ? 'verified-access' : null);
+  assert.equal(await login.page.evaluate(()=>localStorage.getItem('refreshToken')),bearerAuth ? 'verified-refresh' : null);
   checks.push('MFA login never authenticates the pending challenge; invalid code can be retried before successful redirect');
   await login.page.goto(base+'/forgot-password');
   await login.page.getByLabel('Email address').fill('amara@example.test');

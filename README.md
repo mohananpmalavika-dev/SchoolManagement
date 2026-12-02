@@ -39,6 +39,8 @@ The mobile release is the installable web PWA. `pnpm test:pwa:updates` checks th
 
 `pnpm test:db:school` exercises the wider authenticated school database suite. Browser fixture suites remain available under `test:ui:*`; their mock provider/API results are separate from real database evidence. `pnpm verify:live:preflight` performs read-only deployment checks and records missing inputs without printing secrets. It deliberately exits nonzero while acceptance remains pending.
 
+The [2 December end-to-end audit](docs/END_TO_END_AUDIT_20261202.md) records menu coverage, institution/transfer fixes, fresh database checks and the expanded 32-suite `test:ui:all` command, including finance/HRMS inside the guided flow.
+
 ## Documentation status
 
 [Deployment acceptance](docs/DEPLOYMENT_ACCEPTANCE.md) identifies the current release gates and historical report policy. Earlier project claims are retained for traceability with superseded notices. The [previous README](docs/history/README_BEFORE_20261127.md) is historical, including its Kenya targets and 100% completion claims. Swagger, when a local API is running, is available at `/api/docs`; API paths use `/api/v1`.

@@ -18,6 +18,9 @@ import { PortalScopeGuard } from '../common/guards/portal-scope.guard';
 import { SchoolRecordAccessGuard } from '../common/guards/school-record-access.guard';
 import { WorkspaceController } from '../modules/workspace/workspace.controller';
 import { WorkspaceService } from '../modules/workspace/workspace.service';
+import { MisService } from '../modules/workspace/mis.service';
+import { InstitutionsController } from '../modules/institutions/institutions.controller';
+import { InstitutionsService } from '../modules/institutions/institutions.service';
 import { FeesController } from '../modules/fees/fees.controller';
 import { FeesService } from '../modules/fees/fees.service';
 import { AttendanceController } from '../modules/attendance/attendance.controller';
@@ -343,6 +346,7 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
         OperationsController,
         AcademicRolloverController,
         WorkspaceController,
+        InstitutionsController,
         FeesController,
         AttendanceController,
         ExaminationsController,
@@ -387,6 +391,8 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
         JwtStrategy,
         SchoolRecordAccessGuard,
         WorkspaceService,
+        MisService,
+        InstitutionsService,
         SavedTransportService,
         CheckInService,
         BookingsService,
@@ -443,6 +449,9 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
         // an explicitly selected disposable database; retain its source fixtures.
         if (await db.financeJournal.count({ where: { tenantId: { in: [tenant, foreignTenant] } } })) return;
         for (const model of [
+          'institutionRecord',
+          'institutionProfile',
+          'issuedCertificate',
           'transportJourney',
           'substitutionDuty',
           'parentTeacherBooking',
@@ -481,6 +490,82 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
         await db.$disconnect();
       }
     }
+  });
+
+  it('persists institution course registration and published results across staff, student and linked family accounts', async () => {
+    const profile = await request('/institutions/profile');
+    expect(profile.status).toBe(200);
+    const settings = { ...profile.body, types: ['SCHOOL', 'PROFESSIONAL'], gradingConfirmed: true };
+    delete settings.tenantId;
+    expect((await request('/institutions/profile', principal, 'POST', { data: settings })).status).toBe(201);
+    expect((await request('/institutions/options')).status).toBe(200);
+    expect((await request('/institutions/choices/staff?search=Test')).status).toBe(200);
+    const active = async (kind: string, data: unknown, user = principal) => {
+      const created = await request('/institutions/records/' + kind, user, 'POST', {
+        data: { name: 'Database verification ' + kind, data },
+      });
+      expect(created.status).toBe(201);
+      const activated = await request('/institutions/records/' + kind + '/' + created.body.id + '/activate', user, 'POST', { version: created.body.version });
+      expect(activated.status).toBe(201);
+      return activated.body;
+    };
+    const department = await active('departments', {});
+    const programme = await active('programmes', { institutionType: 'PROFESSIONAL', departmentId: department.id, award: 'BTech', semesters: 8 });
+    const batch = await active('batches', { programmeId: programme.id, capacity: 2, startDate: '2026-01-01', endDate: '2030-01-01' });
+    const course = await active('courses', { credits: 4, internalMax: 20, externalMax: 60, practicalMax: 20, passPercent: 40, externalPassPercent: 40, practicalPassPercent: 40 });
+    const offering = await active('offerings', { courseId: course.id, batchId: batch.id, semester: 1, teacherId: staff, capacity: 1 });
+    await active('registrations', { studentId: child, offeringId: offering.id, joinedOn: '2026-01-01' });
+    expect((await request('/institutions/options', teacher)).status).toBe(200);
+    const marks = { studentId: child, offeringId: offering.id, attempt: 1, internal: 18, external: 50, practical: 17, assessedOn: '2026-11-01' };
+    const draft = await request('/institutions/records/results', teacher, 'POST', { data: { name: 'Database semester result', data: marks } });
+    expect(draft.status).toBe(201);
+    expect((await request('/institutions/personal', studentUser)).body.transcripts).toHaveLength(0);
+    expect((await request('/institutions/records/results/' + draft.body.id + '/publish', teacher, 'POST', { version: draft.body.version + 1 })).status).toBe(409);
+    const published = await request('/institutions/records/results/' + draft.body.id + '/publish', teacher, 'POST', { version: draft.body.version });
+    expect(published.status).toBe(201);
+    expect(published.body.data.snapshot).toMatchObject({ grade: 'A+', earnedCredits: 4, points: 9 });
+    for (const user of [studentUser, parent]) {
+      const progress = await request('/institutions/personal?studentId=' + child, user);
+      expect(progress.status).toBe(200);
+      expect(progress.body.transcripts[0]).toMatchObject({ cgpa: 9, earnedCredits: 4 });
+    }
+    expect((await request('/institutions/personal?studentId=' + child, otherParent)).status).toBe(403);
+    expect((await request('/institutions/records/results', otherTeacher)).body.items).toHaveLength(0);
+    expect((await request('/institutions/records/results/' + draft.body.id, outsider, 'PATCH', { data: { name: 'Foreign edit', data: marks, version: published.body.version } })).status).toBe(404);
+    expect((await request('/institutions/records/results/' + draft.body.id, teacher, 'PATCH', { data: { name: 'Published edit', data: marks, version: published.body.version } })).status).toBe(409);
+    const original = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = url;
+    const fresh = new PrismaService(new TenantService());
+    try {
+      await fresh.$connect();
+      if (original === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = original;
+      const saved = await fresh.institutionRecord.findUnique({ where: { id: draft.body.id } });
+      expect(saved?.data).toMatchObject({ snapshot: { points: 9, earnedCredits: 4 } });
+      const mis = await request('/institutions/mis');
+      expect(mis.body.transcripts.find((row: any) => row.studentId === child)).toMatchObject({ cgpa: 9 });
+    } finally {
+      if (original === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = original;
+      await fresh.$disconnect();
+    }
+  });
+
+  it('issues exactly one transfer certificate under concurrent requests and clears the student placement', async () => {
+    const pupil = await db.student.create({ data: {
+      tenantId: tenant, firstName: 'Transfer', lastName: 'Fixture',
+      admissionNumber: 'TC-' + id(), dateOfBirth: new Date('2016-01-01'),
+      admissionDate: new Date('2026-01-01'), gender: 'FEMALE',
+      currentClassId: cls,
+    } });
+    const body = { data: { studentId: pupil.id, type: 'TRANSFER', remarks: 'School transfer requested' } };
+    const results = await Promise.all([
+      request('/operations/certificates', principal, 'POST', body),
+      request('/operations/certificates', principal, 'POST', body),
+    ]);
+    expect(results.map(result => result.status).sort()).toEqual([201, 409]);
+    expect(await db.issuedCertificate.count({ where: { tenantId: tenant, studentId: pupil.id, type: 'TRANSFER' } })).toBe(1);
+    expect(await db.student.findUnique({ where: { id: pupil.id } })).toMatchObject({ status: 'TRANSFERRED', currentClassId: null, currentStreamId: null });
   });
 
   it('connects platform school, account and subscription administration across schools', async () => {

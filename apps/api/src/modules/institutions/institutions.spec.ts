@@ -88,10 +88,11 @@ function memoryDatabase() {
         userId: teacher.userId,
         deletedAt: null,
         isTeacher: true,
+        status: 'ACTIVE',
         firstName: 'Teacher',
         lastName: 'One',
       },
-      { id: 'teacher-b', tenantId, userId: 'other-teacher', deletedAt: null, isTeacher: true },
+      { id: 'teacher-b', tenantId, userId: 'other-teacher', isTeacher: true, status: 'ACTIVE' },
     ],
     guardianStudentLink: [
       {
@@ -415,6 +416,15 @@ describe('Institution saved workflows and authorization', () => {
     expect(db.tables.institutionRecord.find((value: any) => value.id === row.id).status).toBe(
       'DRAFT'
     );
+  });
+  it('removes suspended teachers from choices and denies their assigned offering access', async () => {
+    db.tables.staff[0].status = 'SUSPENDED';
+    expect((await service.options(manager)).staff.map((row: any) => row.id)).not.toContain('teacher-a');
+    expect((await service.list(teacher, 'offerings')).items).toHaveLength(0);
+    await expect(active('offerings', {
+      courseId: db.tables.institutionRecord.find((row: any) => row.kind === 'courses').id,
+      batchId, semester: 2, teacherId: 'teacher-a', capacity: 1,
+    })).rejects.toThrow('teacher');
   });
   it('runs session attendance with registration, offering and room-conflict checks', async () => {
     await register();

@@ -154,6 +154,7 @@ export class OperationsService {
   this.allow(user,managers);
   const tenantId=this.tenant();
   const {forceClearance,...rest}=input;
+  if(forceClearance!==undefined&&typeof forceClearance!=='boolean')throw new BadRequestException('Clearance override must be true or false');
   const data=this.parse({studentId:'ref:student!',type:'enum:BONAFIDE,TRANSFER,CHARACTER,ID_CARD!',remarks:'long!'},rest);
   const student=await this.studentAccess(user,data.studentId);
   const school=await this.db.tenant.findFirst({where:{id:tenantId},select:{name:true}});
@@ -185,12 +186,15 @@ export class OperationsService {
    verificationToken:token,
   };
   return this.db.$transaction(async tx=>{
+   if(data.type==='TRANSFER'){
+    const changed=await tx.student.updateMany({where:{id:student.id,tenantId,deletedAt:null,status:{not:'TRANSFERRED'}},data:{status:'TRANSFERRED',currentClassId:null,currentStreamId:null}});
+    if(changed.count!==1)throw new ConflictException('Transfer Certificate has already been issued for this student');
+   }
    const row=await tx.issuedCertificate.create({data:{
     tenantId,studentId:student.id,type:data.type,referenceNumber,
     verificationHash:createHash('sha256').update(token).digest('hex'),snapshot,issuedBy:user.userId,
    }});
    if(data.type==='TRANSFER'){
-    await tx.student.update({where:{id:student.id,tenantId},data:{status:'TRANSFERRED',currentClassId:null,currentStreamId:null}});
     await tx.travelAssignment.deleteMany({where:{tenantId,studentId:student.id}});
     await this.audit(user,'STUDENT_TRANSFERRED_OUT',student.id,tx);
    }

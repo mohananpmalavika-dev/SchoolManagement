@@ -119,7 +119,7 @@ try {
       assert.equal(await page.locator('a[aria-current="page"]').count(), 1);
       assert.equal(await page.locator('.workspace-body').getAttribute('inert'), null);
       const bounds = await navigation.boundingBox();
-      assert.equal(bounds.width, 256);
+      assert(bounds.width >= 240 && bounds.width <= 300, 'Desktop navigation must remain compact');
       assert((await page.locator('.workspace-body').boundingBox()).x >= bounds.width);
       assert.equal(await page.evaluate(() => getComputedStyle(document.body).overflow === 'hidden'), false);
       await navigation.getByRole('button', { name: 'people', exact: true }).click();

@@ -158,7 +158,7 @@ test('classroom check-in opens, saves student attendance and rejects a closed co
     }, { timeout: 15000 }).toBeGreaterThan(10000);
     await pupil.page.getByLabel('Classroom code', { exact: true }).fill(session.token);
     await pupil.page.getByRole('button', { name: 'Save check-in', exact: true }).click();
-    await expect(pupil.page.getByRole('status')).toContainText('Check-in saved');
+    await expect(pupil.page.getByRole('main').getByRole('status')).toContainText('Check-in saved');
     const attendance = await get(teacher.page, '/workspace/student/' + fixture.child);
     expect(attendance.attendance.some((row: any) => row.status === 'PRESENT')).toBeTruthy();
     await teacher.page.getByRole('button', { name: 'Close check-in', exact: true }).click();
@@ -184,14 +184,14 @@ test('PTM availability, family reservation and teacher confirmation persist acro
     await teacher.page.goto('/teacher/ptm');
     await teacher.page.getByLabel('Day', { exact: true }).selectOption('1');
     await teacher.page.getByRole('button', { name: 'Publish availability', exact: true }).click();
-    await expect(teacher.page.getByRole('status')).toContainText('availability has been saved');
+    await expect(teacher.page.getByRole('main').getByRole('status')).toContainText('availability has been saved');
     await family.page.goto('/dashboard/ptm');
     await family.page.getByLabel('Teacher', { exact: true }).selectOption(fixture.staff);
     await family.page.getByLabel('Meeting date', { exact: true }).fill(fixture.monday);
     await family.page.getByLabel('Available time', { exact: true }).selectOption('15:00-15:30');
     await family.page.getByLabel('Topic', { exact: true }).fill('Browser learning review');
     await family.page.getByRole('button', { name: 'Request meeting', exact: true }).click();
-    await expect(family.page.getByRole('status')).toContainText('Meeting requested');
+    await expect(family.page.getByRole('main').getByRole('status')).toContainText('Meeting requested');
     await teacher.page.reload();
     await teacher.page.getByRole('button', { name: 'Confirm', exact: true }).click();
     await expect(teacher.page.getByText('confirmed', { exact: true })).toBeVisible();
@@ -221,7 +221,7 @@ test('transport starts a saved route and persists passenger and completed trip s
     await expect(page.getByRole('button', { name: 'Dropped off', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Dropped off', exact: true }).click();
     await page.getByRole('button', { name: 'Complete trip', exact: true }).click();
-    await expect(page.getByRole('status')).toContainText('Trip completed');
+    await expect(page.getByRole('main').getByRole('status')).toContainText('Trip completed');
     await page.reload();
     await expect(
       route.getByRole('button', { name: 'Start pickup trip', exact: true })

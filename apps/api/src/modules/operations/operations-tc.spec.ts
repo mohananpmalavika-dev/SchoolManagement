@@ -38,7 +38,7 @@ describe('OperationsService Transfer Certificate Clearance & Student Exit', () =
   });
 
   it('transitions student to TRANSFERRED, clears class & transport assignment on TC issuance', async () => {
-    const studentUpdate = jest.fn().mockResolvedValue({});
+    const studentUpdate = jest.fn().mockResolvedValue({ count: 1 });
     const travelDelete = jest.fn().mockResolvedValue({ count: 1 });
     const auditCreate = jest.fn().mockResolvedValue({});
     const db: any = {
@@ -52,7 +52,7 @@ describe('OperationsService Transfer Certificate Clearance & Student Exit', () =
           currentClass: { name: 'Class 8' },
           guardianLinks: [],
         }),
-        update: studentUpdate,
+        updateMany: studentUpdate,
       },
       tenant: { findFirst: jest.fn().mockResolvedValue({ name: 'Krypton School' }) },
       invoice: {
@@ -76,7 +76,7 @@ describe('OperationsService Transfer Certificate Clearance & Student Exit', () =
 
     expect(cert.type).toBe('TRANSFER');
     expect(studentUpdate).toHaveBeenCalledWith({
-      where: { id: studentId, tenantId },
+      where: { id: studentId, tenantId, deletedAt: null, status: { not: 'TRANSFERRED' } },
       data: { status: 'TRANSFERRED', currentClassId: null, currentStreamId: null },
     });
     expect(travelDelete).toHaveBeenCalledWith({ where: { tenantId, studentId } });

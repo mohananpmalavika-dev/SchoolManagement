@@ -7,7 +7,7 @@ import { CertificatesService } from './certificates.service';
 describe('Saved certificate issuance and verification', () => {
   const tenantId = randomUUID(), studentId = randomUUID(), foreignStudentId = randomUUID();
   const manager = { userId: randomUUID(), role: 'PRINCIPAL', firstName: 'School', lastName: 'Principal' };
-  const student = { id: studentId, tenantId, firstName: 'Saved', lastName: 'Student', admissionNumber: 'ADM-001', currentClass: { name: 'Class 5' }, guardianLinks: [] };
+  const student = { id: studentId, tenantId, status: 'ACTIVE', firstName: 'Saved', lastName: 'Student', admissionNumber: 'ADM-001', currentClass: { name: 'Class 5' }, guardianLinks: [] };
   let tenants: TenantService, db: any, service: CertificatesService;
   let saved: any[];
   const scope = <T>(work: () => T) => tenants.run(() => { tenants.setTenantId(tenantId); return work(); });
@@ -15,9 +15,16 @@ describe('Saved certificate issuance and verification', () => {
 
   beforeEach(() => {
     saved = [];
+    student.status = 'ACTIVE';
     tenants = new TenantService();
     db = {
-      student: { findFirst: jest.fn(async ({ where }) => where.id === studentId && where.tenantId === tenantId ? student : null) },
+      student: {
+        findFirst: jest.fn(async ({ where }) => where.id === studentId && where.tenantId === tenantId ? student : null),
+        updateMany: jest.fn(async () => { if (student.status === 'TRANSFERRED') return { count: 0 }; student.status = 'TRANSFERRED'; return { count: 1 }; }),
+      },
+      invoice: { aggregate: jest.fn().mockResolvedValue({ _sum: { balanceAmount: 0 }, _count: 0 }) },
+      bookBorrowing: { count: jest.fn().mockResolvedValue(0) },
+      travelAssignment: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
       tenant: { findFirst: jest.fn().mockResolvedValue({ name: 'Saved School' }) },
       issuedCertificate: {
         create: jest.fn(async ({ data }) => { const row = { ...data, id: randomUUID(), issuedAt: new Date(), revokedAt: null }; saved.push(row); return row; }),
@@ -51,12 +58,25 @@ describe('Saved certificate issuance and verification', () => {
     expect(db.auditLog.create).toHaveBeenCalledWith({ data: { tenantId, userId: manager.userId, action: 'CERTIFICATE_ISSUED', entityType: 'schoolOperation', entityId: row.id } });
   });
 
-  it.each(['BONAFIDE', 'TRANSFER', 'CHARACTER', 'ID_CARD'])('persists a distinct %s issuance', async type => {
+  it.each(['BONAFIDE', 'CHARACTER', 'ID_CARD'])('persists a distinct %s issuance', async type => {
     const first = await scope(() => service.issue(manager, { ...input(), type }));
     const second = await scope(() => service.issue(manager, { ...input(), type }));
     expect(first.type).toBe(type);
     expect(first.referenceNumber).not.toBe(second.referenceNumber);
     expect(first.verificationHash).not.toBe(second.verificationHash);
+  });
+
+  it('issues one transfer certificate and rejects repeated issuance', async () => {
+    const transfer = { ...input(), type: 'TRANSFER' };
+    await scope(() => service.issue(manager, transfer));
+    expect(saved).toHaveLength(1);
+    expect(saved[0].type).toBe('TRANSFER');
+    await expect(scope(() => service.issue(manager, transfer))).rejects.toThrow('already been issued');
+  });
+
+  it.each(['false', 'true', 1, {}])('rejects malformed clearance override %j', async forceClearance => {
+    await expect(scope(() => service.issue(manager, { ...input(), type: 'TRANSFER', forceClearance }))).rejects.toThrow('true or false');
+    expect(saved).toHaveLength(0);
   });
 
   it.each(['PARENT', 'STUDENT', 'TEACHER', 'ACCOUNTANT', 'RECEPTIONIST'])(

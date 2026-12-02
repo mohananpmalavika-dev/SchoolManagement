@@ -4,6 +4,8 @@ This is the current release gate. Current product scope is Indian schools and pr
 
 **Production acceptance is pending.** Local implementation, local test results, deployed service reachability and actual provider/device acceptance are different evidence. No percentage score substitutes for these checks. [School release readiness](SCHOOL_PRODUCTION_READINESS.md) records dated implementation checks; [Government reporting](GOVERNMENT_REPORTING.md) describes current mappings and manual submission limits.
 
+The [2 December continuation audit](END_TO_END_AUDIT_20261202.md) records fresh local database/migration checks, institution and Transfer Certificate fixes, complete menu inventory and the expanded browser suite. Its isolated production-build results supplement the dated evidence below; hosted/provider acceptance remains pending.
+
 ## 1 December production hardening
 
 Release scope is the existing web application and installable mobile PWA. Production startup now rejects the camera HTTP testing flag, exact-origin recovery/CORS validation prevents credential-bearing or path-based origins, and authentication/encryption secrets must be independent. Recovery email requires encrypted SMTP. Cookie-authenticated mutations check the configured browser Origin or Referer rather than trusting a supplied Host header. Browser/provider API clients without session cookies retain their existing authentication and signature requirements.

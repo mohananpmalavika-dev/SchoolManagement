@@ -190,7 +190,7 @@ export class InstitutionsService {
   private async assigned(user: Actor, db = this.db) {
     const tenantId = this.tenant(user);
     const staff = await db.staff.findFirst({
-      where: { tenantId, userId: user.userId, deletedAt: null },
+      where: { tenantId, userId: user.userId, status: 'ACTIVE', isTeacher: true },
       select: { id: true },
     });
     if (!staff) return [];
@@ -296,7 +296,7 @@ export class InstitutionsService {
     }));
     groups.staff = this.manager(user)
       ? await this.db.staff.findMany({
-          where: { tenantId, deletedAt: null, isTeacher: true },
+          where: { tenantId, status: 'ACTIVE', isTeacher: true },
           select: { id: true, firstName: true, lastName: true },
         })
       : [];
@@ -359,7 +359,7 @@ export class InstitutionsService {
       const rows = await this.db[source === 'classes' ? 'class' : 'staff'].findMany({
         where: {
           tenantId,
-          ...(source === 'staff' ? { deletedAt: null, isTeacher: true } : {}),
+          ...(source === 'staff' ? { status: 'ACTIVE', isTeacher: true } : {}),
           ...(search
             ? {
                 OR: (source === 'staff' ? ['firstName', 'lastName'] : ['name']).map((field) => ({
@@ -414,7 +414,7 @@ export class InstitutionsService {
         const row = await db[model].findFirst({
           where: {
             id: data[field.key],
-            ...(model === 'class' ? { school: { tenantId } } : { tenantId, deletedAt: null }),
+            ...(model === 'class' ? { school: { tenantId } } : model === 'staff' ? { tenantId, status: 'ACTIVE' } : { tenantId, deletedAt: null }),
           },
         });
         if (
@@ -936,7 +936,7 @@ export class InstitutionsService {
       return (
         await this.db.guardianStudentLink.findMany({
           where: {
-            guardian: { tenantId, userId: user.userId, deletedAt: null },
+            guardian: { tenantId, userId: user.userId },
             student: { tenantId, deletedAt: null },
           },
           select: { studentId: true },

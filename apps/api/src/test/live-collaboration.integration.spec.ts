@@ -423,6 +423,7 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
           a.page.getByTitle('Shared classroom board').click(),
           b.page.getByTitle('Shared classroom board').click(),
         ]);
+        expect(await a.page.getByRole('dialog', { name: 'Interactive classroom board' }).evaluate(element => element.matches(':modal'))).toBe(true);
         const canvasA = a.page.getByLabel('Shared drawing board', { exact: true }),
           canvasB = b.page.getByLabel('Shared drawing board', { exact: true });
         await canvasA.waitFor();
@@ -481,7 +482,9 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
           'Real database board strokes synchronize in both directions; parent undo preserves teacher strokes and parent cannot clear everyone’s work'
         );
         checks.push('Remote theme changes keep the next participant stroke visible');
-        await a.page.getByTitle('Close Board').click();
+        await a.page.keyboard.press('Escape');
+        await a.page.getByRole('dialog', { name: 'Interactive classroom board' }).waitFor({ state: 'hidden' });
+        await a.page.waitForFunction(() => document.activeElement?.getAttribute('title') === 'Shared classroom board');
         await b.page.getByTitle('Close Board').click();
         await Promise.all([
           a.page.getByTitle('Video call', { exact: true }).click(),

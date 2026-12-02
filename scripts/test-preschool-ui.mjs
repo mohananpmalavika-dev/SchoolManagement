@@ -554,6 +554,12 @@ try {
     JSON.stringify({ checks, errors, writes }, null, 2)
   );
   console.log(JSON.stringify({ passed: checks.length, checks }, null, 2));
+} catch (error) {
+  for (const context of browser.contexts()) for (const page of context.pages()) {
+    console.error('Preschool failure:', page.url(), (await page.locator('main').innerText().catch(() => '')).slice(-6000));
+  }
+  console.error('Recent writes:', JSON.stringify(writes.slice(-4)));
+  throw error;
 } finally {
   await browser.close();
 }

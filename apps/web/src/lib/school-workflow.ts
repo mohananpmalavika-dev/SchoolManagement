@@ -307,18 +307,18 @@ export function workflowTasksFor(portal: WorkflowPortal, role: string, programme
   for (const item of navigation) {
     if (isWorkflowHome(item.href) || seen.has(item.href)) continue;
     seen.add(item.href);
-    const module = workflowModuleFor(item.href, portal);
-    if (!module) {
+    const workspaceModule = workflowModuleFor(item.href, portal);
+    if (!workspaceModule) {
       unsupported.push(item);
       continue;
     }
     const slug = item.href.split('?')[0].split('/').slice(2).join('/');
     tasks.push({
-      ...module,
+      ...workspaceModule,
       id: item.href.replace(/^\//, '').replace(/[^a-z0-9-]/gi, '-'),
       href: item.href,
       label: item.label,
-      stage: stageFor(portal, slug, module.section),
+      stage: stageFor(portal, slug, workspaceModule.section),
     });
   }
   if (

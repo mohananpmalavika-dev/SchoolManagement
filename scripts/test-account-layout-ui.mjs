@@ -42,10 +42,14 @@ try {
   const left = await passwordPanel.boundingBox(), right = await security.boundingBox();
   assert(Math.abs(left.y - right.y) < 2);
   assert(right.x >= left.x + left.width);
-  assert.equal(await page.locator('aside .school-menu-pages').evaluate(element => element.scrollHeight <= element.clientHeight + 1), true);
+  const menu = page.locator('aside .school-menu-pages');
+  const lastLink = menu.getByRole('link').last();
+  await lastLink.scrollIntoViewIfNeeded();
+  const menuBounds = await menu.boundingBox(), linkBounds = await lastLink.boundingBox();
+  assert(linkBounds.y >= menuBounds.y && linkBounds.y + linkBounds.height <= menuBounds.y + menuBounds.height + 1, 'Every workspace link must remain reachable inside the scrollable menu');
   await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
   await page.screenshot({ path: fileURLToPath(new URL('account-desktop.png', output)), animations: 'disabled' });
-  checks.push('Desktop security panels align and the compact sidebar shows every workspace link without nested scrolling');
+  checks.push('Desktop security panels align and the compact sidebar keeps every workspace link reachable');
   for (const [width, height] of [[1920, 1080], [1280, 720], [1100, 800], [768, 1024], [390, 844], [320, 740]]) {
     await page.setViewportSize({ width, height });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'Account overflow at ' + width);

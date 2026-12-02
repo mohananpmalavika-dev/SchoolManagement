@@ -72,6 +72,17 @@ export function SchoolChatHub() {
   const [activeCall, setActiveCall] = useState<'audio' | 'video' | null>(null);
   const [showWhiteboard, setShowWhiteboard] = useState(false);
   const [showScreenShare, setShowScreenShare] = useState(false);
+  const whiteboardDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = whiteboardDialog.current;
+    if (!showWhiteboard || !dialog) return;
+    const previousFocus = document.activeElement;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+  }, [showWhiteboard, activeChannelId]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -787,7 +798,7 @@ export function SchoolChatHub() {
 
       {/* Interactive Classroom Whiteboard Modal for Teacher & Children */}
       {showWhiteboard && activeChannel && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
+        <dialog ref={whiteboardDialog} aria-label="Interactive classroom board" onCancel={() => setShowWhiteboard(false)} className="fixed inset-0 w-screen h-dvh max-w-none max-h-none m-0 border-0 bg-black/80 backdrop-blur-md open:flex items-center justify-center p-3 sm:p-6">
           <div className="w-full max-w-5xl">
             <SharedClassroomBoard
               key={activeChannel.id}
@@ -797,7 +808,7 @@ export function SchoolChatHub() {
               onShareToChat={handleShareSnapshot}
             />
           </div>
-        </div>
+        </dialog>
       )}
 
       {/* Live Screen Sharing Modal */}

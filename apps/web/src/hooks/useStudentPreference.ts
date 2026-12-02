@@ -21,6 +21,7 @@ export function preferredStudent(
 // against the currently authorized list before fetching the student's records.
 export function useStudentPreference() {
   const { user } = useAuth();
+  const tenantId = user?.tenantId, userId = user?.id;
   const [id, setId] = useState('');
   const setStudent = useCallback(
     (action: SetStateAction<string>) => {
@@ -28,17 +29,17 @@ export function useStudentPreference() {
         let candidate = current;
         if (!candidate) {
           try {
-            candidate = sessionStorage.getItem(keyFor(user?.tenantId, user?.id)) || '';
+            candidate = sessionStorage.getItem(keyFor(tenantId, userId)) || '';
           } catch {}
         }
         const next = typeof action === 'function' ? action(candidate) : action;
         try {
-          if (next) sessionStorage.setItem(keyFor(user?.tenantId, user?.id), next);
+          if (next) sessionStorage.setItem(keyFor(tenantId, userId), next);
         } catch {}
         return next;
       });
     },
-    [user?.tenantId, user?.id]
+    [tenantId, userId]
   );
   return [id, setStudent] as const;
 }
