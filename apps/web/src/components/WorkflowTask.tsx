@@ -9,6 +9,10 @@ const loading = () => (
     Opening your workspace…
   </p>
 );
+const Institution = dynamic(
+  () => import('./InstitutionWorkspace').then((m) => m.InstitutionWorkspace),
+  { loading }
+);
 const Daily = dynamic(() => import('./SchoolFlow').then((m) => m.SchoolFlow), { loading });
 const Resource = dynamic(() => import('./ResourcePage').then((m) => m.ResourcePage), { loading });
 const Tabs = dynamic(() => import('./ResourceTabs').then((m) => m.ResourceTabs), { loading });
@@ -138,6 +142,8 @@ export function WorkflowTask({
   onDirtyChange: (dirty: boolean) => void;
 }) {
   switch (task.module) {
+    case 'institution':
+      return <Institution personal={portal === 'parent' || portal === 'student'} />;
     case 'daily':
       return (
         <Daily portal={portal as 'school' | 'teacher'} embedded onFlowDirtyChange={onDirtyChange} />

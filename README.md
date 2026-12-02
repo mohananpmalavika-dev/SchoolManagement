@@ -1,6 +1,6 @@
 # Krypton School ERP
 
-A multi-tenant school and preschool management platform for Indian schools.
+A multi-tenant education management platform with school/preschool flows and configurable tuition, college and polytechnic facilities.
 
 Current scope is India (CBSE, CISCE and state boards), INR and Asia/Kolkata. The repository includes older Kenya-oriented designs and M-Pesa/CBC code; those do not establish current Indian board certification or a supported live Kenyan deployment.
 
@@ -42,3 +42,7 @@ The mobile release is the installable web PWA. `pnpm test:pwa:updates` checks th
 ## Documentation status
 
 [Deployment acceptance](docs/DEPLOYMENT_ACCEPTANCE.md) identifies the current release gates and historical report policy. Earlier project claims are retained for traceability with superseded notices. The [previous README](docs/history/README_BEFORE_20261127.md) is historical, including its Kenya targets and 100% completion claims. Swagger, when a local API is running, is available at `/api/docs`; API paths use `/api/v1`.
+
+## Multi-institution extension
+
+Play school, school, tuition, arts/science college, professional college and polytechnic profiles now share the existing school flows, with additional academic and campus facilities. See [institution capabilities and verification boundaries](docs/INSTITUTION_CAPABILITIES.md).

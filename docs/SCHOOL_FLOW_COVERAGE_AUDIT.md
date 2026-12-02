@@ -25,7 +25,7 @@ A separate audit found the teacher learning page mounted legacy browser sample-s
 
 ## Verification boundary
 
-`node scripts/test-workflow-coverage.mjs` currently passes **2,724 assertions across 42 role/programme combinations**, covering **106 unique permitted workspace destinations**. It verifies that every functional navigation destination has a renderer, an existing route and permitted access; it rejects missing mappings and family access to staff-only tasks. Dashboards are represented by the flow itself; platform administration and account/security utilities retain their dedicated workspaces.
+`node scripts/test-workflow-coverage.mjs` currently passes **2,805 assertions across 42 role/programme combinations**, covering **110 unique permitted workspace destinations**, including the [multi-institution extension](INSTITUTION_CAPABILITIES.md). It verifies that every functional navigation destination has a renderer, an existing route and permitted access; it rejects missing mappings, duplicate navigation destinations and family access to staff-only tasks. Dashboards are represented by the flow itself; platform administration and account/security utilities retain their dedicated workspaces.
 
 Browser tests use API fixtures, not a live school database. They cover the shared daily work and MIS flow, library save/retry, unsaved task/back protection, grade entry/publication and student report visibility, family selection carry-over, invalid task rejection, durable teacher learning and preschool failure recovery. Finance and HR suites can run the same journal, adjustment, reconciliation, recruitment, leave, payroll and exit tests inside the flow with `UI_FLOW_MODE=1`.
 

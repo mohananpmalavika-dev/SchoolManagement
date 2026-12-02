@@ -57,6 +57,7 @@ function writePrefixes(task: Task) {
   if (['resource', 'tabs', 'register', 'gradebook', 'learning', 'daily'].includes(task.module))
     return ['/workspace/'];
   const prefixes: Partial<Record<Task['module'], string[]>> = {
+    institution: ['/institutions/'],
     operations: ['/operations/'],
     'academic-setup': ['/workspace/'],
     rollover: ['/academic-rollover/'],

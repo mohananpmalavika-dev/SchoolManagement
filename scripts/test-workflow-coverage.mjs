@@ -40,6 +40,14 @@ for (const [portal, roles] of [
   for (const role of roles)
     for (const programme of ['STANDARD', 'PRESCHOOL', 'COMBINED']) {
       const { tasks, unsupported } = workflowTasksFor(portal, role, programme);
+      const destinations = navigationFor(portal, role, programme).flatMap((group) =>
+        group.items.map((item) => item.href)
+      );
+      assert.equal(
+        new Set(destinations).size,
+        destinations.length,
+        `${role}/${programme}: duplicate navigation destinations`
+      );
       assert.equal(
         unsupported.length,
         0,

@@ -58,6 +58,7 @@
     "test:ui:modern": "node scripts/test-modern-workspace-ui.mjs",
     "test:ui:preschool": "node scripts/test-preschool-ui.mjs",
     "test:workflow:coverage": "node scripts/test-workflow-coverage.mjs",
+    "test:ui:institution": "node scripts/test-institution-ui.mjs",
     "test:ui:workflow-hub": "node scripts/test-workflow-hub-ui.mjs",
     "test:ui:school-flow": "node scripts/test-school-flow-ui.mjs",
     "test:ui:master-setup": "node scripts/test-master-setup-ui.mjs",
