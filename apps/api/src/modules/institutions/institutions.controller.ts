@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, Request } from '@nestjs/common';
-import { IsObject, IsInt, Min, IsString } from 'class-validator';
+import { IsObject, IsInt, Min, IsString, IsOptional, MaxLength } from 'class-validator';
 import { PortalScope } from '../../common/decorators/portal-scope.decorator';
 import { InstitutionsService } from './institutions.service';
 class InstitutionPayload {
@@ -7,6 +7,7 @@ class InstitutionPayload {
 }
 class InstitutionAction {
   @IsInt() @Min(1) version: number;
+  @IsOptional() @IsString() @MaxLength(500) reason?: string;
 }
 class PlacementApplication {
   @IsString() opportunityId: string;
@@ -37,6 +38,12 @@ export class InstitutionsController {
   }
   @Get('personal') personal(@Request() req: any, @Query('studentId') studentId?: string) {
     return this.service.personal(req.user, studentId);
+  }
+  @Get('eligibility') eligibility(@Request() req: any, @Query('studentId') studentId: string, @Query('batchId') batchId: string, @Query('completedOn') completedOn?: string) {
+    return this.service.academicEligibility(req.user, studentId, batchId, completedOn);
+  }
+  @Get('credentials/:id') credential(@Request() req: any, @Param('id') id: string) {
+    return this.service.credential(req.user, id);
   }
   @Post('apply') apply(@Request() req: any, @Body() body: PlacementApplication) {
     return this.service.apply(req.user, body.opportunityId);
@@ -73,6 +80,6 @@ export class InstitutionsController {
   ) {
     if (kind === 'intakes' && action === 'admit')
       return this.service.admit(req.user, id, body.version);
-    return this.service.action(req.user, kind, id, action, body.version);
+    return this.service.action(req.user, kind, id, action, body.version, body.reason);
   }
 }

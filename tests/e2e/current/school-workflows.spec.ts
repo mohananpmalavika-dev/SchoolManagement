@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { institutionResources } from '../../../packages/types/src/institution';
 
 test.beforeAll(() => {
   if (!process.env.SCHOOL_E2E_FIXTURE)
@@ -289,4 +290,158 @@ test('notebook files persist through student editing, private teacher review and
     await expect(submitted.getByRole('button', { name: 'Open Notebook.pdf', exact: true })).toBeVisible();
     expect([...student.errors, ...teacher.errors]).toEqual([]);
   } finally { await student.context.close(); await teacher.context.close(); }
+});
+
+test('library copy labels, renewals, reservations and fine receipts survive reload across accounts', async ({ browser }) => {
+  test.setTimeout(120000);
+  const staff = await actor(browser, 'principal'), student = await actor(browser, 'student');
+  try {
+    await staff.page.goto('/school/library');
+    await staff.page.getByRole('button',{name:'Add record',exact:true}).click();
+    const form=staff.page.getByRole('dialog');
+    await form.getByLabel('Title',{exact:false}).fill('Browser circulation book');
+    await form.getByLabel('Quantity',{exact:false}).fill('1');
+    await form.getByRole('button',{name:'Create record',exact:true}).click();await expect(form).not.toBeVisible();
+    await staff.page.getByRole('button',{name:'Copies & barcodes',exact:true}).click();
+    const copy=staff.page.getByRole('row').filter({hasText:'Browser circulation book'});
+    await copy.getByRole('button',{name:'Relabel',exact:true}).click();
+    await form.getByLabel('Accession number',{exact:true}).fill('BROWSER-ACC-001');
+    await form.getByLabel('Barcode value',{exact:true}).fill('BROWSER-LIB-001');
+    await form.getByRole('button',{name:'Save library record',exact:true}).click();await expect(form).not.toBeVisible();
+    const labelPopup=staff.context.waitForEvent('page');await copy.getByRole('button',{name:'Print barcode',exact:true}).click();
+    const label=await labelPopup;await expect(label.locator('svg')).toBeVisible();expect(await label.locator('svg rect').count()).toBeGreaterThan(10);await label.close();
+    await copy.getByRole('button',{name:'Issue copy',exact:true}).click();
+    await form.getByLabel('Student borrower',{exact:true}).selectOption(fixture.child);
+    await form.getByRole('button',{name:'Save library record',exact:true}).click();await expect(form).not.toBeVisible();
+    await student.page.goto('/student/library');
+    const own=student.page.getByRole('row').filter({hasText:'Browser circulation book'});
+    await own.getByRole('button',{name:'Renew',exact:true}).click();await expect(own).toContainText('1 renewal(s)');
+    await student.page.reload();await expect(own).toContainText('BROWSER-ACC-001');await expect(own).toContainText('1 renewal(s)');
+    await staff.page.getByRole('button',{name:'Reservations',exact:true}).click();
+    await staff.page.getByRole('button',{name:'Reserve book',exact:true}).click();
+    const catalog=await get(staff.page,'/library/overview');const book=catalog.books.find((row:any)=>row.title==='Browser circulation book');
+    await form.getByLabel('Book',{exact:true}).selectOption(book.id);
+    await form.getByLabel('Student borrower',{exact:true}).selectOption(fixture.otherChild);
+    await form.getByRole('button',{name:'Save library record',exact:true}).click();await expect(form).not.toBeVisible();
+    await staff.page.getByRole('button',{name:'Book loans',exact:true}).click();
+    const loan=staff.page.getByRole('row').filter({hasText:'Browser circulation book'});
+    await loan.getByRole('button',{name:'Return',exact:true}).click();await expect(loan).toContainText('returned');
+    const fine=staff.page.getByRole('row').filter({hasText:'Browser overdue library fixture'});
+    await fine.getByRole('button',{name:'Return',exact:true}).click();await expect(fine).toContainText('returned');
+    await staff.page.getByRole('button',{name:'Reservations',exact:true}).click();
+    const held=staff.page.getByRole('row').filter({hasText:'Browser circulation book'});await expect(held).toContainText('ready');
+    await staff.page.reload();await staff.page.getByRole('button',{name:'Reservations',exact:true}).click();await expect(held).toContainText('BROWSER-ACC-001');
+    await staff.page.getByRole('button',{name:'Fines & receipts',exact:true}).click();
+    const fineCard=staff.page.locator('.activity-row').filter({hasText:'Browser overdue library fixture'});
+    await fineCard.getByRole('button',{name:'Collect fine',exact:true}).click();
+    await expect(form.getByLabel('Amount received (₹)',{exact:true})).toHaveValue('5.00');
+    await form.getByRole('button',{name:'Save fine receipt',exact:true}).click();await expect(form).not.toBeVisible();
+    await expect(fineCard.getByRole('button',{name:/Receipt/})).toBeVisible();
+    await staff.page.reload();await staff.page.getByRole('button',{name:'Fines & receipts',exact:true}).click();
+    const receiptPopup=staff.context.waitForEvent('page');await fineCard.getByRole('button',{name:/Receipt/}).click();
+    const receipt=await receiptPopup;await expect(receipt.getByRole('heading',{name:'Library fine receipt',exact:true})).toBeVisible();await expect(receipt.getByText(/Receipt: LF-/)).toBeVisible();await receipt.close();
+    await student.page.reload();const paid=student.page.getByRole('row').filter({hasText:'Browser overdue library fixture'});await expect(paid.getByRole('button',{name:/Receipt/})).toBeVisible();
+    await student.page.getByRole('button',{name:'Reserve books',exact:true}).click();
+    await student.page.getByRole('button',{name:'Reserve Browser circulation book',exact:true}).click();
+    await student.page.getByRole('dialog').getByRole('button',{name:'Save library record',exact:true}).click();await expect(student.page.getByRole('dialog')).not.toBeVisible();
+    await student.page.getByRole('button',{name:'My reservations',exact:true}).click();
+    const waiting=student.page.getByRole('row').filter({hasText:'Browser circulation book'});await expect(waiting).toContainText('waiting');
+    await waiting.getByRole('button',{name:'Cancel reservation',exact:true}).click();await expect(waiting).toContainText('cancelled');
+    await staff.page.screenshot({path:'qa/e2e-current/library-fine-receipts.png',fullPage:true});
+    await student.page.setViewportSize({width:390,height:844});
+    await student.page.waitForFunction(()=>{const navigation=document.querySelector('[aria-label="Main navigation"]');return !navigation||navigation.getBoundingClientRect().right<=1;});
+    await expect.poll(()=>student.page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+    await student.page.getByRole('button',{name:'My reservations',exact:true}).scrollIntoViewIfNeeded();
+    await student.page.screenshot({path:'qa/e2e-current/library-student-mobile.png',fullPage:true});
+    expect([...staff.errors,...student.errors]).toEqual([]);
+  } finally { await staff.context.close();await student.context.close(); }
+});
+
+test('configured university rules connect reviewed credit transfers to eligibility and saved transcript/degree issuance', async ({ browser }) => {
+  test.setTimeout(300000);
+  const staff = await actor(browser, 'principal'), student = await actor(browser, 'student');
+  const post = async (path: string, data: any) => {
+    const response = await staff.page.request.post('/api/v1' + path, { headers: { Authorization: 'Bearer ' + fixture.tokens.principal }, data });
+    expect(response.status(), await response.text()).toBe(201);
+    const body = await response.json(); return body.success === true ? body.data : body;
+  };
+  const active = async (kind: string, data: any, name = 'Browser academic setup ' + kind) => {
+    const draft = await post('/institutions/records/' + kind, { data: { name, data } });
+    return post(`/institutions/records/${kind}/${draft.id}/activate`, { version: draft.version });
+  };
+  const facility = (kind: string) => staff.page.getByLabel('Facility', { exact: true }).selectOption(kind);
+  const create = async (kind: string, name: string, data: any, code?: string) => {
+    await facility(kind); await staff.page.getByRole('button', { name: 'Add record', exact: true }).click();
+    const form = staff.page.getByRole('dialog');
+    await form.getByLabel('Record name (optional)', { exact: true }).fill(name);
+    if (code) await form.getByLabel('Reference / document number (optional)', { exact: true }).fill(code);
+    for (const field of institutionResources[kind].fields) {
+      if (data[field.key] === undefined) continue;
+      const input = form.getByLabel(field.label + (field.optional ? '' : ' *'), { exact: true });
+      if (field.ref || field.options) await input.selectOption(String(data[field.key]));
+      else await input.fill(String(data[field.key]));
+    }
+    await form.getByRole('button', { name: 'Save record', exact: true }).click(); await expect(form).not.toBeVisible();
+    return staff.page.getByRole('article').filter({ has: staff.page.getByRole('heading', { name, exact: true }) });
+  };
+  try {
+    const profile = await get(staff.page, '/institutions/profile');
+    await post('/institutions/profile', { data: { types: ['SCHOOL', 'PROFESSIONAL'], gradeBands: profile.gradeBands, gradingConfirmed: true, version: profile.version } });
+    const programme = await active('programmes', { institutionType: 'PROFESSIONAL', award: 'BTech', semesters: 8 });
+    const batch = await active('batches', { programmeId: programme.id, capacity: 10, startDate: '2025-01-01', endDate: '2029-12-31' });
+    const rules = { credits: 4, internalMax: 20, externalMax: 60, practicalMax: 20, passPercent: 40, externalPassPercent: 40, practicalPassPercent: 40 };
+    const course = await active('courses', rules), second = await active('courses', { ...rules, credits: 2 });
+    const offering = await active('offerings', { courseId: course.id, batchId: batch.id, semester: 1, teacherId: fixture.staff, capacity: 10 });
+    const target = await active('offerings', { courseId: second.id, batchId: batch.id, semester: 2, teacherId: fixture.staff, capacity: 10 });
+    await active('cohort-enrolments', { studentId: fixture.child, batchId: batch.id, joinedOn: '2025-01-01' });
+    await active('registrations', { studentId: fixture.child, offeringId: offering.id, joinedOn: '2025-01-01' });
+    const result = await post('/institutions/records/results', { data: { name: 'Browser published credit result', data: { studentId: fixture.child, offeringId: offering.id, attempt: 1, internal: 18, external: 50, practical: 17, assessedOn: '2026-01-01' } } });
+    await post(`/institutions/records/results/${result.id}/publish`, { version: result.version });
+    await staff.page.goto('/school/institution');
+    const policy = { batchId: batch.id, university: 'Configured University', regulation: '2025 reviewed regulations', regulationUrl: 'https://example.test/university-rules', approvalReference: 'COUNCIL-25', awardTitle: 'Bachelor of Technology', signatory: 'Registrar, Configured University', minimumCredits: 6, minimumInstitutionCredits: 4, minimumCgpa: 7, maximumTransferCredits: 2, minimumTransferGradePoints: 5, transferGpa: 'EXCLUDE', mandatoryCourseCodes: course.code, minimumStudyDays: 0, maximumStudyDays: 15000, minimumAttendancePercent: 0, minimumInternshipHours: 0, projectRequired: 'NO', review: 'REVIEWED' };
+    const regulation = await create('academic-regulations', 'Browser university regulations', policy);
+    await regulation.getByRole('button', { name: 'Activate rules', exact: true }).click(); await expect(regulation).toContainText('active');
+    const completedOn = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const awardData = { studentId: fixture.child, batchId: batch.id, documentType: 'DEGREE', completedOn, approvalReference: 'AWARD-REGISTER-25', review: 'REVIEWED' };
+    let degree = await create('credentials', 'Browser degree', awardData, 'UNI-DEGREE-001');
+    await degree.getByRole('button', { name: 'Check degree eligibility', exact: true }).click();
+    await expect(staff.page.getByRole('heading', { name: 'Degree eligibility: Requirements pending', exact: true })).toBeVisible();
+    await degree.getByRole('button', { name: 'Issue document', exact: true }).click();
+    await expect(staff.page.getByRole('alert').filter({ hasText: 'Degree eligibility failed' })).toBeVisible();
+    const transfer = await create('credit-transfers', 'Browser credit transfer', { studentId: fixture.child, offeringId: target.id, sourceInstitution: 'External University', sourceCourseCode: 'EXT-101', sourceCourseTitle: 'Approved equivalent course', sourceCredits: 2, sourceGrade: 'A', gradePoints: 6, completedOn: '2025-01-01', evidenceUrl: 'https://example.test/source-transcript', approvalReference: 'EQUIVALENCE-101' });
+    await transfer.getByRole('button', { name: 'Approve transfer', exact: true }).click(); await expect(transfer).toContainText('Approved 2 credits');
+    await staff.page.reload(); await facility('credentials');
+    degree = staff.page.getByRole('article').filter({ has: staff.page.getByRole('heading', { name: 'Browser degree', exact: true }) });
+    await degree.getByRole('button', { name: 'Check degree eligibility', exact: true }).click();
+    await expect(staff.page.getByRole('heading', { name: 'Degree eligibility: Eligible', exact: true })).toBeVisible();
+    await degree.getByRole('button', { name: 'Issue document', exact: true }).click();
+    await expect(degree.getByRole('button', { name: 'Open issued document', exact: true })).toBeVisible();
+    const transcript = await create('credentials', 'Browser official transcript', { ...awardData, documentType: 'TRANSCRIPT' }, 'UNI-TRANSCRIPT-001');
+    await transcript.getByRole('button', { name: 'Issue document', exact: true }).click();
+    await expect(transcript.getByRole('button', { name: 'Open issued document', exact: true })).toBeVisible();
+    await student.page.goto('/student/institution');
+    const ownDegree = student.page.getByRole('article').filter({ has: student.page.getByRole('heading', { name: 'Browser degree', exact: true }) });
+    await ownDegree.getByRole('button', { name: 'Open issued document', exact: true }).click();
+    const document = student.page.getByRole('dialog', { name: 'Issued academic document', exact: true });
+    await expect(document.getByText('Document number: UNI-DEGREE-001', { exact: true })).toBeVisible();
+    await expect(document.getByText('CGPA: 9 · GPA credits: 4 · Backlogs: 0', { exact: true })).toBeVisible();
+    expect(await document.getByRole('button', { name: 'Revoke issued document', exact: true }).count()).toBe(0);
+    const printPromise = student.context.waitForEvent('page'); await document.getByRole('button', { name: 'Print / save PDF', exact: true }).click();
+    const print = await printPromise; await print.waitForLoadState('load'); await expect(print.getByText('Document number: UNI-DEGREE-001', { exact: true })).toBeVisible(); await expect(print.getByText('External University', { exact: false })).toBeVisible(); await print.close();
+    await document.screenshot({ path: 'qa/e2e-current/college-degree.png' });
+    await document.getByRole('button', { name: 'Close document', exact: true }).click();
+    await degree.getByRole('button', { name: 'Open issued document', exact: true }).click();
+    const staffDocument = staff.page.getByRole('dialog', { name: 'Issued academic document', exact: true });
+    await staffDocument.getByLabel('Revocation reason', { exact: true }).fill('University approval withdrawn in browser');
+    await staffDocument.getByRole('button', { name: 'Revoke issued document', exact: true }).click();
+    await expect(staffDocument.getByText('Status: REVOKED', { exact: true })).toBeVisible();
+    await student.page.reload(); await ownDegree.getByRole('button', { name: 'Open issued document', exact: true }).click();
+    await expect(document.getByText('Status: REVOKED', { exact: true })).toBeVisible();
+    await document.getByRole('button', { name: 'Close document', exact: true }).click();
+    await student.page.setViewportSize({ width: 390, height: 844 });
+    await student.page.waitForFunction(() => { const navigation = window.document.querySelector('[aria-label="Main navigation"]'); return !navigation || navigation.getBoundingClientRect().right <= 1; });
+    await expect.poll(() => student.page.evaluate(() => window.document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await student.page.screenshot({ path: 'qa/e2e-current/college-student-mobile.png', fullPage: true });
+    expect([...staff.errors, ...student.errors]).toEqual([]);
+  } finally { await staff.context.close(); await student.context.close(); }
 });

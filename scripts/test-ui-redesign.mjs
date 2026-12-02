@@ -42,9 +42,10 @@ async function contextFor(role, auth = true) {
     if (path === '/api/workspace/student/s-1') return ok({student:{firstName:'Learner',lastName:'One',currentClass:{name:'Grade 5'}},invoices:[{id:'invoice-1',invoiceNumber:'INV-001',term:{name:'Term 3'},dueDate:'2026-11-01',totalAmount:125000,balanceAmount:125000,status:'UNPAID'}],payments:[],attendance:[],grades:[],reportCards:[],events:[],attendanceSummary:{totalDays:0,attendanceRate:0}});
     if (path === '/api/students/me') return ok({firstName:'Learner',lastName:'One',class:{name:'Grade 5'},school:'Evidence Academy'});
     if (path === '/api/students/me/dashboard') return ok({attendance:{attendanceRate:0,totalDays:0},todaySchedule:[],pendingAssignments:[],recentGrades:[],announcements:[]});
-    if (path === '/api/students/me/assignments') { const assignment={id:'assignment-1',title:'Saved class task',description:'Explain your reasoning.',subject:'Math',dueDate:'2026-11-01',maxMarks:20,status:'SUBMITTED',submission:{submittedAt:'2026-10-11'}};return ok({pending:submittedWork?[]:[assignment],completed:submittedWork?[assignment]:[]}); }
+    if (path === '/api/students/me/assignments') { const assignment={id:'assignment-1',title:'Saved class task',description:'Explain your reasoning.',subject:'Math',dueDate:'2026-11-01',maxMarks:20,status:'SUBMITTED',submission:{submittedAt:'2026-10-11'}};return ok({pending:submittedWork?[]:[{...assignment,status:'PENDING',submission:null}],completed:submittedWork?[assignment]:[]}); }
     if (path === '/api/workspace/submissions' && route.request().method()==='POST') { submittedWork=true;return ok({id:'submission-1'}); }
     if (path === '/api/students/me/materials') return ok({curriculumMaterials:[{id:'material-1',title:'Saved teacher notes',url:'https://example.test/notes'}],borrowedBooks:[{id:'loan-1',book:{title:'Saved library book',author:'Author'},dueDate:'2026-11-01',status:'BORROWED'}]});
+    if (path === '/api/library/overview') return ok({books:[],students:[],reservations:[],policy:{dailyFine:0,graceDays:0,fineCap:0,loanDays:14,renewalDays:14,maxRenewals:1,holdDays:3},loans:[{id:'loan-1',book:{title:'Saved library book'},copy:{accessionNumber:'ACC-1'},dueDate:'2026-11-01',status:'OVERDUE',renewalCount:0,assessedFine:0,finePaid:0,finePayments:[]}]});
     if (path === '/api/workspace/terms') return ok([{id:'term-1',name:'Term 3'}]);
     if (path === '/api/payments-gateway/options') return ok({razorpay:false,upi:true,merchantName:'Fixture school'});
     if (path === '/api/workspace/pay') return ok({gatewayOrderId:'upi-fixture',amount:body.amount,currency:'INR',upiIntentUri:'upi://pay?pa=fixture%40upi&am=250.00&cu=INR'});
@@ -246,7 +247,8 @@ try {
   assert.deepEqual(requests.find(request=>request.path==='/api/workspace/submissions'&&request.body)?.body,{data:{assignmentId:'assignment-1',text:'Saved assignment answer'}});
   await learner.page.getByRole('heading',{name:'You’re caught up',exact:true}).waitFor();
   await learner.page.goto(base+'/student/library');
-  await learner.page.getByText('Saved library book',{exact:true}).waitFor();
+  await learner.page.getByRole('row').filter({hasText:'Saved library book'}).waitFor();
+  await learner.page.goto(base+'/student/materials');
   assert.equal(await learner.page.getByRole('link',{name:'Open resource',exact:false}).getAttribute('href'),'https://example.test/notes');
   await learner.context.close();
   checks.push('Student portal uses saved learning records, submits work to the API, and opens actual resource links');

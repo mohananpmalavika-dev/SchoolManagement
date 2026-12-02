@@ -9,10 +9,12 @@ import { PaymentsGatewayModule } from '../payments-gateway/payments-gateway.modu
 import { TimetableModule } from '../timetable/timetable.module';
 import { AssignmentFilesService } from './assignment-files.service';
 import { AssignmentFilesController } from './assignment-files.controller';
+import { StorageService } from '../../common/services/storage.service';
+import { LibraryModule } from '../library/library.module';
 
 @Module({
-  imports: [ParentEngagementNotificationsModule, ExaminationsModule, FeesModule, PaymentsGatewayModule, TimetableModule],
+  imports: [ParentEngagementNotificationsModule, ExaminationsModule, FeesModule, PaymentsGatewayModule, TimetableModule, LibraryModule],
   controllers: [AssignmentFilesController, WorkspaceController],
-  providers: [WorkspaceService, MisService, AssignmentFilesService],
+  providers: [WorkspaceService, MisService, AssignmentFilesService, StorageService],
 })
 export class WorkspaceModule {}

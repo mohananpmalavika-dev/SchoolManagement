@@ -153,7 +153,7 @@ export const recordSpecs:Record<string,RecordSpec> = {
       "author": "text",
       "isbn": "text",
       "category": "text",
-      "quantity": "int:1:10000!"
+      "quantity": "int:0:10000!"
     }
   },
   "borrowings": {

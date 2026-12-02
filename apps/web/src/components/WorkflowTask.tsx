@@ -15,6 +15,7 @@ const Institution = dynamic(
 );
 const Daily = dynamic(() => import('./SchoolFlow').then((m) => m.SchoolFlow), { loading });
 const Resource = dynamic(() => import('./ResourcePage').then((m) => m.ResourcePage), { loading });
+const Library = dynamic(() => import('./LibraryWorkspace').then(m => m.LibraryWorkspace), { loading });
 const Tabs = dynamic(() => import('./ResourceTabs').then((m) => m.ResourceTabs), { loading });
 const Academics = dynamic(
   () => import('./AcademicSetupWorkspace').then((m) => m.AcademicSetupWorkspace),
@@ -153,6 +154,7 @@ export function WorkflowTask({
     case 'rollover':
       return <Rollover />;
     case 'tabs':
+      if (task.resource === 'library') return <Library embedded student={portal==='student'}/>;
       return <Tabs resources={tabSets[task.resource!]} />;
     case 'resource': {
       if (task.resource === 'report-cards')

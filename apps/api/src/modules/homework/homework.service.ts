@@ -6,6 +6,7 @@ import {
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
 import { QueryHomeworkDto, HomeworkStatus } from './dto/query-homework.dto';
+import { publicSubmission } from '../workspace/submission-attachments';
 
 @Injectable()
 export class HomeworkService {
@@ -381,6 +382,6 @@ export class HomeworkService {
       throw new NotFoundException('Assignment not found');
     }
 
-    return assignment;
+    return { ...assignment, submissions: assignment.submissions.map(publicSubmission) };
   }
 }

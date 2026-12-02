@@ -47,7 +47,9 @@
     ".next-audit/types/**/*.ts",
     ".next-audit/dev/types/**/*.ts",
     ".next-homework-qa/types/**/*.ts",
-    ".next-homework-qa/dev/types/**/*.ts"
+    ".next-homework-qa/dev/types/**/*.ts",
+    ".next-library-qa/types/**/*.ts",
+    ".next-library-qa/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

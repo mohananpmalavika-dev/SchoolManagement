@@ -19,10 +19,10 @@ import {
   validateProfile,
   validateInstitutionData,
   scoreInstitutionResult,
-  institutionTranscript,
   institutionDay,
 } from './institution.rules';
 import { schoolEducationLevels } from '../preschool/school-programme';
+import { academicKinds, academicTranscripts, InstitutionAcademics, validateAcademicFields } from './institution-academics';
 type Actor = { userId: string; role: string; tenantId?: string };
 const masterKinds = [
   'departments',
@@ -430,6 +430,7 @@ export class InstitutionsService {
           row.status === 'CANCELLED' ||
           (activation &&
             row.status !== 'ACTIVE' &&
+            !(row.status === 'COMPLETED' && ((kind === 'credentials' && field.ref === 'batches') || (kind === 'credit-transfers' && field.ref === 'offerings'))) &&
             !(
               kind === 'placement-applications' &&
               field.ref === 'opportunities' &&
@@ -471,7 +472,7 @@ export class InstitutionsService {
     }
     if (refs.sessionId && refs.sessionId.data.offeringId !== data.offeringId)
       throw new BadRequestException('Session belongs to a different offering');
-    if (data.studentId && data.offeringId && kind !== 'registrations') {
+    if (data.studentId && data.offeringId && !['registrations', 'credit-transfers'].includes(kind)) {
       if (
         !(await db.institutionRecord.findFirst({
           where: {
@@ -628,6 +629,7 @@ export class InstitutionsService {
         ...scoreInstitutionResult(data, course.data, profile.gradeBands),
         courseId: course.id,
         courseName: course.name,
+        courseCode: course.code,
         batchId: batch.id,
         batchName: batch.name,
         programmeId: programme.id,
@@ -638,6 +640,7 @@ export class InstitutionsService {
         publishedAt: new Date().toISOString(),
       };
     }
+    await new InstitutionAcademics(db, tenantId).activate(row, refs, user.userId);
     if (kind === 'placement-applications')
       await this.placementEligible(
         db,
@@ -694,6 +697,7 @@ export class InstitutionsService {
       throw new BadRequestException('Provide a name and a valid optional reference code');
     const clean = validateInstitutionData(kind, input.data),
       tenantId = this.tenant(user);
+    validateAcademicFields(kind, clean);
     return this.transaction(async (tx) => {
       let existing: any;
       if (id) {
@@ -709,7 +713,7 @@ export class InstitutionsService {
         if (
           !['DRAFT', 'ACTIVE'].includes(existing.status) ||
           (existing.status === 'ACTIVE' &&
-            (masterKinds.includes(kind) || kind === 'results' || kind === 'registrations'))
+            (masterKinds.includes(kind) || kind === 'results' || kind === 'registrations' || academicKinds.includes(kind)))
         )
           throw new ConflictException(
             'This active record is locked. Use a new record or assessment attempt.'
@@ -850,7 +854,7 @@ export class InstitutionsService {
       return this.record(tx, tenantId, 'intakes', id);
     });
   }
-  async action(user: Actor, kind: string, id: string, action: string, version: number) {
+  async action(user: Actor, kind: string, id: string, action: string, version: number, reason?: string) {
     await this.definition(user, kind);
     if (
       !['activate', 'complete', 'cancel', 'publish'].includes(action) ||
@@ -878,7 +882,7 @@ export class InstitutionsService {
         (action === 'complete' && row.status !== 'ACTIVE') ||
         (kind === 'results' &&
           !(row.status === 'DRAFT' && ['publish', 'cancel'].includes(action))) ||
-        (action === 'publish' && kind !== 'results')
+        (action === 'publish' && !['results', 'credentials'].includes(kind))
       )
         throw new ConflictException('This action is not available for the current record status');
       if (kind === 'intakes' && action === 'complete')
@@ -887,11 +891,12 @@ export class InstitutionsService {
         );
       const data = { ...row.data };
       if (activation) {
-        if (kind === 'results' && action !== 'publish')
-          throw new BadRequestException('Use publish for assessment results');
+        if (['results', 'credentials'].includes(kind) && action !== 'publish')
+          throw new BadRequestException('Use publish to issue reviewed results or credentials');
         const refs = await this.references(tx, user, kind, data, true);
         await this.activateChecks(tx, user, { ...row, data }, refs);
       } else {
+        await new InstitutionAcademics(tx, tenantId).close({ ...row, data }, action, reason, user.userId);
         const dependents = Object.entries(institutionResources).flatMap(([other, config]) =>
           config.fields
             .filter((field) => field.ref === kind)
@@ -944,6 +949,22 @@ export class InstitutionsService {
       ).map((row: any) => row.studentId);
     throw new ForbiddenException('Use the staff institution workspace');
   }
+  async academicEligibility(user: Actor, studentId: string, batchId: string, completedOn?: string) {
+    const tenantId = this.tenant(user);
+    if (!studentId || !batchId || studentId.length > 100 || batchId.length > 100) throw new BadRequestException('Choose a student and cohort');
+    if (!this.manager(user) && !(await this.studentIds(user)).includes(studentId)) throw new ForbiddenException('Student is not linked to your account');
+    return this.transaction(async tx => {
+      const context = await new InstitutionAcademics(tx, tenantId).evidence(studentId, batchId, completedOn);
+      return { ...context.progress, studentId, studentName: context.student.firstName + ' ' + context.student.lastName, batch: context.batch.name, programme: context.programme.name };
+    });
+  }
+  async credential(user: Actor, id: string) {
+    const tenantId = this.tenant(user);
+    const row = await this.record(this.db, tenantId, 'credentials', id);
+    if (!this.manager(user) && !(await this.studentIds(user)).includes(row.studentId)) throw new ForbiddenException('Document is not linked to your account');
+    if (!row.data.snapshot || !['ACTIVE', 'CANCELLED'].includes(row.status)) throw new NotFoundException('Issued document not found');
+    return { id: row.id, code: row.code, version: row.version, status: row.status, snapshot: row.data.snapshot, revocation: row.data.revocation || null };
+  }
   async personal(user: Actor, requested?: string) {
     const tenantId = this.tenant(user),
       ids = await this.studentIds(user);
@@ -964,7 +985,7 @@ export class InstitutionsService {
         sessions: [],
       };
     const rows = await this.db.institutionRecord.findMany({
-      where: { tenantId, studentId, status: { in: ['ACTIVE', 'COMPLETED'] } },
+      where: { tenantId, studentId, OR: [{ status: { in: ['ACTIVE', 'COMPLETED'] } }, { kind: 'credentials', status: 'CANCELLED' }] },
       orderBy: { updatedAt: 'desc' },
       take: 10001,
     });
@@ -1004,11 +1025,13 @@ export class InstitutionsService {
           orderBy: { updatedAt: 'desc' },
         })
       : [];
+    const masters = await this.db.institutionRecord.findMany({ where: { tenantId, kind: { in: ['academic-regulations', 'batches', 'programmes', 'courses', 'offerings', 'sessions'] } }, take: 20001 });
+    if (masters.length > 20000) throw new BadRequestException('Academic history exceeds this report limit');
     return {
       students,
       studentId,
       records,
-      transcripts: institutionTranscript(records),
+      transcripts: academicTranscripts([...masters, ...records]),
       opportunities: opportunities.filter((row: any) => row.data.deadline >= institutionDay()),
       sessions,
     };
@@ -1054,9 +1077,8 @@ export class InstitutionsService {
       throw new BadRequestException(
         'Report exceeds 100,000 records; archive completed periods before generating it'
       );
-    const active = rows.filter((row: any) => row.status === 'ACTIVE'),
-      publishedResults = active.filter((row: any) => row.kind === 'results');
-    const transcripts = institutionTranscript(publishedResults),
+    const active = rows.filter((row: any) => row.status === 'ACTIVE');
+    const transcripts = academicTranscripts(rows),
       attendance = active.filter((row: any) => row.kind === 'session-attendance'),
       internships = rows.filter(
         (row: any) => row.kind === 'internships' && row.status !== 'CANCELLED'

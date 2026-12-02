@@ -35,7 +35,7 @@ export function navigationMatches(href: string, pathname: string, section: strin
   return (pathname === path || path !== '/dashboard' && pathname.startsWith(path + '/')) && (!targetSection || targetSection === (section || 'daily'));
 }
 function workspaceDestination(pathname: string): string {
-  const aliases: Record<string, string> = { '/student/academics': '/student/grades', '/student/library': '/student/materials', '/school/fees/preview': '/school/analytics', '/school/transport/driver': '/school/transport', '/dashboard/transport': '/parent/transport', '/driver': '/school/transport' };
+  const aliases: Record<string, string> = { '/student/academics': '/student/grades', '/school/fees/preview': '/school/analytics', '/school/transport/driver': '/school/transport', '/dashboard/transport': '/parent/transport', '/driver': '/school/transport' };
   return aliases[pathname] || pathname;
 }
 export function canAccessWorkspacePage(portal: Portal, role: string, pathname: string): boolean {
@@ -86,7 +86,7 @@ function baseNavigation(portal: Portal, role: string): NavigationGroup[] {
   ];
   if (portal === 'student') return [
     group('WORKSPACE', [['dashboard', 'Dashboard', LayoutDashboard], ['timetable', 'My timetable', CalendarDays], ['profile', 'My profile', Users]]),
-    group('MY LEARNING', [['ai-buddy', 'AI Study Buddy', Sparkles], ['assignments', 'Assignments', ClipboardCheck], ['quizzes', 'Quizzes', Zap], ['materials', 'Resources & library', Library], ['grades', 'My progress', BarChart3], ['report-cards', 'Report cards', FileCheck], ['attendance', 'My attendance', ClipboardCheck], ['check-in', 'Classroom check-in', ShieldCheck], ['portfolio', 'My portfolio', GraduationCap]]),
+    group('MY LEARNING', [['ai-buddy', 'AI Study Buddy', Sparkles], ['assignments', 'Assignments', ClipboardCheck], ['quizzes', 'Quizzes', Zap], ['materials', 'Learning resources', Library], ['library', 'My library', Library], ['grades', 'My progress', BarChart3], ['report-cards', 'Report cards', FileCheck], ['attendance', 'My attendance', ClipboardCheck], ['check-in', 'Classroom check-in', ShieldCheck], ['portfolio', 'My portfolio', GraduationCap]]),
   ];
   if (portal === 'parent') return [
     group('FAMILY', [['', 'Dashboard', LayoutDashboard], ['/dashboard/chat', 'Teacher chat', MessageSquare], ['fees', 'Fees & payments', CreditCard], ['attendance', 'Attendance', ClipboardCheck], ['grades', 'Learning progress', BookOpen], ['notifications', 'Notifications', Bell]]),

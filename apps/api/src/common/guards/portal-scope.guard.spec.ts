@@ -9,6 +9,8 @@ import { CheckInController } from '../../modules/operations/check-in.controller'
 import { BookingsController } from '../../modules/bookings/bookings.controller';
 import { ParentPortalController } from '../../modules/parent-portal/parent-portal.controller';
 import { CertificatesController } from '../../modules/certificates/certificates.controller';
+import { AssignmentFilesController } from '../../modules/workspace/assignment-files.controller';
+import { LibraryController } from '../../modules/library/library.controller';
 import { PortalScopeGuard } from './portal-scope.guard';
 
 describe('PortalScopeGuard', () => {
@@ -22,7 +24,7 @@ describe('PortalScopeGuard', () => {
     getHandler: () => handler,
     switchToHttp: () => ({ getRequest: () => ({ user: actor }) }),
   }) as unknown as ExecutionContext;
-  const savedControllers = [OperationsController, SavedTransportController, CheckInController, BookingsController, ParentPortalController, CertificatesController];
+  const savedControllers = [OperationsController, SavedTransportController, CheckInController, BookingsController, ParentPortalController, CertificatesController, AssignmentFilesController, LibraryController];
 
   beforeEach(() => {
     process.env.NODE_ENV = 'production';

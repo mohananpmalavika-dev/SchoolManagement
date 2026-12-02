@@ -188,6 +188,7 @@ await context.route('**/api/**', async (route) => {
   if (path === '/workspace/terms') return ok([{ id: termId, name: 'Term 1' }]);
   if (path === '/workspace/students')
     return ok(children.map((child) => ({ ...child, currentClassId: classId, status: 'ACTIVE' })));
+  if (path === '/library/overview') return ok({books,loans:[],reservations:[],students:[],policy:{dailyFine:0,graceDays:0,fineCap:0,loanDays:14,renewalDays:14,maxRenewals:1,holdDays:3}});
   if (path === '/workspace/books') {
     if (route.request().method() === 'POST') {
       const data = route.request().postDataJSON().data;

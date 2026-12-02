@@ -5,6 +5,8 @@ module.exports = {
   distDir: process.env.WEB_BUILD_DIR || '.next',
   outputFileTracingRoot: path.join(__dirname, '../..'),
   reactStrictMode: true, poweredByHeader: false, output: 'standalone',
+  // Five 5 MB notebooks plus multipart fields must pass through the API proxy intact.
+  experimental: { proxyClientMaxBodySize: '26mb' },
   transpilePackages: ['@krypton/types', '@krypton/utils'],
   async headers() {
     return [{ source: '/:path*', headers: [

@@ -689,7 +689,7 @@ export const schoolResources:Record<string,ResourceConfig>={
         "label": "Quantity",
         "required": true,
         "type": "number",
-        "min": 1,
+        "min": 0,
         "max": 10000
       }
     ],

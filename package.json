@@ -49,6 +49,7 @@
     "test:ui:workspace-access": "node scripts/test-workspace-access.mjs",
     "test:ui:meetings": "node scripts/test-meetings-ui.mjs",
     "test:ui:chat": "node scripts/test-chat-ui.mjs",
+    "test:ui:library": "node scripts/test-library-ui.mjs",
     "test:ui:proxy": "node scripts/test-api-proxy.mjs",
     "test:ui:durable-modules": "node scripts/test-durable-modules-ui.mjs",
     "test:ui:teacher-ai": "node scripts/test-teacher-ai-ui.mjs",

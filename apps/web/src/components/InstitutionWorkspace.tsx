@@ -15,6 +15,7 @@ import { preferredStudent, useStudentPreference } from '@/hooks/useStudentPrefer
 import { messageFor } from '@/lib/workspace';
 import { Button } from './ui';
 import { EmptyState, PageHeading, Panel, StatusPill } from './WorkspaceUI';
+import { AcademicDocumentDialog, DegreeEligibility } from './InstitutionAcademicDocuments';
 
 type Row = InstitutionRecordData;
 const root = '/institutions';
@@ -77,6 +78,7 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
     [values, setValues] = useState<Record<string, string>>({}),
     [formError, setFormError] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
+  const [credentialId, setCredentialId] = useState(''), [eligibility, setEligibility] = useState<any>(null);
   const facilities = profile
     ? resourcesForInstitution(profile.types).filter(
         ([key, config]) =>
@@ -183,7 +185,7 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
     }
   }
   function open(row: Row | 'new') {
-    const initial: Record<string, string> = { name: row === 'new' ? '' : row.name };
+    const initial: Record<string, string> = { name: row === 'new' ? '' : row.name, code: row === 'new' ? '' : row.code };
     for (const field of config.fields) {
       const value = row === 'new' ? undefined : row.data[field.key];
       initial[field.key] =
@@ -227,7 +229,7 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
       ).slice(0, 160);
       const id = editing && editing !== 'new' ? editing.id : '';
       const payload = {
-        data: { name, data, ...(id && editing !== 'new' ? { version: editing!.version } : {}) },
+        data: { name, data, ...(values.code.trim() ? { code: values.code.trim() } : {}), ...(id && editing !== 'new' ? { version: editing!.version } : {}) },
       };
       if (id) await apiClient.patch(root + '/records/' + kind + '/' + id, payload);
       else await apiClient.post(root + '/records/' + kind, payload);
@@ -313,7 +315,7 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
       : value;
   }
   return (
-    <div className="institution-workspace content-stack">
+    <div className="institution-workspace content-stack min-w-0" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeading
         eyebrow="ONE CAMPUS, EVERY LEARNING PATH"
         title={personal ? 'My institution journey' : 'Institution workspace'}
@@ -466,6 +468,7 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
           setStudentId={setStudentId}
           studentRole={user?.role === 'STUDENT'}
           busy={busy}
+          openCredential={setCredentialId}
           apply={(id) =>
             void mutate(
               () => apiClient.post(root + '/apply', { opportunityId: id }),
@@ -487,6 +490,7 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
                     setSearch('');
                     setKind(event.target.value);
                     setReport(null);
+                    setEligibility(null);
                   }}
                 >
                   {['Prepare', 'Enrol', 'Teach', 'Assess', 'Careers', 'Services', 'Support'].map(
@@ -524,6 +528,7 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
               )}
             </div>
             {report && <InstitutionReport report={report} />}
+            {eligibility && <Panel title="Saved academic eligibility"><div className="p-5"><DegreeEligibility progress={eligibility}/></div></Panel>}
             {config && (
               <Panel title={config.title} subtitle={config.description}>
                 <div className="p-5 content-stack">
@@ -596,13 +601,20 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
                                 ))}
                             </dl>
                           </details>
-                          {row.data.snapshot && (
+                          {row.kind === 'results' && row.data.snapshot && (
                             <p className="font-semibold">
                               {row.data.snapshot.percentage}% · Grade {row.data.snapshot.grade} ·{' '}
                               {row.data.snapshot.earnedCredits} / {row.data.snapshot.credits}{' '}
                               credits · {row.data.snapshot.passed ? 'Passed' : 'Backlog'}
                             </p>
                           )}
+                          {kind === 'credit-transfers' && row.data.snapshot && <p>Approved {row.data.snapshot.credits} credits · {row.data.snapshot.courseCode} · Regulation version {row.data.snapshot.regulationVersion}</p>}
+                          {kind === 'credentials' && row.data.snapshot && <Button size="sm" variant="outline" onClick={() => setCredentialId(row.id)}>Open issued document</Button>}
+                          {kind === 'credentials' && row.status === 'DRAFT' && <Button size="sm" variant="outline" disabled={busy} onClick={async () => {
+                            setBusy(true); setError('');
+                            try { setEligibility((await apiClient.get(root + '/eligibility', { params: { studentId: row.studentId, batchId: row.data.batchId, completedOn: row.data.completedOn } })).data); }
+                            catch (err) { setError(messageFor(err)); } finally { setBusy(false); }
+                          }}>Check degree eligibility</Button>}
                           {manager &&
                             kind === 'intakes' &&
                             row.status === 'ACTIVE' &&
@@ -642,6 +654,9 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
                                     'hostel-rooms',
                                     'registrations',
                                     'results',
+                                    'academic-regulations',
+                                    'credit-transfers',
+                                    'credentials',
                                   ].includes(kind))) && (
                                 <Button
                                   size="sm"
@@ -653,9 +668,9 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
                                 </Button>
                               )}
                               {(row.status === 'DRAFT'
-                                ? [kind === 'results' ? 'publish' : 'activate', 'cancel']
+                                ? [['results', 'credentials'].includes(kind) ? 'publish' : 'activate', 'cancel']
                                 : row.status === 'ACTIVE' && kind !== 'results'
-                                  ? kind === 'intakes'
+                                  ? kind === 'credentials' ? [] : ['intakes', 'academic-regulations', 'credit-transfers'].includes(kind)
                                     ? ['cancel']
                                     : ['complete', 'cancel']
                                   : []
@@ -682,15 +697,15 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
                                           { version: row.version }
                                         ),
                                       action === 'publish'
-                                        ? 'Result published.'
+                                        ? kind === 'credentials' ? 'Academic document issued.' : 'Result published.'
                                         : 'Record ' + action + 'd.'
                                     );
                                   }}
                                 >
                                   {action === 'publish'
-                                    ? 'Publish result'
+                                    ? kind === 'credentials' ? 'Issue document' : 'Publish result'
                                     : action === 'activate'
-                                      ? 'Activate record'
+                                      ? kind === 'credit-transfers' ? 'Approve transfer' : kind === 'academic-regulations' ? 'Activate rules' : 'Activate record'
                                       : action === 'complete'
                                         ? 'Mark complete'
                                         : 'Cancel record'}
@@ -752,6 +767,7 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
                 />
               </div>
               <div className="form-grid">
+                <div className="field"><label htmlFor="institution-code">Reference / document number (optional)</label><input id="institution-code" maxLength={80} disabled={busy} value={values.code || ''} onChange={event => setValues(current => ({ ...current, code: event.target.value }))}/><p className="muted text-sm">A unique reference is generated when left blank.</p></div>
                 {config.fields.map((field) => (
                   <div className="field" key={field.key}>
                     <label htmlFor={'institution-' + field.key}>
@@ -850,6 +866,7 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
           </>
         )}
       </dialog>
+      {credentialId && <AcademicDocumentDialog id={credentialId} manager={manager} onClose={() => setCredentialId('')} onChanged={() => { void load(); }}/>}
     </div>
   );
 }
@@ -965,6 +982,7 @@ function InstitutionPersonal({
   studentRole,
   busy,
   apply,
+  openCredential,
 }: {
   family: any;
   loading: boolean;
@@ -973,6 +991,7 @@ function InstitutionPersonal({
   studentRole: boolean;
   busy: boolean;
   apply: (id: string) => void;
+  openCredential: (id: string) => void;
 }) {
   if (!family) return loading ? <p role="status">Loading your institution records…</p> : null;
   return (
@@ -1006,6 +1025,7 @@ function InstitutionPersonal({
           subtitle={`${row.earnedCredits} / ${row.attemptedCredits} credits · CGPA ${row.cgpa ?? '—'} · ${row.backlogs} backlogs`}
         >
           <div className="p-5 content-stack">
+            {row.checks && <DegreeEligibility progress={row}/>}
             <p className="muted">
               Published institutional results; the institution’s reviewed credit rules apply.
             </p>
@@ -1123,6 +1143,7 @@ function InstitutionPersonal({
                 <h3 className="font-semibold">{row.name}</h3>
                 <p className="muted">{institutionResources[row.kind]?.title}</p>
                 <StatusPill value={row.status} />
+                {row.kind === 'credentials' && row.data.snapshot && <Button size="sm" variant="outline" onClick={() => openCredential(row.id)}>Open issued document</Button>}
                 <dl className="institution-details">
                   {institutionResources[row.kind]?.fields
                     .filter((field) => !field.ref && row.data[field.key] !== undefined)

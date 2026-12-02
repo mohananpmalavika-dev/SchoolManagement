@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Request, UploadedFiles, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Post, Request, UploadedFiles, UseInterceptors } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import { PortalScope } from '../../common/decorators/portal-scope.decorator';
@@ -20,5 +20,6 @@ export class AssignmentFilesController {
   submit(@Request() req: any, @Body() dto: FileSubmissionDto, @UploadedFiles() files: Express.Multer.File[]) { return this.service.submit(req.user, dto, files || []); }
 
   @Get(':submissionId/:attachmentId')
+  @Header('Cache-Control', 'private, no-store')
   open(@Request() req: any, @Param('submissionId', ParseUUIDPipe) submissionId: string, @Param('attachmentId', ParseUUIDPipe) attachmentId: string) { return this.service.open(req.user, submissionId, attachmentId); }
 }

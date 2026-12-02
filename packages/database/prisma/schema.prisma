@@ -504,6 +504,7 @@ model Student {
   admissionApplications AdmissionRecord[]
   userId                String?                @unique
   submissions           AssignmentSubmission[]
+  libraryReservations   LibraryReservation[]
   id                    String                 @id @default(uuid())
   tenantId              String
   admissionNumber       String
@@ -1664,6 +1665,8 @@ model Book {
   updatedAt DateTime @updatedAt
 
   borrowings BookBorrowing[]
+  copies BookCopy[]
+  reservations LibraryReservation[]
 
   @@index([tenantId])
   @@index([isbn])
@@ -1681,18 +1684,94 @@ model BookBorrowing {
   returnDate   DateTime?
   status       BorrowingStatus @default(BORROWED)
   fine         Int             @default(0)
+  finePaid     Int             @default(0)
+  dailyFine    Int             @default(0)
+  graceDays    Int             @default(0)
+  fineCap      Int             @default(0)
+  renewalCount Int             @default(0)
+  copyId       String?
   notes        String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  copy BookCopy? @relation(fields: [copyId], references: [id])
+  finePayments LibraryFinePayment[]
 
   @@index([tenantId])
   @@index([bookId])
   @@index([borrowerId])
   @@index([status])
   @@map("book_borrowings")
+}
+
+model BookCopy {
+  id String @id @default(uuid())
+  tenantId String
+  bookId String
+  accessionNumber String
+  barcode String
+  status String @default("AVAILABLE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  borrowings BookBorrowing[]
+  reservations LibraryReservation[]
+  @@unique([tenantId, accessionNumber])
+  @@unique([tenantId, barcode])
+  @@index([tenantId, bookId, status])
+  @@map("book_copies")
+}
+
+model LibraryPolicy {
+  tenantId String @id
+  dailyFine Int @default(0)
+  graceDays Int @default(0)
+  fineCap Int @default(0)
+  loanDays Int @default(14)
+  renewalDays Int @default(14)
+  maxRenewals Int @default(1)
+  holdDays Int @default(3)
+  updatedAt DateTime @updatedAt
+  @@map("library_policies")
+}
+
+model LibraryReservation {
+  id String @id @default(uuid())
+  tenantId String
+  bookId String
+  studentId String
+  copyId String?
+  status String @default("WAITING")
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id])
+  copy BookCopy? @relation(fields: [copyId], references: [id])
+  @@index([tenantId, bookId, status, createdAt])
+  @@index([tenantId, studentId])
+  @@map("library_reservations")
+}
+
+model LibraryFinePayment {
+  id String @id @default(uuid())
+  tenantId String
+  borrowingId String
+  amount Int
+  paymentMethod String
+  reference String?
+  receiptNumber String
+  idempotencyKey String
+  receivedBy String
+  createdAt DateTime @default(now())
+  borrowing BookBorrowing @relation(fields: [borrowingId], references: [id])
+  @@unique([tenantId, idempotencyKey])
+  @@unique([tenantId, receiptNumber])
+  @@unique([tenantId, paymentMethod, reference])
+  @@index([tenantId, borrowingId])
+  @@map("library_fine_payments")
 }
 
 enum BorrowerType {

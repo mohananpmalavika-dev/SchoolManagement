@@ -78,10 +78,23 @@ assert.equal(
   ),
   'MIDDLE'
 );
-for (const name of names.filter((name) => name > alignment))
+for (const name of names.filter((name) => name > alignment)) {
+  if(name === '20261202030000_library_circulation') {
+    run(`INSERT INTO books(id,"tenantId",title,quantity,available,"updatedAt") VALUES ('legacy-library-book','legacy-tenant','Historical library stock',1,0,now());
+      INSERT INTO book_borrowings(id,"tenantId","bookId","borrowerType","borrowerId","dueDate",status,fine,"updatedAt") VALUES
+      ('legacy-library-active','legacy-tenant','legacy-library-book','STUDENT','legacy-borrower',now(),'BORROWED',300,now()),
+      ('legacy-library-lost','legacy-tenant','legacy-library-book','STUDENT','legacy-borrower',now(),'LOST',200,now()),
+      ('legacy-library-returned','legacy-tenant','legacy-library-book','STUDENT','legacy-borrower',now(),'RETURNED',100,now());`);
+  }
   execFileSync(psql, ['--no-psqlrc', '-v', 'ON_ERROR_STOP=1', '-d', url, '-f', fileURLToPath(new URL(name + '/migration.sql', migrations))], { stdio: 'pipe' });
+}
+assert.equal(run(`SELECT quantity || ':' || available FROM books WHERE id='legacy-library-book'`), '2:0');
+assert.equal(run(`SELECT count(*) FROM book_copies WHERE "bookId"='legacy-library-book' AND status IN ('LOANED','LOST')`), '2');
+assert.equal(run(`SELECT count(*) FROM book_borrowings WHERE "bookId"='legacy-library-book' AND "copyId" IS NOT NULL`), '2');
+assert.equal(run(`SELECT fine FROM book_borrowings WHERE id='legacy-library-active'`), '300');
+assert.equal(run(`SELECT count(*) FROM book_borrowings WHERE id='legacy-library-returned' AND "copyId" IS NULL AND fine=100`), '1');
 assert.equal(run(`SELECT count(*) FROM information_schema.columns WHERE table_name='communications' AND column_name='deliveryKey'`), '1');
 assert.equal(run(`SELECT count(*) FROM information_schema.columns WHERE table_name='report_cards' AND column_name='gradeSnapshot'`), '1');
 console.log(
-  'PASS: Complete migration replay, preschool tables and additive India alignment; legacy payments, education levels and address data preserved.'
+  'PASS: Complete migration replay; legacy payments, education levels, addresses, library stock, active/lost copy links and historical fines preserved.'
 );

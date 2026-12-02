@@ -7,7 +7,7 @@ const baseUrl = process.env.UI_BASE_URL || 'http://localhost:3147';
 await mkdir(output, { recursive: true });
 const suites = [
   'ui-redesign', 'navigation-ui', 'single-sign-in', 'preschool-ui',
-  'school-payments-ui', 'school-records-ui', 'chat-ui', 'meetings-ui',
+  'school-payments-ui', 'school-records-ui', 'chat-ui', 'meetings-ui', 'library-ui',
   'teacher-ai-ui', 'advanced-analytics-ui', 'predictive-analytics-ui',
   'modern-workspace-ui', 'api-proxy', 'durable-modules-ui',
   'school-payment-settings-ui', 'academic-rollover-ui', 'push-notifications-ui',

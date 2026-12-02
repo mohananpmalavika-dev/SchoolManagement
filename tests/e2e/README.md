@@ -1,6 +1,6 @@
 # Current Playwright verification
 
-`pnpm test:e2e` runs seven current tests against a real local Next.js server and an authenticated Nest/PostgreSQL harness. It checks all five durable replacements: admission create/accept/reload, substitution save/reload, student check-in/closed-code rejection, teacher availability/family PTM/confirmation, and transport passenger/trip completion. It also checks authentication/tenant denial and retired preview contracts. The harness independently verifies PostgreSQL rows after the browser run.
+`pnpm test:e2e` runs nine current tests against a real local Next.js server and an authenticated Nest/PostgreSQL harness. It checks admission create/accept/reload, substitution save/reload, student check-in/closed-code rejection, teacher availability/family PTM/confirmation, transport passenger/trip completion, notebook photo/PDF submission through teacher review and marks/feedback, and library copy labels/renewal/reservation/fine collection. It also checks authentication/tenant denial and retired preview contracts. The harness independently verifies PostgreSQL rows after the browser run.
 
 Use a migrated disposable database ending in `_test` or `_qa`. Never supply a live school database. Apply all migrations and generate Prisma before running.
 
@@ -23,9 +23,9 @@ pnpm test:e2e
 pnpm test:e2e:report
 ```
 
-The harness binds the test API to loopback port 15439, seeds isolated tenants/accounts/records and issues short-lived test JWTs. The browser uses the actual Next `/api/v1` rewrite. No browser API mock responses are used. The session Redis and email adapters are local test doubles: this run does not validate deployed Redis, real login/MFA/email delivery, provider payments, GPS devices or private storage. Those have separate verification requirements in [deployment acceptance](../../docs/DEPLOYMENT_ACCEPTANCE.md).
+The harness binds the test API to loopback port 15439, seeds isolated tenants/accounts/records and issues short-lived test JWTs. The browser uses the actual Next `/api/v1` rewrite. No browser API mock responses are used. Notebook bytes use an in-memory storage adapter and a loopback HTTP file server with expiring file links; the test opens the uploaded image and compares downloaded photo/PDF bytes. The session Redis and email adapters are also local test doubles. This run does not validate deployed S3 bucket privacy, Redis, real login/MFA/email delivery, provider payments or GPS devices. Those have separate verification requirements in [deployment acceptance](../../docs/DEPLOYMENT_ACCEPTANCE.md).
 
-Options such as `pnpm test:e2e -- --grep transport` pass to Playwright, but the database postconditions require the full seven-test workflow run for a passing release gate. Use the complete command for acceptance. The wider `pnpm test:db:school` suite runs authenticated API/database security and concurrency checks independently.
+Options such as `pnpm test:e2e -- --grep transport` pass to Playwright, but the database postconditions require the full nine-test workflow run for a passing release gate. Use the complete command for acceptance. The wider `pnpm test:db:school` suite runs authenticated API/database security and concurrency checks independently.
 
 Current results: `test-results/current/.last-run.json`, `qa/e2e-current/results.json`, and `qa/e2e-current/report`. A failed browser run fails the enclosing database test. Stop your own web/database test services when finished; Next may regenerate its local type references for your chosen build directory.
 

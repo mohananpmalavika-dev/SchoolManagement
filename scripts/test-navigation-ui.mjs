@@ -27,6 +27,7 @@ async function session(role, programme) {
     if (path === '/students/me/dashboard') return ok({ attendance: { attendanceRate: 0, totalDays: 0 }, todaySchedule: [], pendingAssignments: [], recentGrades: [], announcements: [] });
     if (path === '/students/me/grades') return ok({ overallAverage: null, recentAssessments: [] });
     if (path === '/students/me/materials') return ok({ curriculumMaterials: [], borrowedBooks: [] });
+    if (path === '/library/overview') return ok({books:[],loans:[],reservations:[],students:[],policy:{dailyFine:0,graceDays:0,fineCap:0,loanDays:14,renewalDays:14,maxRenewals:1,holdDays:3}});
     if (path === '/operations/options') return ok({ schools: [], students: [], classes: [], staff: [], routes: [], entries: [] });
     if (path === '/bookings/options') return ok({ teachers: [] });
     if (path === '/bookings') return ok([{ id: 'meeting-1', teacherId: 'teacher-1', status: 'PENDING', bookingDate: '2026-11-20', startTime: '15:00', endTime: '15:30', topic: 'Learning review' }]);
@@ -96,10 +97,15 @@ try {
     assert.equal(hrefs.includes('/school/ptm'), ['PRINCIPAL','SCHOOL_ADMIN'].includes(role));
     if (managers.includes(role) && programme !== 'PRESCHOOL') assert(hrefs.includes('/school/smart-attendance'));
     if (role === 'STUDENT') {
-      assert(!hrefs.includes('/student/academics') && !hrefs.includes('/student/library'), 'Duplicate student content must use its canonical menu entry');
+      assert(!hrefs.includes('/student/academics'), 'Duplicate assessment content must use its canonical menu entry');
+      assert(hrefs.includes('/student/library'), 'Dedicated library circulation must have a menu entry');
       assert.equal(links.find(link => link.href === '/student/grades').label, 'My progress');
-      assert.equal(links.find(link => link.href === '/student/materials').label, 'Resources & library');
-      for (const [alias, title, canonical] of [['academics', 'My progress', 'grades'], ['library', 'Resources & library', 'materials']]) {
+      assert.equal(links.find(link => link.href === '/student/materials').label, 'Learning resources');
+      assert.equal(links.find(link => link.href === '/student/library').label, 'My library');
+      await page.goto(base + '/student/library');
+      await page.getByRole('heading',{name:'My library',exact:true}).waitFor();
+      await page.getByRole('heading',{name:'No library loans yet',exact:true}).waitFor();
+      for (const [alias, title, canonical] of [['academics', 'My progress', 'grades']]) {
         await page.goto(base + '/student/' + alias);
         await page.getByRole('heading', { name: title, exact: true }).waitFor();
         assert.equal(await page.locator('a[aria-current="page"]').getAttribute('href'), '/student/' + canonical);
@@ -251,7 +257,7 @@ try {
       '/admin/admissions': 'Legacy platform admissions route; school admissions are managed in school portals',
       '/': 'Entry redirect', '/login': 'Sign-in page', '/forgot-password': 'Account recovery', '/reset-password': 'Private reset link',
       '/admin/login': 'Sign-in alias', '/teacher/login': 'Sign-in alias', '/student/login': 'Sign-in alias', '/parent/login': 'Sign-in alias',
-      '/student': 'Dashboard redirect', '/student/academics': 'Alias of My progress', '/student/library': 'Alias of Resources & library',
+      '/student': 'Dashboard redirect', '/student/academics': 'Alias of My progress',
       '/admissions': 'Alias of Admission application', '/verify/certificate/[token]': 'Requires a certificate verification token',
       '/ptm/room/[roomId]': 'Opened from a specific meeting',
       '/school/fees/preview': 'Alias of Advanced analytics', '/school/transport/driver': 'Alias of Trips & bus tracking', '/driver': 'Standalone transport alias',

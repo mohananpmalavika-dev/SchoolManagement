@@ -13,10 +13,11 @@ import { prepareAcademicClass } from './academic-class';
 import { prepareAcademicMaster, setCurrentAcademicMaster } from './academic-masters';
 import { schoolEducationLevels } from '../preschool/school-programme';
 import { publicSubmission, submissionAttachments, SubmissionAttachment } from './submission-attachments';
+import { LibraryService } from '../library/library.service';
 const teacherRoles = ['TEACHER', 'CLASS_TEACHER', 'EXAM_OFFICER'];
 @Injectable()
 export class WorkspaceService {
-  constructor(private prisma: PrismaService, private tenants: TenantService, private fees: FeesService, private paymentsGateway: PaymentsGatewayService, private timetable: TimetableService, private exams: ExaminationsService, private familyNotifications: ParentEngagementNotificationsService) {}
+  constructor(private prisma: PrismaService, private tenants: TenantService, private fees: FeesService, private paymentsGateway: PaymentsGatewayService, private timetable: TimetableService, private exams: ExaminationsService, private familyNotifications: ParentEngagementNotificationsService, private library: LibraryService = new LibraryService(prisma, tenants)) {}
  private tenant(){return this.tenants.requireTenantContext();}
  private staffRole(user:any){if(['PARENT','STUDENT'].includes(user.role))throw new ForbiddenException('Staff access required');}
  private async classIds(user:any):Promise<string[]|null>{
@@ -97,6 +98,8 @@ export class WorkspaceService {
  }
  async write(user:any,resource:string,input:Record<string,unknown>,id?:string){
   if(resource==='submissions')return this.submission(user,input,id);
+  if(resource==='books'){const spec=this.writer(user,resource);return this.library.saveBook(user,parseRecord(spec,input,!!id),id);}
+  if(resource==='borrowings'){this.writer(user,resource);if(id)throw new BadRequestException('This record cannot be edited here');const data=parseRecord(recordSpecs.borrowings,input);return this.library.issue(user,{bookId:data.bookId,borrowerId:data.borrowerId,dueDate:data.dueDate.toISOString().slice(0,10)});}
   if(resource==='messages')return this.sendMessage(user,input);
   const spec=this.writer(user,resource);const tenantId=this.tenant();const data=parseRecord(spec,input,!!id);const db=this.prisma as any;
   for(const [key,rule] of Object.entries(spec.fields))if(rule.startsWith('ref:')&&data[key]){
@@ -141,31 +144,15 @@ export class WorkspaceService {
   else if(resource==='payments')result=await this.fees.recordPayment({...data,paymentDate:data.paymentDate?.toISOString()} as any,user.userId);
   else if(resource==='timetable')result=await this.timetable.createEntry(data as any);
   else if(resource==='examinations'){const {subjectId,totalMarks,...exam}=data;result=await this.prisma.examination.create({data:{...exam,tenantId,subjects:{create:{subjectId,totalMarks}}} as any});}
-  else if(resource==='borrowings'){
-   if(data.dueDate<new Date())throw new BadRequestException('Due date must be in the future');
-   result=await this.prisma.$transaction(async tx=>{
-    const available=await tx.book.updateMany({where:{id:data.bookId,tenantId,available:{gt:0}},data:{available:{decrement:1}}});
-    if(!available.count)throw new BadRequestException('No copies are available');
-    return tx.bookBorrowing.create({data:{...data,tenantId,borrowerType:'STUDENT'} as any});
-   });
-  }else{
+  else{
    if(resource==='schools'&&!id){
     const schools=await this.prisma.school.findMany({where:{tenantId,isActive:true},select:{programme:true,educationLevel:true}});
     data.programme=schools.length&&schools.every(s=>s.programme==='PRESCHOOL')?'PRESCHOOL':schools.some(s=>s.programme!=='STANDARD')?'COMBINED':'STANDARD';
     data.educationLevel=schoolEducationLevels(data.programme,schools.flatMap(s=>s.educationLevel));
    }
    if(resource==='staff'&&data.department!==undefined)data.isTeacher=data.department==='TEACHING';
-   if(resource==='books'&&!id)data.available=data.quantity;
    if(resource==='tickets'&&!id)data.createdBy=user.userId;
-   if(resource==='books'&&id&&data.quantity!==undefined){
-    result=await this.prisma.$transaction(async tx=>{
-     // Serialize stock edits with the same book row used by borrowing transactions.
-     await tx.book.update({where:{id,tenantId},data:{updatedAt:new Date()}});
-     const book=await tx.book.findFirstOrThrow({where:{id,tenantId}});const onLoan=book.quantity-book.available;
-     if(data.quantity<onLoan)throw new BadRequestException('Quantity cannot be smaller than copies on loan');
-     return tx.book.update({where:{id,tenantId},data:{...data,available:data.quantity-onLoan}});
-    });
-   }else result=id?await db[spec.model].update({where:{id},data}):await db[spec.model].create({data:{...data,...(resource==='guardian-links'?{}:{tenantId})}});
+   result=id?await db[spec.model].update({where:{id},data}):await db[spec.model].create({data:{...data,...(resource==='guardian-links'?{}:{tenantId})}});
   }
   await this.audit(user,id?'RECORD_UPDATED':'RECORD_CREATED',resource,result.id);return {id:result.id};
  }
@@ -173,7 +160,7 @@ export class WorkspaceService {
  async action(user:any,resource:string,id:string,action:string){
   this.writer(user,resource);const tenantId=this.tenant();
   if(resource==='report-cards'&&action==='publish'){await this.exams.publishReportCard(id,user.userId);}
-  else if(resource==='borrowings'&&action==='return'){await this.prisma.$transaction(async tx=>{const loan=await tx.bookBorrowing.findFirst({where:{id,tenantId}});if(!loan)throw new NotFoundException('Loan not found');const changed=await tx.bookBorrowing.updateMany({where:{id,tenantId,status:{in:['BORROWED','OVERDUE']}},data:{status:'RETURNED',returnDate:new Date()}});if(changed.count)await tx.book.update({where:{id:loan.bookId,tenantId},data:{available:{increment:1}}});});}
+  else if(resource==='borrowings'&&action==='return'){await this.library.returnLoan(user,id);}
   else if((resource==='years'||resource==='terms')&&action==='current'){await this.prisma.$transaction(async tx=>{await tx.tenant.update({where:{id:tenantId},data:{updatedAt:new Date()}});await setCurrentAcademicMaster(tx,tenantId,resource,id);});}
   else if(resource==='examinations'&&action==='publish'){if(!await this.prisma.examination.findFirst({where:{id,tenantId}}))throw new NotFoundException('Assessment not found');await this.prisma.examination.update({where:{id,tenantId},data:{isPublished:true}});}
   else throw new BadRequestException('Unknown action');

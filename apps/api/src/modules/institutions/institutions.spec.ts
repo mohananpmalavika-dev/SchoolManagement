@@ -12,6 +12,8 @@ import {
   institutionDay,
 } from './institution.rules';
 import { InstitutionsService } from './institutions.service';
+import { academicProgress, academicTranscripts } from './institution-academics';
+import { institutionDay as today } from './institution.rules';
 
 const tenantId = 'tenant-a';
 const manager = { userId: 'admin', tenantId, role: 'PRINCIPAL' };
@@ -39,6 +41,7 @@ function matches(row: any, where: any): boolean {
 function memoryDatabase() {
   let sequence = 0;
   const tables: Record<string, any[]> = {
+    tenant: [{ id: tenantId, name: 'Verified College' }],
     institutionProfile: [
       {
         tenantId,
@@ -165,6 +168,134 @@ function memoryDatabase() {
   return db;
 }
 
+describe('Reviewed university regulations, transfers and academic document register', () => {
+  let db: any, service: InstitutionsService, batch: any, course: any, offering: any, transferOffering: any;
+  const courseRules = { credits: 4, internalMax: 20, externalMax: 60, practicalMax: 20, passPercent: 40, externalPassPercent: 40, practicalPassPercent: 40 };
+  async function draft(kind: string, data: any, actor = manager) { return service.save(actor, kind, { name: kind, data }); }
+  async function active(kind: string, data: any) { const row = await draft(kind, data); return service.action(manager, kind, row.id, 'activate', row.version); }
+  function policy(overrides = {}) { return { batchId: batch.id, university: 'Configured University', regulation: '2025 credit regulations', regulationUrl: 'https://example.test/approved-rules', approvalReference: 'ACADEMIC-COUNCIL-25', awardTitle: 'Bachelor of Technology', signatory: 'Registrar, Configured University', minimumCredits: 6, minimumInstitutionCredits: 4, minimumCgpa: 7, maximumTransferCredits: 2, minimumTransferGradePoints: 5, transferGpa: 'EXCLUDE', mandatoryCourseCodes: course.code, minimumStudyDays: 0, maximumStudyDays: 15000, minimumAttendancePercent: 0, minimumInternshipHours: 0, projectRequired: 'NO', review: 'REVIEWED', ...overrides }; }
+  async function reviewed(overrides = {}) { return active('academic-regulations', policy(overrides)); }
+  function transfer(overrides = {}) { return { studentId: 'student-a', offeringId: transferOffering.id, sourceInstitution: 'Source University', sourceCourseCode: 'EXT-101', sourceCourseTitle: 'Recognised mathematics', sourceCredits: 2, sourceGrade: 'A', gradePoints: 6, completedOn: '2025-05-01', evidenceUrl: 'https://example.test/transcript', approvalReference: 'EQUIVALENCE-25', ...overrides }; }
+  async function result(external = 50) { const row = await draft('results', { studentId: 'student-a', offeringId: offering.id, attempt: 1, internal: 18, external, practical: 17, assessedOn: '2025-06-01' }); return service.action(manager, 'results', row.id, 'publish', row.version); }
+  function credential(documentType = 'DEGREE') { return { studentId: 'student-a', batchId: batch.id, documentType, completedOn: today(), approvalReference: 'AWARD-25', review: 'REVIEWED' }; }
+  beforeEach(async () => {
+    db = memoryDatabase(); service = new InstitutionsService(db, { requireTenantContext: () => tenantId } as any);
+    const programme = await active('programmes', { institutionType: 'PROFESSIONAL', award: 'BTech', semesters: 8 });
+    batch = await active('batches', { programmeId: programme.id, capacity: 10, startDate: '2025-01-01', endDate: '2028-01-01' });
+    course = await active('courses', courseRules);
+    const second = await active('courses', { ...courseRules, credits: 2 });
+    offering = await active('offerings', { courseId: course.id, batchId: batch.id, semester: 1, teacherId: 'teacher-a', capacity: 10 });
+    transferOffering = await active('offerings', { courseId: second.id, batchId: batch.id, semester: 2, teacherId: 'teacher-a', capacity: 10 });
+    await active('cohort-enrolments', { studentId: 'student-a', batchId: batch.id, joinedOn: '2025-01-01' });
+    await active('registrations', { studentId: 'student-a', offeringId: offering.id, joinedOn: '2025-01-01' });
+  });
+  it('locks reviewed rules, validates curriculum references and supersedes a previous revision atomically', async () => {
+    await expect(reviewed({ mandatoryCourseCodes: 'MISSING' })).rejects.toThrow('active saved course');
+    await expect(reviewed({ minimumInstitutionCredits: 7 })).rejects.toThrow('institutional credits');
+    const first = await reviewed();
+    await expect(service.save(manager, first.kind, { name: 'edit', data: policy(), version: first.version }, first.id)).rejects.toThrow('locked');
+    const second = await reviewed({ regulation: 'Revised 2026 rules' });
+    expect(db.tables.institutionRecord.find((row: any) => row.id === first.id).status).toBe('COMPLETED');
+    expect(second.data.curriculum).toEqual([{ id: course.id, code: course.code, name: course.name, credits: 4 }]);
+    await expect(service.action(manager, second.kind, second.id, 'complete', second.version)).rejects.toThrow('cannot be marked complete');
+  });
+  it('checks transfer evidence, cohort membership, equivalence, duplicates and the transfer cap', async () => {
+    await expect(active('credit-transfers', transfer())).rejects.toThrow('university rules');
+    await reviewed();
+    await expect(active('credit-transfers', transfer({ sourceCredits: 1 }))).rejects.toThrow('complete target course');
+    await expect(active('credit-transfers', transfer({ studentId: 'student-b' }))).rejects.toThrow('cohort enrolment');
+    const approved = await active('credit-transfers', transfer());
+    expect(approved.data.snapshot).toMatchObject({ credits: 2, batchId: batch.id, regulationVersion: 2 });
+    await expect(active('credit-transfers', transfer())).rejects.toThrow('already has an approved transfer');
+    await active('registrations', { studentId: 'student-a', offeringId: transferOffering.id, joinedOn: '2025-01-01' });
+    const localDraft = await draft('results', { studentId: 'student-a', offeringId: transferOffering.id, attempt: 1, internal: 18, external: 50, practical: 17, assessedOn: '2025-06-01' });
+    await expect(service.action(manager, 'results', localDraft.id, 'publish', localDraft.version)).rejects.toThrow('Cancel the approved credit transfer');
+    await reviewed({ maximumTransferCredits: 1 });
+    expect((await service.academicEligibility(manager, 'student-a', batch.id)).checks.find((row: any) => row.label === 'Transfer credit limit')?.passed).toBe(false);
+  });
+  it('weights transferred grades by the selected regulation without counting a course twice', async () => {
+    await reviewed(); await result(); await active('credit-transfers', transfer());
+    const excluded = await service.academicEligibility(student, 'student-a', batch.id);
+    expect(excluded).toMatchObject({ eligible: true, earnedCredits: 6, institutionalCredits: 4, transferCredits: 2, cgpa: 9, gpaCredits: 4 });
+    expect((await service.personal(parent, 'student-a')).transcripts[0]).toMatchObject({ earnedCredits: 6, cgpa: 9 });
+    expect((await service.report(manager)).transcripts[0]).toMatchObject({ earnedCredits: 6, cgpa: 9 });
+    await reviewed({ transferGpa: 'INCLUDE' });
+    expect(await service.academicEligibility(manager, 'student-a', batch.id)).toMatchObject({ earnedCredits: 6, cgpa: 8, gpaCredits: 6 });
+    await expect(active('credit-transfers', transfer({ offeringId: offering.id, sourceCredits: 4, sourceCourseCode: 'OTHER' }))).rejects.toThrow('published local attempt');
+  });
+  it('does not let rounded GPA or a backdated cutoff bypass degree requirements', async () => {
+    await reviewed({ minimumCredits: 4, maximumTransferCredits: 0 }); await result();
+    const rows = structuredClone(db.tables.institutionRecord);
+    rows.find((row: any) => row.kind === 'results').data.snapshot.points = 6.999;
+    const rules = rows.find((row: any) => row.kind === 'academic-regulations');
+    const progress = academicProgress(rows, batch.id, rules, today());
+    expect(progress.cgpa).toBe(7); expect(progress.eligible).toBe(false);
+    expect(progress.checks.find(row => row.label === 'Minimum CGPA')?.passed).toBe(false);
+    expect((await service.academicEligibility(manager, 'student-a', batch.id, '2025-01-02')).eligible).toBe(false);
+    await expect(service.academicEligibility(manager, 'student-a', batch.id, '2099-01-01')).rejects.toThrow('on or before today');
+  });
+  it('keeps mandatory, pending, attendance, training, project and duration checks independent of total credits', async () => {
+    await reviewed({ minimumCredits: 4, minimumAttendancePercent: 75, minimumInternshipHours: 20, projectRequired: 'YES', maximumStudyDays: 1 });
+    await result();
+    const progress = await service.academicEligibility(manager, 'student-a', batch.id);
+    expect(progress.earnedCredits).toBe(4); expect(progress.eligible).toBe(false);
+    expect(progress.checks.filter((row: any) => !row.passed).map((row: any) => row.label)).toEqual(['Study duration', 'Recorded session attendance', 'Completed internship hours', 'Accepted completed project']);
+    await active('registrations', { studentId: 'student-a', offeringId: transferOffering.id, joinedOn: '2025-01-01' });
+    expect((await service.academicEligibility(manager, 'student-a', batch.id)).checks.find((row: any) => row.label.startsWith('No outstanding'))?.passed).toBe(false);
+  });
+  it('requires complete attendance evidence and accepts completed training and an accepted project', async () => {
+    await reviewed({ minimumCredits: 4, maximumTransferCredits: 0, minimumAttendancePercent: 75, minimumInternshipHours: 20, projectRequired: 'YES' });
+    await result();
+    const session = (start: string, end: string) => active('sessions', { offeringId: offering.id, sessionType: 'LESSON', startsAt: start, endsAt: end, room: 'Room A' });
+    const first = await session('2025-01-01T10:00:00Z', '2025-01-01T11:00:00Z');
+    const second = await session('2025-01-01T12:00:00Z', '2025-01-01T13:00:00Z');
+    await active('session-attendance', { studentId: 'student-a', offeringId: offering.id, sessionId: first.id, attendance: 'PRESENT' });
+    const training = await active('internships', { studentId: 'student-a', batchId: batch.id, organisation: 'Training host', supervisor: 'Supervisor', startDate: '2025-01-01', endDate: '2025-01-02', requiredHours: 20, completedHours: 20 });
+    await service.action(manager, training.kind, training.id, 'complete', training.version);
+    const project = await active('projects', { studentId: 'student-a', offeringId: offering.id, milestone: 'ACCEPTED', dueDate: '2025-01-01' });
+    await service.action(manager, project.kind, project.id, 'complete', project.version);
+    const missing = await service.academicEligibility(manager, 'student-a', batch.id);
+    expect(missing.eligible).toBe(false);
+    expect(missing.checks.filter(row => !row.passed).map(row => row.label)).toEqual(['Recorded session attendance']);
+    await active('session-attendance', { studentId: 'student-a', offeringId: offering.id, sessionId: second.id, attendance: 'EXCUSED' });
+    expect((await service.academicEligibility(manager, 'student-a', batch.id)).eligible).toBe(true);
+  });
+  it('issues an immutable numbered document, rejects duplicate degrees and exposes only linked records', async () => {
+    await reviewed(); await result(); const approved = await active('credit-transfers', transfer());
+    const draftRow = await draft('credentials', credential());
+    await expect(service.action(manager, draftRow.kind, draftRow.id, 'activate', draftRow.version)).rejects.toThrow('Use publish');
+    const issued = await service.action(manager, draftRow.kind, draftRow.id, 'publish', draftRow.version);
+    expect(issued.data.snapshot).toMatchObject({ documentNumber: draftRow.code, institutionName: 'Verified College', student: { name: 'Anu Student' }, progress: { eligible: true, earnedCredits: 6, cgpa: 9 } });
+    for (const actor of [student, parent]) expect((await service.credential(actor, issued.id)).snapshot).toEqual(issued.data.snapshot);
+    for (const actor of [teacher, { ...student, userId: 'other-user' }]) await expect(service.credential(actor, issued.id)).rejects.toThrow();
+    await expect(service.academicEligibility(parent, 'student-b', batch.id)).rejects.toThrow('not linked');
+    await expect(service.save(manager, issued.kind, { name: 'edit', data: credential(), version: issued.version }, issued.id)).rejects.toThrow('locked');
+    const second = await draft('credentials', credential());
+    await expect(service.action(manager, second.kind, second.id, 'publish', second.version)).rejects.toThrow('already issued');
+    await expect(service.action(manager, approved.kind, approved.id, 'cancel', approved.version)).rejects.toThrow('Revoke documents');
+    const frozen = structuredClone(issued.data.snapshot);
+    await reviewed({ regulation: 'New rules', minimumCgpa: 10 });
+    expect((await service.credential(manager, issued.id)).snapshot).toEqual(frozen);
+    await expect(service.action(manager, issued.kind, issued.id, 'cancel', issued.version)).rejects.toThrow('revocation reason');
+    const revoked = await service.action(manager, issued.kind, issued.id, 'cancel', issued.version, 'Award approval withdrawn');
+    expect(revoked.data.snapshot).toEqual(frozen);
+    expect((await service.credential(student, issued.id)).revocation.reason).toBe('Award approval withdrawn');
+    expect((await service.personal(parent)).records.find((row: any) => row.id === issued.id).status).toBe('CANCELLED');
+    await service.action(manager, approved.kind, approved.id, 'cancel', approved.version);
+  });
+  it('permits an honest interim transcript while refusing an ineligible degree or forged snapshot', async () => {
+    await reviewed(); await result(10);
+    const degree = await draft('credentials', credential());
+    await expect(service.action(manager, degree.kind, degree.id, 'publish', degree.version)).rejects.toThrow('Degree eligibility failed');
+    const transcript = await draft('credentials', credential('TRANSCRIPT'));
+    const issued = await service.action(manager, transcript.kind, transcript.id, 'publish', transcript.version);
+    expect(issued.data.snapshot.progress).toMatchObject({ eligible: false, backlogs: 1, earnedCredits: 0 });
+    await expect(draft('credentials', { ...credential(), snapshot: issued.data.snapshot })).rejects.toThrow('Unknown record fields');
+    await expect(draft('credentials', credential(), teacher)).rejects.toThrow('Administrators');
+    expect(academicTranscripts(db.tables.institutionRecord)[0].backlogs).toBe(1);
+  });
+});
+
 describe('Institution definitions and academic calculations', () => {
   it('uses the Indian institution calendar day across UTC midnight', () => {
     expect(institutionDay(new Date('2026-12-01T20:00:00Z'))).toBe('2026-12-02');
@@ -173,7 +304,7 @@ describe('Institution definitions and academic calculations', () => {
     expect(allTypes).toHaveLength(6);
     for (const type of allTypes)
       expect(resourcesForInstitution([type]).length).toBeGreaterThanOrEqual(4);
-    expect(Object.keys(institutionResources)).toHaveLength(25);
+    expect(Object.keys(institutionResources)).toHaveLength(28);
     for (const [kind, config] of Object.entries(institutionResources)) {
       const data = Object.fromEntries(
         config.fields
@@ -185,7 +316,7 @@ describe('Institution definitions and academic calculations', () => {
               : field.options?.[0] ||
                 (field.ref
                   ? 'reference'
-                  : field.type === 'date'
+                  : field.type === 'url' ? 'https://example.test/evidence' : field.type === 'date'
                     ? field.key === 'endDate'
                       ? '2027-01-02'
                       : '2027-01-01'

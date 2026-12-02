@@ -10,6 +10,7 @@ import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { PrismaClient } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { TenantService } from '../database/tenant.service';
 import { JwtStrategy } from '../modules/auth/strategies/jwt.strategy';
@@ -21,6 +22,9 @@ import { WorkspaceController } from '../modules/workspace/workspace.controller';
 import { WorkspaceService } from '../modules/workspace/workspace.service';
 import { AssignmentFilesController } from '../modules/workspace/assignment-files.controller';
 import { AssignmentFilesService } from '../modules/workspace/assignment-files.service';
+import { LibraryController } from '../modules/library/library.controller';
+import { LibraryService } from '../modules/library/library.service';
+import { schoolDay } from '../modules/library/library.service';
 import { MisService } from '../modules/workspace/mis.service';
 import { InstitutionsController } from '../modules/institutions/institutions.controller';
 import { InstitutionsService } from '../modules/institutions/institutions.service';
@@ -102,6 +106,7 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     term = id(),
     subject = id();
   const principal = id(),
+    librarian = id(),
     platformAdmin = id(),
     teacher = id(),
     otherTeacher = id(),
@@ -194,6 +199,7 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     await db.user.createMany({
       data: [
         [principal, 'PRINCIPAL'],
+        [librarian, 'LIBRARIAN'],
         [platformAdmin, 'SUPER_ADMIN'],
         [teacher, 'TEACHER'],
         [otherTeacher, 'TEACHER'],
@@ -361,6 +367,7 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
         OperationsController,
         AcademicRolloverController,
         AssignmentFilesController,
+        LibraryController,
         WorkspaceController,
         InstitutionsController,
         FeesController,
@@ -409,6 +416,7 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
         SchoolRecordAccessGuard,
         WorkspaceService,
         AssignmentFilesService,
+        LibraryService,
         MisService,
         InstitutionsService,
         SavedTransportService,
@@ -481,7 +489,11 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
           'travelAssignment',
           'route',
           'vehicle',
+          'libraryFinePayment',
+          'libraryReservation',
           'bookBorrowing',
+          'bookCopy',
+          'libraryPolicy',
           'book',
           'inventoryItem',
           'supportTicket',
@@ -511,11 +523,70 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     }
   });
 
+  it('enforces reviewed university transfer, degree eligibility and immutable document issuance through authenticated PostgreSQL workflows', async () => {
+    const current = (await request('/institutions/profile')).body;
+    expect((await request('/institutions/profile', principal, 'POST', { data: { types: ['SCHOOL', 'PROFESSIONAL'], gradeBands: current.gradeBands, gradingConfirmed: true, version: current.version } })).status).toBe(201);
+    const draft = async (kind: string, data: any) => {
+      const response = await request('/institutions/records/' + kind, principal, 'POST', { data: { name: 'College PostgreSQL ' + kind, data } });
+      expect(response.status).toBe(201); return response.body;
+    };
+    const action = (row: any, verb = 'activate', extra = {}) => request(`/institutions/records/${row.kind}/${row.id}/${verb}`, principal, 'POST', { version: row.version, ...extra });
+    const active = async (kind: string, data: any) => { const row = await draft(kind, data), response = await action(row); expect(response.status).toBe(201); return response.body; };
+    const programme = await active('programmes', { institutionType: 'PROFESSIONAL', award: 'BTech', semesters: 8 });
+    const batch = await active('batches', { programmeId: programme.id, capacity: 2, startDate: '2025-01-01', endDate: '2029-12-31' });
+    const rules = { credits: 4, internalMax: 20, externalMax: 60, practicalMax: 20, passPercent: 40, externalPassPercent: 40, practicalPassPercent: 40 };
+    const course = await active('courses', rules), second = await active('courses', { ...rules, credits: 2 });
+    const offering = await active('offerings', { courseId: course.id, batchId: batch.id, semester: 1, teacherId: staff, capacity: 2 });
+    const target = await active('offerings', { courseId: second.id, batchId: batch.id, semester: 2, teacherId: staff, capacity: 2 });
+    await active('cohort-enrolments', { studentId: child, batchId: batch.id, joinedOn: '2025-01-01' });
+    await active('registrations', { studentId: child, offeringId: offering.id, joinedOn: '2025-01-01' });
+    const policy = { batchId: batch.id, university: 'Configured University', regulation: 'Reviewed 2025 rules', regulationUrl: 'https://example.test/rules', approvalReference: 'COUNCIL-25', awardTitle: 'Bachelor of Technology', signatory: 'Registrar', minimumCredits: 6, minimumInstitutionCredits: 4, minimumCgpa: 7, maximumTransferCredits: 2, minimumTransferGradePoints: 5, transferGpa: 'EXCLUDE', mandatoryCourseCodes: course.code, minimumStudyDays: 0, maximumStudyDays: 15000, minimumAttendancePercent: 0, minimumInternshipHours: 0, projectRequired: 'NO', review: 'REVIEWED' };
+    const regulation = await active('academic-regulations', policy);
+    const marks = await draft('results', { studentId: child, offeringId: offering.id, attempt: 1, internal: 18, external: 50, practical: 17, assessedOn: '2026-01-01' });
+    expect((await action(marks, 'publish')).status).toBe(201);
+    const completedOn = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const awardData = { studentId: child, batchId: batch.id, documentType: 'DEGREE', completedOn, approvalReference: 'AWARD-REGISTER-25', review: 'REVIEWED' };
+    const failedDegree = await draft('credentials', awardData);
+    expect((await action(failedDegree, 'publish')).status).toBe(400);
+    const transfer = { studentId: child, offeringId: target.id, sourceInstitution: 'External University', sourceCourseCode: 'EXT-101', sourceCourseTitle: 'Recognised course', sourceCredits: 2, sourceGrade: 'A', gradePoints: 6, completedOn: '2025-01-01', evidenceUrl: 'https://example.test/external-transcript', approvalReference: 'EQUIVALENCE-101' };
+    const transfers = await Promise.all([draft('credit-transfers', transfer), draft('credit-transfers', transfer)]);
+    const approvalResults = await Promise.all(transfers.map(row => action(row)));
+    expect(approvalResults.map(response => response.status).sort()).toEqual([201, 409]);
+    const approved = approvalResults.find(response => response.status === 201)!.body;
+    const eligibility = await request(`/institutions/eligibility?studentId=${child}&batchId=${batch.id}`);
+    expect(eligibility.body).toMatchObject({ eligible: true, earnedCredits: 6, cgpa: 9, transferCredits: 2 });
+    for (const actor of [studentUser, parent]) expect((await request(`/institutions/eligibility?studentId=${child}&batchId=${batch.id}`, actor)).body.eligible).toBe(true);
+    expect((await request(`/institutions/eligibility?studentId=${otherChild}&batchId=${batch.id}`, studentUser)).status).toBe(403);
+    expect((await request(`/institutions/eligibility?studentId=${child}&batchId=${batch.id}`, teacher)).status).toBe(403);
+    const otherDegree = await draft('credentials', awardData);
+    const issuance = await Promise.all([action(failedDegree, 'publish'), action(otherDegree, 'publish')]);
+    expect(issuance.map(response => response.status).sort()).toEqual([201, 409]);
+    const issued = issuance.find(response => response.status === 201)!.body;
+    const snapshot = issued.data.snapshot;
+    expect(snapshot).toMatchObject({ documentNumber: issued.code, regulation: { id: regulation.id, version: regulation.version }, progress: { eligible: true, earnedCredits: 6, cgpa: 9 } });
+    for (const actor of [studentUser, parent]) expect((await request('/institutions/credentials/' + issued.id, actor)).body.snapshot).toEqual(snapshot);
+    expect((await request('/institutions/credentials/' + issued.id, otherParent)).status).toBe(403);
+    expect((await request('/institutions/credentials/' + issued.id, teacher)).status).toBe(403);
+    expect((await request('/institutions/credentials/' + issued.id, outsider)).status).toBe(404);
+    expect((await request(`/institutions/records/credentials/${issued.id}`, principal, 'PATCH', { data: { name: 'Changed degree', version: issued.version, data: awardData } })).status).toBe(409);
+    expect((await action(approved, 'cancel')).status).toBe(409);
+    await active('academic-regulations', { ...policy, regulation: 'Revised rules', minimumCgpa: 10 });
+    expect((await request('/institutions/credentials/' + issued.id)).body.snapshot).toEqual(snapshot);
+    expect((await action(issued, 'cancel')).status).toBe(400);
+    expect((await action(issued, 'cancel', { reason: 'University award approval withdrawn' })).status).toBe(201);
+    const revoked = await request('/institutions/credentials/' + issued.id, studentUser);
+    expect(revoked.body).toMatchObject({ status: 'CANCELLED', snapshot, revocation: { reason: 'University award approval withdrawn' } });
+    expect((await request('/institutions/personal', parent)).body.records.find((row: any) => row.id === issued.id).status).toBe('CANCELLED');
+    expect((await action(approved, 'cancel')).status).toBe(201);
+    const fresh = new PrismaClient({ datasources: { db: { url: url! } } });
+    try { expect((await fresh.institutionRecord.findUniqueOrThrow({ where: { id: issued.id } })).data).toMatchObject({ snapshot, revocation: { reason: 'University award approval withdrawn' } }); }
+    finally { await fresh.$disconnect(); }
+  });
+
   it('persists institution course registration and published results across staff, student and linked family accounts', async () => {
     const profile = await request('/institutions/profile');
     expect(profile.status).toBe(200);
-    const settings = { ...profile.body, types: ['SCHOOL', 'PROFESSIONAL'], gradingConfirmed: true };
-    delete settings.tenantId;
+    const settings = { types: ['SCHOOL', 'PROFESSIONAL'], gradingConfirmed: true, gradeBands: profile.body.gradeBands, version: profile.body.version };
     expect((await request('/institutions/profile', principal, 'POST', { data: settings })).status).toBe(201);
     expect((await request('/institutions/options')).status).toBe(200);
     expect((await request('/institutions/choices/staff?search=Test')).status).toBe(200);
@@ -538,7 +609,7 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     const marks = { studentId: child, offeringId: offering.id, attempt: 1, internal: 18, external: 50, practical: 17, assessedOn: '2026-11-01' };
     const draft = await request('/institutions/records/results', teacher, 'POST', { data: { name: 'Database semester result', data: marks } });
     expect(draft.status).toBe(201);
-    expect((await request('/institutions/personal', studentUser)).body.transcripts).toHaveLength(0);
+    expect((await request('/institutions/personal', studentUser)).body.transcripts.filter((row: any) => row.batchId === batch.id)).toHaveLength(0);
     expect((await request('/institutions/records/results/' + draft.body.id + '/publish', teacher, 'POST', { version: draft.body.version + 1 })).status).toBe(409);
     const published = await request('/institutions/records/results/' + draft.body.id + '/publish', teacher, 'POST', { version: draft.body.version });
     expect(published.status).toBe(201);
@@ -546,7 +617,7 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     for (const user of [studentUser, parent]) {
       const progress = await request('/institutions/personal?studentId=' + child, user);
       expect(progress.status).toBe(200);
-      expect(progress.body.transcripts[0]).toMatchObject({ cgpa: 9, earnedCredits: 4 });
+      expect(progress.body.transcripts.find((row: any) => row.batchId === batch.id)).toMatchObject({ cgpa: 9, earnedCredits: 4 });
     }
     expect((await request('/institutions/personal?studentId=' + child, otherParent)).status).toBe(403);
     expect((await request('/institutions/records/results', otherTeacher)).body.items).toHaveLength(0);
@@ -1514,6 +1585,80 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     expect((await request('/workspace/books/'+book.body.id,principal,'PATCH',{data:{author:null}})).status).toBe(200);
   });
 
+  it('connects copy barcodes, reservation queues, renewals and fine receipts to durable library and finance records',async()=>{
+    const policy={dailyFine:250,graceDays:1,fineCap:1000,loanDays:14,renewalDays:7,maxRenewals:1,holdDays:3};
+    expect((await request('/library/overview',librarian)).status).toBe(200);
+    expect((await request('/library/policy',principal,'POST',policy)).status).toBe(201);
+    expect((await request('/library/policy',studentUser,'POST',policy)).status).toBe(403);
+    const title=await request('/workspace/books',principal,'POST',{data:{title:'Barcode library test',quantity:1}});expect(title.status).toBe(201);
+    let overview=(await request('/library/overview')).body;
+    const book=overview.books.find((b:any)=>b.id===title.body.id),copy=book.copies[0];
+    expect(book.copies).toHaveLength(1);expect(copy.accessionNumber).toBeTruthy();expect(copy.barcode).toBeTruthy();
+    expect((await request('/library/copies/'+copy.id,principal,'PATCH',{bookId:book.id,accessionNumber:'ACC-'+id(),barcode:'SCAN-'+copy.id})).status).toBe(200);
+    const label=(await db.bookCopy.findUniqueOrThrow({where:{id:copy.id}}));
+    expect((await request('/library/copies',principal,'POST',{bookId:book.id,accessionNumber:label.accessionNumber,barcode:'DUP-'+id()})).status).toBe(409);
+    expect((await request('/library/loans',studentUser,'POST',{barcode:label.barcode,borrowerId:child})).status).toBe(403);
+    expect((await request('/library/loans',outsider,'POST',{barcode:label.barcode,borrowerId:child})).status).toBe(404);
+    const issue=await request('/library/loans',librarian,'POST',{barcode:label.barcode,borrowerId:child});expect(issue.status).toBe(201);
+    let loan=await db.bookBorrowing.findUniqueOrThrow({where:{id:issue.body.id}});
+    expect(loan.copyId).toBe(copy.id);expect(loan.dailyFine).toBe(250);
+    expect((await request('/library/loans/'+loan.id+'/renew',studentUser,'POST',{expectedUpdatedAt:loan.updatedAt.toISOString()})).status).toBe(201);
+    expect((await request('/library/loans/'+loan.id+'/renew',studentUser,'POST',{expectedUpdatedAt:loan.updatedAt.toISOString()})).status).toBe(409);
+    loan=await db.bookBorrowing.findUniqueOrThrow({where:{id:loan.id}});expect(loan.renewalCount).toBe(1);
+    expect((await request('/library/loans/'+loan.id+'/renew',studentUser,'POST',{expectedUpdatedAt:loan.updatedAt.toISOString()})).status).toBe(400);
+    const reservation=await request('/library/reservations',principal,'POST',{bookId:book.id,studentId:otherChild});expect(reservation.status).toBe(201);
+    expect((await request('/library/policy',principal,'POST',{...policy,maxRenewals:2})).status).toBe(201);
+    const blockedRenewal=await request('/library/loans/'+loan.id+'/renew',studentUser,'POST',{expectedUpdatedAt:loan.updatedAt.toISOString()});
+    expect(blockedRenewal.status).toBe(400);expect(blockedRenewal.body.message).toContain('reserved');
+    expect((await request('/library/reservations',principal,'POST',{bookId:book.id,studentId:otherChild})).body.id).toBe(reservation.body.id);
+    expect((await request('/library/reservations/'+reservation.body.id+'/cancel',studentUser,'POST')).status).toBe(403);
+    await db.bookBorrowing.update({where:{id:loan.id},data:{dueDate:new Date(Date.parse(schoolDay())-5*86400000)}});
+    expect((await request('/library/policy',principal,'POST',{...policy,dailyFine:9999})).status).toBe(201);
+    const overdue=(await request('/library/overview',studentUser)).body.loans.find((l:any)=>l.id===loan.id);expect(overdue.assessedFine).toBe(1000);expect(overdue.status).toBe('OVERDUE');
+    expect((await request('/library/loans/'+loan.id+'/collect',principal,'POST',{amount:1000,paymentMethod:'CASH',idempotencyKey:id()})).status).toBe(400);
+    const returned=await Promise.all([request('/workspace/borrowings/'+loan.id+'/return',principal,'POST'),request('/library/loans/'+loan.id+'/return',principal,'POST')]);
+    expect(returned.map(r=>r.status)).toEqual([201,201]);
+    expect((await db.bookBorrowing.findUniqueOrThrow({where:{id:loan.id}})).fine).toBe(1000);
+    expect(await db.libraryReservation.findUniqueOrThrow({where:{id:reservation.body.id}})).toMatchObject({status:'READY',copyId:copy.id});
+    expect(await db.book.findUniqueOrThrow({where:{id:book.id}})).toMatchObject({quantity:1,available:0});
+    expect((await request('/library/loans',principal,'POST',{barcode:label.barcode,borrowerId:child})).status).toBe(400);
+    const mine=(await request('/library/overview',studentUser)).body;
+    expect(mine.reservations.some((r:any)=>r.studentId===otherChild)).toBe(false);expect(mine.loans.every((r:any)=>r.borrowerId===child)).toBe(true);
+    const payment={amount:400,paymentMethod:'CASH',idempotencyKey:id()};
+    const paid=await Promise.all([request('/library/loans/'+loan.id+'/collect',principal,'POST',payment),request('/library/loans/'+loan.id+'/collect',principal,'POST',payment)]);
+    expect(paid.map(r=>r.status)).toEqual([201,201]);expect(paid[0].body.id).toBe(paid[1].body.id);
+    expect((await request('/library/loans/'+loan.id+'/collect',principal,'POST',{...payment,amount:500})).status).toBe(409);
+    expect((await request('/library/loans/'+loan.id+'/collect',principal,'POST',{amount:700,paymentMethod:'CASH',idempotencyKey:id()})).status).toBe(400);
+    const remaining={amount:600,paymentMethod:'UPI',reference:'BANK-'+id(),idempotencyKey:id()};
+    expect((await request('/library/loans/'+loan.id+'/collect',principal,'POST',{...remaining,reference:''})).status).toBe(400);
+    const bank=await db.financeAccount.findUniqueOrThrow({where:{tenantId_code:{tenantId:tenant,code:'1010'}}});
+    const closed=await db.financeBankStatement.create({data:{tenantId:tenant,accountId:bank.id,reference:'Library closed period '+id(),startDate:new Date('2020-01-01'),endDate:new Date(Date.now()+86400000),openingBalance:0,closingBalance:0,status:'CLOSED',createdBy:principal}});
+    expect((await request('/library/loans/'+loan.id+'/collect',principal,'POST',remaining)).status).toBe(409);
+    expect(await db.libraryFinePayment.count({where:{tenantId:tenant,borrowingId:loan.id}})).toBe(1);
+    expect((await db.bookBorrowing.findUniqueOrThrow({where:{id:loan.id}})).finePaid).toBe(400);
+    await db.financeBankStatement.update({where:{id:closed.id},data:{status:'OPEN'}});
+    expect((await request('/library/loans/'+loan.id+'/collect',principal,'POST',remaining)).status).toBe(201);
+    expect(await db.libraryFinePayment.count({where:{tenantId:tenant,borrowingId:loan.id}})).toBe(2);
+    expect((await db.bookBorrowing.findUniqueOrThrow({where:{id:loan.id}})).finePaid).toBe(1000);
+    const journals=await db.financeJournal.findMany({where:{tenantId:tenant,source:'LIBRARY_FINE',sourceId:{in:paid.map(p=>p.body.id)}},include:{lines:true}});
+    expect(journals).toHaveLength(1);expect(journals[0].lines.reduce((n,l)=>n+l.debit-l.credit,0)).toBe(0);
+    const fulfilled=await request('/library/loans',principal,'POST',{barcode:label.barcode,borrowerId:otherChild});expect(fulfilled.status).toBe(201);
+    expect((await db.libraryReservation.findUniqueOrThrow({where:{id:reservation.body.id}})).status).toBe('FULFILLED');
+    await request('/library/loans/'+fulfilled.body.id+'/return',principal,'POST');
+    const hold=await request('/library/reservations',studentUser,'POST',{bookId:book.id});expect(hold.status).toBe(201);
+    const waiting=await request('/library/reservations',principal,'POST',{bookId:book.id,studentId:otherChild});
+    await db.libraryReservation.update({where:{id:hold.body.id},data:{expiresAt:new Date(Date.now()-1000)}});
+    await request('/library/overview');
+    expect((await db.libraryReservation.findUniqueOrThrow({where:{id:hold.body.id}})).status).toBe('EXPIRED');
+    expect((await db.libraryReservation.findUniqueOrThrow({where:{id:waiting.body.id}})).status).toBe('READY');
+    expect((await request('/library/reservations/'+waiting.body.id+'/cancel',principal,'POST')).status).toBe(201);
+    expect((await request('/library/copies/'+copy.id+'/withdraw',principal,'POST')).status).toBe(201);
+    expect(await db.book.findUniqueOrThrow({where:{id:book.id}})).toMatchObject({quantity:0,available:0});
+    expect((await request('/workspace/books/'+book.id,principal,'PATCH',{data:{title:'Empty catalog title',quantity:0}})).status).toBe(200);
+    expect(await db.bookCopy.count({where:{tenantId:tenant,bookId:book.id,status:'AVAILABLE'}})).toBe(0);
+    expect((await request('/library/overview',parent)).status).toBe(403);
+  });
+
   it('connects saved transport setup to student assignments, trips and family tracking',async()=>{
     const vehicle=await request('/workspace/vehicles',principal,'POST',{data:{registrationNumber:'QA-'+id(),capacity:20,status:'ACTIVE'}});
     expect(vehicle.status).toBe(201);
@@ -1639,9 +1784,14 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     monday.setUTCDate(monday.getUTCDate() + ((8 - monday.getUTCDay()) % 7 || 7));
     const actors = { principal, teacher, parent, student: studentUser, outsider };
     const notebookTask=await db.assignment.create({data:{tenantId:tenant,classId:cls,subjectId:subject,title:'Browser notebook review',description:'Upload your notebook work',dueDate:new Date('2026-12-20'),maxMarks:20,createdBy:teacher}});
+    const fineBook=await request('/workspace/books',principal,'POST',{data:{title:'Browser overdue library fixture',quantity:1}});
+    expect(fineBook.status).toBe(201);
+    const fineCopy=await db.bookCopy.findFirstOrThrow({where:{tenantId:tenant,bookId:fineBook.body.id}});
+    const fineLoan=await request('/library/loans',principal,'POST',{copyId:fineCopy.id,borrowerId:child});expect(fineLoan.status).toBe(201);
+    await db.bookBorrowing.update({where:{id:fineLoan.body.id},data:{dailyFine:100,graceDays:0,fineCap:500,dueDate:new Date(Date.parse(schoolDay())-5*86400000)}});
     const tokens = Object.fromEntries(Object.entries(actors).map(([role, sub]) => [role, jwt.sign({ sub, ver: 0, type: 'access' }, { expiresIn: '15m' })]));
     const fixture = { tokens, school, classId: cls, child, staff, coverStaff: otherStaff, entry: entry.id,
-      routeName: route.name, monday: monday.toISOString().slice(0, 10), notebookTask: notebookTask.id };
+      routeName: route.name, monday: monday.toISOString().slice(0, 10), notebookTask: notebookTask.id, otherChild, fineLoan:fineLoan.body.id };
     const root = resolve(process.cwd(), '../..');
     const browserEnv: NodeJS.ProcessEnv = { ...process.env, SCHOOL_E2E_FIXTURE: JSON.stringify(fixture) };
     delete browserEnv.JEST_WORKER_ID;
@@ -1660,6 +1810,15 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     expect(await db.attendanceRecord.count({ where: { tenantId: tenant, studentId: child, status: 'PRESENT' } })).toBeGreaterThan(0);
     const notebook=await db.assignmentSubmission.findUniqueOrThrow({where:{assignmentId_studentId:{assignmentId:notebookTask.id,studentId:child}}});
     expect(notebook.status).toBe('GRADED');expect(notebook.score).toBe(17);expect(notebook.feedback).toBe('Notebook reviewed in browser');expect(notebook.attachments).toHaveLength(2);
+    const collected=await db.bookBorrowing.findUniqueOrThrow({where:{id:fineLoan.body.id}});
+    expect(collected.status).toBe('RETURNED');expect(collected.fine).toBe(500);expect(collected.finePaid).toBe(500);
+    expect(await db.libraryFinePayment.count({where:{tenantId:tenant,borrowingId:fineLoan.body.id}})).toBe(1);
+    expect((await db.book.findFirstOrThrow({where:{tenantId:tenant,title:'Browser circulation book'}})).available).toBe(0);
+    const degree = await db.institutionRecord.findFirstOrThrow({ where: { tenantId: tenant, kind: 'credentials', code: 'UNI-DEGREE-001' } });
+    expect(degree.status).toBe('CANCELLED');
+    expect(degree.data).toMatchObject({ snapshot: { progress: { eligible: true, earnedCredits: 6, transferCredits: 2, cgpa: 9 } }, revocation: { reason: 'University approval withdrawn in browser' } });
+    expect((await db.institutionRecord.findFirstOrThrow({ where: { tenantId: tenant, kind: 'credentials', code: 'UNI-TRANSCRIPT-001' } })).status).toBe('ACTIVE');
+    expect(await db.institutionRecord.count({ where: { tenantId: tenant, kind: 'credit-transfers', status: 'ACTIVE', name: 'Browser credit transfer' } })).toBe(1);
   }, 600000);
 
   it('persists private notebook uploads through student submission, teacher review and published feedback', async () => {
@@ -1682,6 +1841,8 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     const own=await request('/students/me/assignments',studentUser);
     const saved=own.body.completed.find((row:any)=>row.id===task.id).submission;
     expect(saved.attachments[0].name).toBe('Notebook 1.pdf');expect(saved.attachments[0].key).toBeUndefined();
+    const familyDetails=await request(`/homework/assignment/${task.id}/student/${child}/guardian/${guardian}`,parent);
+    expect(familyDetails.status).toBe(200);expect(familyDetails.body.submissions[0].attachments[0].key).toBeUndefined();
     const path=`/workspace/assignment-files/${persisted.id}/${files[0].id}`;
     expect((await request(path,studentUser)).status).toBe(200);
     expect((await request(path,teacher)).body.url).toContain('signed=fixture');
@@ -1704,6 +1865,21 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     expect(result.status).toBe('GRADED');expect(result.submission.score).toBe(19);expect(result.submission.feedback).toBe('Clear notebook work');expect(result.submission.attachments).toHaveLength(1);
     expect((await upload(studentUser,result.submission.updatedAt)).status).toBe(400);
     expect((await request('/workspace/submissions',studentUser,'POST',{data:{assignmentId:task.id,text:'Overwrite graded work'}})).status).toBe(400);
+  });
+
+  it('serializes student revisions against teacher grading without grading unseen work', async()=>{
+    const task=await db.assignment.create({data:{tenantId:tenant,classId:cls,subjectId:subject,title:'Concurrent review task',description:'Explain',dueDate:new Date('2026-12-20'),maxMarks:20,createdBy:teacher}});
+    expect((await request('/workspace/submissions',studentUser,'POST',{data:{assignmentId:task.id,text:'Reviewed version'}})).status).toBe(201);
+    const previous=await db.assignmentSubmission.findUniqueOrThrow({where:{assignmentId_studentId:{assignmentId:task.id,studentId:child}}});
+    const [revision,grade]=await Promise.all([
+      request('/workspace/submissions',studentUser,'POST',{data:{assignmentId:task.id,text:'Unseen revision'}}),
+      request('/workspace/submissions/'+previous.id,teacher,'PATCH',{data:{score:18,feedback:'Reviewed version feedback',expectedUpdatedAt:previous.updatedAt.toISOString()}}),
+    ]);
+    expect([200,400,409]).toContain(grade.status);expect([201,400,409]).toContain(revision.status);
+    expect(revision.status===201&&grade.status===200).toBe(false);
+    const saved=await db.assignmentSubmission.findUniqueOrThrow({where:{id:previous.id}});
+    if(saved.status==='GRADED')expect(saved.text).toBe('Reviewed version');
+    else{expect(saved.text).toBe('Unseen revision');expect(saved.score).toBeNull();}
   });
 
   it('grants shared school tools to explicitly assigned preschool teachers and revokes them when unassigned',async()=>{
