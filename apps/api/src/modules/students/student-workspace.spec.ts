@@ -39,7 +39,7 @@ describe('Student workspace privacy and saved learning records', () => {
     prisma.assignment.findMany.mockResolvedValue([{...base,id:'pending',title:'New task',submissions:[]},{...base,id:'done',title:'Saved task',submissions:[{status:'GRADED',score:18}]}]);
     const result=await service.getMeAssignments({userId:'user-1'});
     expect(result.pending.map(item=>item.id)).toEqual(['pending']);
-    expect(result.completed[0].submission.score).toBe(18);
+    expect(result.completed[0].submission).toEqual(expect.objectContaining({score:18,attachments:[]}));
     expect(prisma.assignment.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{tenantId:'school-1',classId:'class-1'},include:{subject:true,submissions:{where:{tenantId:'school-1',studentId:'student-1'}}}}));
   });
   it('returns an empty assignment list when no class is assigned',async()=>{

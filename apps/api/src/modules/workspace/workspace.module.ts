@@ -7,10 +7,12 @@ import { MisService } from './mis.service';
 import { FeesModule } from '../fees/fees.module';
 import { PaymentsGatewayModule } from '../payments-gateway/payments-gateway.module';
 import { TimetableModule } from '../timetable/timetable.module';
+import { AssignmentFilesService } from './assignment-files.service';
+import { AssignmentFilesController } from './assignment-files.controller';
 
 @Module({
   imports: [ParentEngagementNotificationsModule, ExaminationsModule, FeesModule, PaymentsGatewayModule, TimetableModule],
-  controllers: [WorkspaceController],
-  providers: [WorkspaceService, MisService],
+  controllers: [AssignmentFilesController, WorkspaceController],
+  providers: [WorkspaceService, MisService, AssignmentFilesService],
 })
 export class WorkspaceModule {}

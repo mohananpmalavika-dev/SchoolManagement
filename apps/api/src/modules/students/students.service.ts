@@ -12,6 +12,7 @@ import { QueryStudentsDto } from './dto/query-students.dto';
 import { AssignClassDto } from './dto/assign-class.dto';
 import { formatFullName } from '@krypton/utils';
 import { recordEnrollment } from './student-enrollment';
+import { publicSubmission } from '../workspace/submission-attachments';
 
 @Injectable()
 export class StudentsService {
@@ -704,7 +705,7 @@ export class StudentsService {
       id: item.id, title: item.title, subject: item.subject.name,
       assignedDate: item.createdAt, dueDate: item.dueDate, description: item.description,
       maxMarks: item.maxMarks, status: item.submissions[0]?.status || 'PENDING',
-      submission: item.submissions[0] || null,
+      submission: item.submissions[0] ? publicSubmission(item.submissions[0]) : null,
     }));
     return {
       pending: assignments.filter(item => !item.submission),

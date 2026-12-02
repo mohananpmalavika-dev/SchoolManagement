@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { createHmac, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { createServer, type Server } from 'node:http';
 import { resolve } from 'node:path';
 import { Controller, Get, Request, INestApplication, ValidationPipe } from '@nestjs/common';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -18,6 +19,8 @@ import { PortalScopeGuard } from '../common/guards/portal-scope.guard';
 import { SchoolRecordAccessGuard } from '../common/guards/school-record-access.guard';
 import { WorkspaceController } from '../modules/workspace/workspace.controller';
 import { WorkspaceService } from '../modules/workspace/workspace.service';
+import { AssignmentFilesController } from '../modules/workspace/assignment-files.controller';
+import { AssignmentFilesService } from '../modules/workspace/assignment-files.service';
 import { MisService } from '../modules/workspace/mis.service';
 import { InstitutionsController } from '../modules/institutions/institutions.controller';
 import { InstitutionsService } from '../modules/institutions/institutions.service';
@@ -85,6 +88,10 @@ jest.setTimeout(30000); // Authenticated multi-request database workflows also r
 const integration = url ? describe : describe.skip;
 integration('School PostgreSQL and authenticated HTTP workflows', () => {
   let db: PrismaService, tenants: TenantService, app: INestApplication, base: string;
+  const storedNotebooks = new Map<string, Buffer>();
+  const notebookTypes = new Map<string, string>();
+  const notebookLinks = new Map<string, { key: string; expires: number }>();
+  let notebookServer: Server, notebookBase: string;
   const id = () => randomUUID();
   const tenant = id(),
     foreignTenant = id(),
@@ -160,6 +167,14 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
   beforeAll(async () => {
     if (!/(_test|_qa)$/.test(new URL(url!).pathname.slice(1)))
       throw new Error('Use a disposable _test or _qa database');
+    notebookServer=createServer((req,res)=>{
+      const token=new URL(req.url||'/', 'http://localhost').searchParams.get('token')||'';
+      const link=notebookLinks.get(token), bytes=link&&storedNotebooks.get(link.key);
+      if(!link||link.expires<Date.now()||!bytes){res.writeHead(404).end();return;}
+      res.writeHead(200,{'Content-Type':notebookTypes.get(link.key)||'application/pdf','Content-Disposition':'inline','Cache-Control':'private, no-store'});res.end(bytes);
+    });
+    await new Promise<void>(done=>notebookServer.listen(0,'127.0.0.1',done));
+    notebookBase=`http://127.0.0.1:${(notebookServer.address() as any).port}`;
     const original = process.env.DATABASE_URL;
     process.env.DATABASE_URL = url;
     tenants = new TenantService();
@@ -345,6 +360,7 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
         ParentPortalController,
         OperationsController,
         AcademicRolloverController,
+        AssignmentFilesController,
         WorkspaceController,
         InstitutionsController,
         FeesController,
@@ -366,8 +382,9 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
         SubscriptionsScopeInterceptor,
         {provide:StorageService,useValue:{
           isConfigured:()=>true,
-          uploadFile:async(bytes:Buffer,options:any)=>({key:tenant+'/documents/2026/11/'+options.filename}),
-          getPresignedUrl:async(key:string)=>({url:'https://private-storage.example.test/'+key+'?signed=fixture'})
+          uploadFile:async(bytes:Buffer,options:any)=>{const key=tenant+'/documents/2026/11/'+options.filename;storedNotebooks.set(key,Buffer.from(bytes));notebookTypes.set(key,options.mimeType);return {key};},
+          deleteFile:async(key:string)=>{storedNotebooks.delete(key);},
+          getPresignedUrl:async(key:string)=>{const token=id();notebookLinks.set(token,{key,expires:Date.now()+300000});return {url:notebookBase+'/?signed=fixture&token='+token};}
         }},
         { provide: PrismaService, useValue: db },
         { provide: TenantService, useValue: tenants },
@@ -391,6 +408,7 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
         JwtStrategy,
         SchoolRecordAccessGuard,
         WorkspaceService,
+        AssignmentFilesService,
         MisService,
         InstitutionsService,
         SavedTransportService,
@@ -443,6 +461,7 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
   }, 30000);
   afterAll(async () => {
     await app?.close();
+    if(notebookServer)await new Promise<void>((done,reject)=>notebookServer.close(error=>error?reject(error):done()));
     if (db) {
       try {
         // Posted finance records deliberately cannot be deleted. This suite uses
@@ -1619,9 +1638,10 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     const monday = new Date();
     monday.setUTCDate(monday.getUTCDate() + ((8 - monday.getUTCDay()) % 7 || 7));
     const actors = { principal, teacher, parent, student: studentUser, outsider };
+    const notebookTask=await db.assignment.create({data:{tenantId:tenant,classId:cls,subjectId:subject,title:'Browser notebook review',description:'Upload your notebook work',dueDate:new Date('2026-12-20'),maxMarks:20,createdBy:teacher}});
     const tokens = Object.fromEntries(Object.entries(actors).map(([role, sub]) => [role, jwt.sign({ sub, ver: 0, type: 'access' }, { expiresIn: '15m' })]));
     const fixture = { tokens, school, classId: cls, child, staff, coverStaff: otherStaff, entry: entry.id,
-      routeName: route.name, monday: monday.toISOString().slice(0, 10) };
+      routeName: route.name, monday: monday.toISOString().slice(0, 10), notebookTask: notebookTask.id };
     const root = resolve(process.cwd(), '../..');
     const browserEnv: NodeJS.ProcessEnv = { ...process.env, SCHOOL_E2E_FIXTURE: JSON.stringify(fixture) };
     delete browserEnv.JEST_WORKER_ID;
@@ -1638,7 +1658,53 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     expect(await db.parentTeacherBooking.count({ where: { tenantId: tenant, topic: 'Browser learning review', status: 'CONFIRMED' } })).toBe(1);
     expect(await db.transportJourney.count({ where: { tenantId: tenant, routeId: route.id, status: 'COMPLETED' } })).toBe(1);
     expect(await db.attendanceRecord.count({ where: { tenantId: tenant, studentId: child, status: 'PRESENT' } })).toBeGreaterThan(0);
+    const notebook=await db.assignmentSubmission.findUniqueOrThrow({where:{assignmentId_studentId:{assignmentId:notebookTask.id,studentId:child}}});
+    expect(notebook.status).toBe('GRADED');expect(notebook.score).toBe(17);expect(notebook.feedback).toBe('Notebook reviewed in browser');expect(notebook.attachments).toHaveLength(2);
   }, 600000);
+
+  it('persists private notebook uploads through student submission, teacher review and published feedback', async () => {
+    const task=await db.assignment.create({data:{tenantId:tenant,classId:cls,subjectId:subject,title:'Saved notebook task',description:'Show your reasoning',dueDate:new Date('2026-12-20'),maxMarks:20,createdBy:teacher}});
+    const upload=async (actor:string,version='new',retained:string[]=[],bytes:Buffer|null=Buffer.from('%PDF-1.4\nNotebook test\n%%EOF'),mime='application/pdf',copies=1)=>{
+      const form=new FormData();form.set('assignmentId',task.id);form.set('text','');form.set('retainAttachmentIds',JSON.stringify(retained));form.set('expectedUpdatedAt',version);
+      if(bytes)for(let i=0;i<copies;i++)form.append('files',new Blob([new Uint8Array(bytes)],{type:mime}),`Notebook ${i+1}.pdf`);
+      const response=await fetch(base+'/workspace/assignment-files',{method:'POST',headers:{Authorization:'Bearer '+jwt.sign({sub:actor,ver:0,type:'access'},{expiresIn:'5m'})},body:form});
+      return {status:response.status,body:await response.json() as any};
+    };
+    expect((await upload(parent)).status).toBe(403);
+    expect((await upload(outsider)).status).toBe(403);
+    expect((await upload(studentUser,'new',[],Buffer.from('<html>not a PDF</html>'))).status).toBe(400);
+    expect((await upload(studentUser,'new',[],Buffer.from('%PDF-1.4'), 'application/pdf',6)).status).toBe(400);
+    expect((await upload(studentUser,'new',[],Buffer.alloc(5*1024*1024+1))).status).toBe(413);
+    const submitted=await upload(studentUser);expect(submitted.status).toBe(201);
+    const persisted=await db.assignmentSubmission.findUniqueOrThrow({where:{assignmentId_studentId:{assignmentId:task.id,studentId:child}}});
+    const files=persisted.attachments as any[];expect(files).toHaveLength(1);expect(persisted.text).toBe('');
+    expect(storedNotebooks.get(files[0].key)?.toString()).toContain('Notebook test');
+    const own=await request('/students/me/assignments',studentUser);
+    const saved=own.body.completed.find((row:any)=>row.id===task.id).submission;
+    expect(saved.attachments[0].name).toBe('Notebook 1.pdf');expect(saved.attachments[0].key).toBeUndefined();
+    const path=`/workspace/assignment-files/${persisted.id}/${files[0].id}`;
+    expect((await request(path,studentUser)).status).toBe(200);
+    expect((await request(path,teacher)).body.url).toContain('signed=fixture');
+    expect((await request(path,otherTeacher)).status).toBe(403);
+    expect((await request(path,parent)).status).toBe(403);
+    expect((await request(path,outsider)).status).toBe(404);
+    expect((await request(`/workspace/assignment-files/${persisted.id}/${id()}`,teacher)).status).toBe(404);
+    expect((await upload(studentUser,'new')).status).toBe(409);
+    expect((await upload(studentUser,saved.updatedAt,[id()],null)).status).toBe(400);
+    const replacement=await upload(studentUser,saved.updatedAt,[],Buffer.from([137,80,78,71,13,10,26,10,0,0,0,0]),'image/png');expect(replacement.status).toBe(201);
+    expect(storedNotebooks.has(files[0].key)).toBe(false);
+    expect((await request(path,teacher)).status).toBe(404);
+    const review=(await request('/workspace/submissions',teacher)).body.find((row:any)=>row.id===persisted.id);
+    expect(review.attachments).toHaveLength(1);expect(review.attachments[0].mimeType).toBe('image/png');expect(review.attachments[0].key).toBeUndefined();
+    expect((await request('/workspace/submissions/'+persisted.id,teacher,'PATCH',{data:{score:19,feedback:'Clear notebook work',expectedUpdatedAt:saved.updatedAt}})).status).toBe(409);
+    expect((await request('/workspace/submissions/'+persisted.id,otherTeacher,'PATCH',{data:{score:19}})).status).toBe(403);
+    expect((await request('/workspace/submissions/'+persisted.id,teacher,'PATCH',{data:{score:21}})).status).toBe(400);
+    expect((await request('/workspace/submissions/'+persisted.id,teacher,'PATCH',{data:{score:19,feedback:'Clear notebook work',expectedUpdatedAt:review.updatedAt}})).status).toBe(200);
+    const result=(await request('/students/me/assignments',studentUser)).body.completed.find((row:any)=>row.id===task.id);
+    expect(result.status).toBe('GRADED');expect(result.submission.score).toBe(19);expect(result.submission.feedback).toBe('Clear notebook work');expect(result.submission.attachments).toHaveLength(1);
+    expect((await upload(studentUser,result.submission.updatedAt)).status).toBe(400);
+    expect((await request('/workspace/submissions',studentUser,'POST',{data:{assignmentId:task.id,text:'Overwrite graded work'}})).status).toBe(400);
+  });
 
   it('grants shared school tools to explicitly assigned preschool teachers and revokes them when unassigned',async()=>{
     await db.timetableEntry.deleteMany({where:{teacherId:staff,tenantId:tenant}});

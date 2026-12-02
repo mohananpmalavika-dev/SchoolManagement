@@ -1892,6 +1892,7 @@ model AssignmentSubmission {
   assignmentId String
   studentId    String
   text         String     @db.Text
+  attachments  Json       @default("[]")
   score        Int?
   feedback     String?    @db.Text
   status       String     @default("SUBMITTED")

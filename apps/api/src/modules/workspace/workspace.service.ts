@@ -12,6 +12,7 @@ import { recordEnrollment } from '../students/student-enrollment';
 import { prepareAcademicClass } from './academic-class';
 import { prepareAcademicMaster, setCurrentAcademicMaster } from './academic-masters';
 import { schoolEducationLevels } from '../preschool/school-programme';
+import { publicSubmission, submissionAttachments, SubmissionAttachment } from './submission-attachments';
 const teacherRoles = ['TEACHER', 'CLASS_TEACHER', 'EXAM_OFFICER'];
 @Injectable()
 export class WorkspaceService {
@@ -68,7 +69,7 @@ export class WorkspaceService {
   if(resource==='messages')return this.prisma.communication.findMany({where:{tenantId,...(classes?{sentBy:user.userId}:{})},orderBy:{createdAt:'desc'},take:500});
   const limited:Record<string,string[]>={ACCOUNTANT:['students','guardians','classes','terms','invoices','payments','examinations','tickets'],LIBRARIAN:['students','classes','books','borrowings','tickets'],TRANSPORT_OFFICER:['students','classes','vehicles','routes','tickets'],RECEPTIONIST:['students','guardians','guardian-links','classes','schools','tickets']};
   if(limited[user.role]&&!limited[user.role].includes(resource))throw new ForbiddenException('Resource is not available to your role');
-  if(resource==='submissions')return this.prisma.assignmentSubmission.findMany({where:{tenantId,...(classes?{assignment:{classId:{in:classes}}}:{})},include:{assignment:true,student:true},orderBy:{submittedAt:'desc'}}).then(rows=>rows.map(r=>({...r,assignmentTitle:r.assignment.title,maxMarks:r.assignment.maxMarks,studentName:r.student.firstName+' '+r.student.lastName})));
+  if(resource==='submissions')return this.prisma.assignmentSubmission.findMany({where:{tenantId,...(classes?{assignment:{classId:{in:classes}}}:{})},include:{assignment:true,student:true},orderBy:{submittedAt:'desc'}}).then(rows=>rows.map(r=>({...publicSubmission(r),assignmentTitle:r.assignment.title,maxMarks:r.assignment.maxMarks,studentName:r.student.firstName+' '+r.student.lastName})));
   const spec=recordSpecs[resource];if(!spec)throw new NotFoundException('Unknown resource');
   let rows:any[];
   const db=this.prisma as any;
@@ -235,20 +236,39 @@ export class WorkspaceService {
   });}catch(error:any){if(error.code==='P2002')throw new ConflictException('Marks were recorded elsewhere. Review the saved gradebook before resubmitting.');throw error;}
   await this.audit(user,'GRADES_SAVED','examination',dto.examinationId);return {saved:dto.records.length};
  }
- async submission(user:any,input:Record<string,unknown>,id?:string){
+ async submission(user:any,input:Record<string,unknown>,id?:string,files?:{attachments:SubmissionAttachment[];retainAttachmentIds:string[];expectedUpdatedAt:string}){
   const tenantId=this.tenant();
+  try {
   if(user.role==='STUDENT'){
-   const data=parseRecord({model:'assignmentSubmission',fields:{assignmentId:'ref:assignment!',text:'long!'}},input);
+   const data=parseRecord({model:'assignmentSubmission',fields:{assignmentId:'ref:assignment!',text:'long'}},input);
    const student=await this.prisma.student.findFirst({where:{tenantId,userId:user.userId,deletedAt:null}});if(!student)throw new ForbiddenException('Student account is not linked');
    const assignment=await this.prisma.assignment.findFirst({where:{id:data.assignmentId,tenantId,classId:student.currentClassId||''}});if(!assignment)throw new NotFoundException('Assignment not found');
-   const previous=await this.prisma.assignmentSubmission.findUnique({where:{assignmentId_studentId:{assignmentId:assignment.id,studentId:student.id}}});if(previous?.status==='GRADED')throw new BadRequestException('Graded submissions are locked');
-   return this.prisma.assignmentSubmission.upsert({where:{assignmentId_studentId:{assignmentId:assignment.id,studentId:student.id}},create:{tenantId,assignmentId:assignment.id,studentId:student.id,text:data.text},update:{text:data.text,submittedAt:new Date(),status:'SUBMITTED'}}).then(s=>({id:s.id}));
+   return await this.prisma.$transaction(async tx=>{
+    const key={assignmentId:assignment.id,studentId:student.id};
+    const previous=await tx.assignmentSubmission.findUnique({where:{assignmentId_studentId:key}});
+    if(previous?.status==='GRADED')throw new BadRequestException('Graded submissions are locked');
+    if(files&&files.expectedUpdatedAt!==(previous?.updatedAt.toISOString()||'new'))throw new ConflictException('Your submission changed. Refresh before submitting again.');
+    const oldFiles=submissionAttachments(previous?.attachments);
+    if(files&&files.retainAttachmentIds.some(id=>!oldFiles.some(file=>file.id===id)))throw new BadRequestException('An attached file is no longer available');
+    const attachments=files?[...oldFiles.filter(file=>files.retainAttachmentIds.includes(file.id)),...files.attachments]:oldFiles;
+    if(attachments.length>5)throw new BadRequestException('Attach up to 5 files');
+    if(!data.text&&!attachments.length)throw new BadRequestException('Add your work or a photo/PDF');
+    const saved={text:data.text||'',...(files?{attachments:attachments as any}:{})};
+    const result=await tx.assignmentSubmission.upsert({where:{assignmentId_studentId:key},create:{tenantId,...key,...saved},update:{...saved,submittedAt:new Date(),status:'SUBMITTED'}});
+    return {id:result.id};
+   },{isolationLevel:'Serializable'});
   }
   if(!id||![...managers,...teacherRoles].includes(user.role))throw new ForbiddenException('Only teachers can grade submissions');
-  const data=parseRecord({model:'assignmentSubmission',fields:{score:'int:0:1000!',feedback:'long'}},input);
-  const submission=await this.prisma.assignmentSubmission.findFirst({where:{id,tenantId},include:{assignment:true}});if(!submission)throw new NotFoundException('Submission not found');
-  await this.authorizeClass(user,submission.assignment.classId);if(data.score>submission.assignment.maxMarks)throw new BadRequestException('Score exceeds the maximum marks');
-  const result=await this.prisma.assignmentSubmission.update({where:{id,tenantId},data:{...data,status:'GRADED'}});await this.audit(user,'SUBMISSION_GRADED','assignmentSubmission',id);return {id:result.id};
+  const {expectedUpdatedAt,...fields}=input;
+  const data=parseRecord({model:'assignmentSubmission',fields:{score:'int:0:1000!',feedback:'long'}},fields);
+  const result=await this.prisma.$transaction(async tx=>{
+   const submission=await tx.assignmentSubmission.findFirst({where:{id,tenantId},include:{assignment:true}});if(!submission)throw new NotFoundException('Submission not found');
+   await this.authorizeClass(user,submission.assignment.classId);if(data.score>submission.assignment.maxMarks)throw new BadRequestException('Score exceeds the maximum marks');
+   if(expectedUpdatedAt!==undefined&&expectedUpdatedAt!==submission.updatedAt.toISOString())throw new ConflictException('This submission changed. Refresh and review the latest work before grading.');
+   return tx.assignmentSubmission.update({where:{id,tenantId},data:{...data,feedback:data.feedback||null,status:'GRADED'}});
+  },{isolationLevel:'Serializable'});
+  await this.audit(user,'SUBMISSION_GRADED','assignmentSubmission',id);return {id:result.id};
+  }catch(error:any){if(['P2002','P2034'].includes(error.code))throw new ConflictException('This submission changed. Refresh before trying again.');throw error;}
  }
  async notifications(user:any){
   const logs=await this.prisma.communicationLog.findMany({where:{recipient:user.userId,channel:'IN_APP',communication:{tenantId:this.tenant()}},include:{communication:true},orderBy:{createdAt:'desc'},take:100});

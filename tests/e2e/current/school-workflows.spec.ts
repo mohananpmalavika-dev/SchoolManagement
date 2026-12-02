@@ -231,3 +231,62 @@ test('transport starts a saved route and persists passenger and completed trip s
     await context.close();
   }
 });
+
+test('notebook files persist through student editing, private teacher review and marks feedback', async ({ browser }) => {
+  const student = await actor(browser, 'student');
+  const teacher = await actor(browser, 'teacher');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jB1kAAAAASUVORK5CYII=', 'base64');
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 0/Kids[]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
+  const files = [{ name: 'Notebook page.png', mimeType: 'image/png', buffer: png }, { name: 'Notebook.pdf', mimeType: 'application/pdf', buffer: pdf }];
+  try {
+    await student.page.goto('/student/assignments');
+    const task = student.page.locator('.assignment-row').filter({ hasText: 'Browser notebook review' });
+    await task.getByRole('button', { name: 'Submit work', exact: true }).click();
+    const dialog = student.page.getByRole('dialog');
+    await dialog.getByLabel('Notebook photos or PDF', { exact: true }).setInputFiles({ name: 'Too large.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(5 * 1024 * 1024 + 1) });
+    await expect(dialog.getByRole('alert')).toContainText('up to 5 MB');
+    await expect(dialog.getByRole('button', { name: 'Submit assignment' })).toBeDisabled();
+    await dialog.getByLabel('Notebook photos or PDF', { exact: true }).setInputFiles(files);
+    await dialog.getByRole('button', { name: 'Remove Notebook.pdf', exact: true }).click();
+    await dialog.getByLabel('Notebook photos or PDF', { exact: true }).setInputFiles(files[1]);
+    await dialog.getByRole('button', { name: 'Submit assignment' }).click();
+    await expect(dialog).not.toBeVisible();
+    await student.page.reload();
+    const submitted = student.page.locator('.activity-row').filter({ has: student.page.getByText('Browser notebook review', { exact: true }) });
+    await expect(submitted.getByRole('button', { name: 'Open Notebook.pdf', exact: true })).toBeVisible();
+    await submitted.getByRole('button', { name: 'Edit submission', exact: true }).click();
+    await dialog.getByLabel('Your work', { exact: true }).fill('My notebook explanation');
+    await expect(dialog.getByText('Notebook.pdf (saved)', { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Submit assignment' }).click();
+    await expect(dialog).not.toBeVisible();
+    await teacher.page.goto('/teacher/learning');
+    await teacher.page.getByRole('button', { name: 'Student submissions', exact: true }).click();
+    const review = teacher.page.locator('section.panel').filter({ has: teacher.page.getByRole('heading', { name: 'Browser notebook review', exact: true }) });
+    await expect(review.getByText('My notebook explanation', { exact: true })).toBeVisible();
+    const popupPromise = teacher.context.waitForEvent('page');
+    await review.getByRole('button', { name: 'Open Notebook page.png', exact: true }).click();
+    const preview = await popupPromise;
+    await preview.waitForURL(url => url.searchParams.get('signed') === 'fixture');
+    const image = await preview.request.get(preview.url());
+    expect(image.status()).toBe(200);expect(image.headers()['content-type']).toBe('image/png');expect(await image.body()).toEqual(png);
+    await preview.close();
+    const rows = await get(teacher.page, '/workspace/submissions', 'teacher');
+    const saved = rows.find((row: any) => row.assignmentTitle === 'Browser notebook review');
+    expect(saved.attachments).toHaveLength(2);expect(saved.attachments[0].key).toBeUndefined();
+    const pdfLink = await get(teacher.page, `/workspace/assignment-files/${saved.id}/${saved.attachments.find((file: any) => file.mimeType === 'application/pdf').id}`, 'teacher');
+    expect(await (await teacher.page.request.get(pdfLink.url)).body()).toEqual(pdf);
+    await review.getByLabel('Marks (out of 20)', { exact: true }).fill('17');
+    await review.getByLabel('Feedback', { exact: true }).fill('Notebook reviewed in browser');
+    await review.getByRole('button', { name: 'Save marks & feedback', exact: true }).click();
+    await expect(teacher.page.getByRole('main').getByRole('status')).toContainText('Marks and feedback saved');
+    await teacher.page.reload();
+    await teacher.page.getByRole('button', { name: 'Student submissions', exact: true }).click();
+    await expect(review.getByLabel('Marks (out of 20)', { exact: true })).toHaveValue('17');
+    await student.page.reload();
+    await expect(submitted.getByText('Notebook reviewed in browser', { exact: true })).toBeVisible();
+    await expect(submitted.getByText('17 / 20 marks', { exact: true })).toBeVisible();
+    await expect(submitted.getByRole('button', { name: 'Edit submission' })).toHaveCount(0);
+    await expect(submitted.getByRole('button', { name: 'Open Notebook.pdf', exact: true })).toBeVisible();
+    expect([...student.errors, ...teacher.errors]).toEqual([]);
+  } finally { await student.context.close(); await teacher.context.close(); }
+});
