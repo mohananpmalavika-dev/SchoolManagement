@@ -12,14 +12,14 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
+
 import { Roles } from '../../common/decorators/roles.decorator';
-import { TenantGuard } from '../../common/guards/tenant.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { HrmsService } from './hrms.service';
-import { HrScopeGuard } from './hrms-scope.guard';
+import { TenantGuard } from '../../common/guards/tenant.guard';
+
 import {
   HrCandidateDto,
   HrCandidateStageDto,
@@ -28,7 +28,7 @@ import {
   HrOfferDecisionDto,
   HrVacancyDto,
 } from './hrms-recruitment.dto';
-import { HrActor, hrManagerRoles, hrPayrollRoles, hrStaffRoles } from './hrms.policy';
+import { HrScopeGuard } from './hrms-scope.guard';
 import {
   HrAccountDto,
   HrAttendanceDto,
@@ -59,6 +59,8 @@ import {
   HrTaskDto,
   HrStatutoryDto,
 } from './hrms.dto';
+import { HrActor, hrManagerRoles, hrPayrollRoles, hrStaffRoles } from './hrms.policy';
+import { HrmsService } from './hrms.service';
 
 type Req = { user: HrActor };
 @ApiTags('hrms')

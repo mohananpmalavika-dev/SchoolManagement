@@ -1,78 +1,23 @@
-import {
-  Injectable,
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
-import { Prisma } from '@krypton/database';
 import { randomUUID } from 'node:crypto';
-import * as bcrypt from 'bcryptjs';
 import { isDeepStrictEqual } from 'node:util';
+
+import { Prisma } from '@krypton/database';
+import { Injectable, BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 import { isStrongPassword, isUUID } from 'class-validator';
+
 import { PrismaService } from '../../database/prisma.service';
-import {
-  HrCandidateDto,
-  HrCandidateStageDto,
-  HrInterviewDto,
-  HrInterviewReviewDto,
-  HrOfferDecisionDto,
-  HrVacancyDto,
-} from './hrms-recruitment.dto';
-import {
-  candidateInclude,
-  changeCandidateStage,
-  recruitmentCandidate,
-  reviewInterview,
-  saveCandidate,
-  saveVacancy,
-  scheduleInterview,
-} from './hrms-recruitment';
-import {
-  HrActor,
-  hrManager,
-  hrPayroll,
-  hrManagerRoles,
-  hrStaffRoles,
-  hrPayrollRoles,
-  requireHr,
-} from './hrms.policy';
-import {
-  HrAccountDto,
-  HrAttendanceDto,
-  HrLeaveDto,
-  HrOfferDto,
-  HrPayrollDto,
-  HrSettlementDto,
-  HrStructureDto,
-  HrSalaryAssignmentDto,
-  HrShiftAssignmentDto,
-  HrStatutoryDto,
-  HrConvertOfferDto,
-} from './hrms.dto';
-import {
-  hrDate,
-  hrDay,
-  hrLeaveDays,
-  hrLocalDay,
-  hrPunchState,
-  hrRound,
-  hrSalary,
-  hrTimestamp,
-  hrAttendanceRule,
-} from './hrms.engine';
+import { postPayroll } from '../finance/finance-posting';
+
+import { assertExitClearances, exitSnapshot } from './hrms-exit';
+import { leaveCharge, leaveCovers, leaveDates, leaveDocumentUrl, leaveEntitlement, leavesOverlap } from './hrms-leave';
 import { hrMasterSpecs, parseHrMaster } from './hrms-masters';
 import { assertHrPeriodWritable } from './hrms-period';
-import { postPayroll } from '../finance/finance-posting';
-import { assertExitClearances, exitSnapshot } from './hrms-exit';
-import {
-  leaveCharge,
-  leaveCovers,
-  leaveDates,
-  leaveDocumentUrl,
-  leaveEntitlement,
-  leavesOverlap,
-} from './hrms-leave';
+import { candidateInclude, changeCandidateStage, recruitmentCandidate, reviewInterview, saveCandidate, saveVacancy, scheduleInterview } from './hrms-recruitment';
+import { HrCandidateDto, HrCandidateStageDto, HrInterviewDto, HrInterviewReviewDto, HrOfferDecisionDto, HrVacancyDto } from './hrms-recruitment.dto';
+import { HrAccountDto, HrAttendanceDto, HrLeaveDto, HrOfferDto, HrPayrollDto, HrSettlementDto, HrStructureDto, HrSalaryAssignmentDto, HrShiftAssignmentDto, HrStatutoryDto, HrConvertOfferDto } from './hrms.dto';
+import { hrDate, hrDay, hrLeaveDays, hrLocalDay, hrPunchState, hrRound, hrSalary, hrTimestamp, hrAttendanceRule } from './hrms.engine';
+import { HrActor, hrManager, hrPayroll, hrManagerRoles, hrStaffRoles, hrPayrollRoles, requireHr } from './hrms.policy';
 
 type Tx = Prisma.TransactionClient;
 const summary = {
@@ -2832,6 +2777,7 @@ export class HrmsService {
     if (
       referenceNumber.length < 3 ||
       referenceNumber.length > 80 ||
+      // eslint-disable-next-line no-control-regex -- Bank references must reject control characters.
       /[\u0000-\u001f\u007f]/.test(referenceNumber)
     )
       throw new BadRequestException('Enter a valid relieving-letter reference of 3–80 characters');

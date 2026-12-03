@@ -1,18 +1,16 @@
-import {
-  Injectable,
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-} from '@nestjs/common';
-import { PrismaService } from '../../database/prisma.service';
-import { TenantService } from '../../database/tenant.service';
-import { StorageService } from '../../common/services/storage.service';
-import { UploadMediaDto, MediaType } from './dto/upload-media.dto';
-import { QueryMediaDto } from './dto/query-media.dto';
 import { randomBytes } from 'crypto';
 import * as path from 'path';
+
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import 'multer';
+
+import { StorageService } from '../../common/services/storage.service';
+import { PrismaService } from '../../database/prisma.service';
+import { TenantService } from '../../database/tenant.service';
 import { Actor } from '../operations/operations.service';
+
+import { QueryMediaDto } from './dto/query-media.dto';
+import { UploadMediaDto, MediaType } from './dto/upload-media.dto';
 
 @Injectable()
 export class MediaService {
@@ -62,7 +60,7 @@ export class MediaService {
     // Determine media type from mime type
     let mediaType: MediaType;
     let storageCategory: 'photos' | 'videos' | 'documents';
-    
+
     if (this.allowedImageTypes.includes(file.mimetype)) {
       mediaType = MediaType.PHOTO;
       storageCategory = 'photos';

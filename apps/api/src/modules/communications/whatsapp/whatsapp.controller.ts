@@ -1,5 +1,3 @@
-import { Roles } from '../../../common/decorators/roles.decorator';
-import { PortalScope } from '../../../common/decorators/portal-scope.decorator';
 import { UserRole } from '@krypton/types';
 import {
   Controller,
@@ -12,13 +10,17 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { WhatsAppService } from './whatsapp.service';
+
+import { PortalScope } from '../../../common/decorators/portal-scope.decorator';
+import { Roles } from '../../../common/decorators/roles.decorator';
+
 import {
   SendMessageDto,
   SendBulkMessageDto,
   GenerateWaLinkDto,
   TestProviderConnectionDto,
 } from './dto/send-message.dto';
+import { WhatsAppService } from './whatsapp.service';
 
 @ApiTags('WhatsApp')
 @PortalScope('school')

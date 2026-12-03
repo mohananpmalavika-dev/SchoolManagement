@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useEffectEvent, useRef } from 'react';
 import {
   Timer,
   CheckCircle2,
@@ -62,34 +62,32 @@ export function StudentMCQQuizRunner({ onNotify }: StudentMCQQuizRunnerProps) {
   };
 
   // Timer countdown hook
+  const submitExpiredQuiz = useEffectEvent(() => {
+    if (!activeQuiz) return;
+    executeSubmission();
+    onNotify?.('സമയം പൂർത്തിയായി! പരീക്ഷ ഓട്ടോമാറ്റിക് ആയി സബ്മിറ്റ് ചെയ്യപ്പെട്ടു.');
+  });
   useEffect(() => {
     if (!activeQuiz) {
       if (timerRef.current) clearInterval(timerRef.current);
       return;
     }
 
-    timerRef.current = setInterval(() => {
-      setTimeRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          // Timer reached 0: Auto submit!
-          if (timerRef.current) clearInterval(timerRef.current);
-          handleAutoSubmit();
-          return 0;
-        }
-        return prev - 1;
-      });
+    const deadline = examStartedAt + activeQuiz.durationMinutes * 60000;
+    const timer = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setTimeRemainingSeconds(remaining);
+      if (!remaining) {
+        clearInterval(timer);
+        submitExpiredQuiz();
+      }
     }, 1000);
+    timerRef.current = timer;
 
     return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
+      clearInterval(timer);
     };
-  }, [activeQuiz]);
-
-  const handleAutoSubmit = () => {
-    if (!activeQuiz) return;
-    executeSubmission();
-    if (onNotify) onNotify('സമയം പൂർത്തിയായി! പരീക്ഷ ഓട്ടോമാറ്റിക് ആയി സബ്മിറ്റ് ചെയ്യപ്പെട്ടു.');
-  };
+  }, [activeQuiz, examStartedAt]);
 
   const handleManualSubmit = () => {
     setShowConfirmSubmit(true);

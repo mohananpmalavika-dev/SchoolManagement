@@ -47,6 +47,8 @@ apiClient.interceptors.response.use(async response => {
         } catch {
             clearSession();
             const isPublic = typeof window !== 'undefined' && (['/', '/login', '/register', '/reset-password', '/verify-email'].includes(window.location.pathname) || window.location.pathname.startsWith('/admissions/') || window.location.pathname.startsWith('/school-public/'));
+            // Expired authentication must discard all in-memory school data and router caches.
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             if (!isPublic && typeof window !== 'undefined') window.location.assign('/login');
         }
     }

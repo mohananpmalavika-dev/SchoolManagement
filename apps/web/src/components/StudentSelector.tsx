@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { api } from '@/lib/api-client';
 import { Card, LoadingSpinner, Alert } from '@/components/ui';
 
@@ -27,26 +27,22 @@ export function StudentSelector({
   const [error, setError] = useState('');
   const [showSelector, setShowSelector] = useState(!selectedStudent);
 
+  const selectOnlyChild = useEffectEvent((data: Student[]) => {
+    if (data.length === 1 && !selectedStudent) onSelectStudent(data[0]);
+  });
   useEffect(() => {
-    loadStudents();
-  }, []);
-
-  const loadStudents = async () => {
-    try {
-      const data = await api.getMyChildren();
+    let active = true;
+    void api.getMyChildren().then((data: Student[]) => {
+      if (!active) return;
       setStudents(data);
-
-      // Auto-select if only one child
-      if (data.length === 1 && !selectedStudent) {
-        onSelectStudent(data[0]);
-      }
-    } catch (err: any) {
-      console.error('Failed to load students:', err);
-      setError('Failed to load student information');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+      selectOnlyChild(data);
+    }).catch(() => {
+      if (active) setError('Failed to load student information');
+    }).finally(() => {
+      if (active) setIsLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
 
   if (isLoading) {
     return (

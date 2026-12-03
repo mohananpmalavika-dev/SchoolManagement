@@ -1,13 +1,9 @@
 import { BadGatewayException, BadRequestException, Injectable } from '@nestjs/common';
+
 import { Actor } from '../operations/operations.service';
+import { objectSchema, stringSchema, stringListSchema, aiText, aiList } from '../teacher-ai/ai-output';
 import { AIProviderService } from '../teacher-ai/ai-provider.service';
-import {
-  objectSchema,
-  stringSchema,
-  stringListSchema,
-  aiText,
-  aiList,
-} from '../teacher-ai/ai-output';
+
 import { PreschoolAccessService } from './preschool-access.service';
 import { GeneratePreschoolDto, PreschoolCopilotDto } from './preschool.dto';
 

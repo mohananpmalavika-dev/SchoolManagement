@@ -1,4 +1,6 @@
+import { AttendanceStatus } from '@krypton/types';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsUUID,
   IsEnum,
@@ -11,8 +13,6 @@ import {
   Min,
   Max,
 } from 'class-validator';
-import { Type } from 'class-transformer';
-import { AttendanceStatus } from '@krypton/types';
 
 export class MarkStudentAttendanceDto {
   @ApiProperty({ description: 'Student ID' })

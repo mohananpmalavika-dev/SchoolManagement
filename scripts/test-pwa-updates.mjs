@@ -42,7 +42,16 @@ try {
   page.on('framenavigated', frame => { if (frame === page.mainFrame()) navigations++; });
   version++;
   await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
-  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()).waiting);
+  // An asynchronous waitForFunction predicate is a truthy Promise even when
+  // its resolved value is false. Require the actual waiting worker instead.
+  const waitingDeadline = Date.now() + 30000;
+  let waiting = false;
+  while (Date.now() < waitingDeadline) {
+    waiting = await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
+    if (waiting) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.equal(waiting, true, 'The replacement worker must be waiting before update consent');
   assert.equal(navigations, 0);
   assert.equal(await page.locator('#draft').inputValue(), 'Unsubmitted school form');
   assert.equal(await page.evaluate(async () => {

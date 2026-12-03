@@ -1,20 +1,24 @@
 /// <reference lib="dom" />
+/// <reference lib="dom.iterable" />
 import { randomUUID, createHmac } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
 import { Controller, Get, Request, ValidationPipe, INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
+import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { Test } from '@nestjs/testing';
+
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PrismaService } from '../database/prisma.service';
 import { TenantService } from '../database/tenant.service';
 import { JwtStrategy } from '../modules/auth/strategies/jwt.strategy';
-import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
-import { ChatService } from '../modules/chat/chat.service';
 import { ChatController } from '../modules/chat/chat.controller';
-import { CollaborationService } from '../modules/chat/collaboration.service';
+import { ChatService } from '../modules/chat/chat.service';
 import { CollaborationController } from '../modules/chat/collaboration.controller';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { CollaborationService } from '../modules/chat/collaboration.service';
 
 @Controller()
 class SessionProbe {
@@ -26,6 +30,8 @@ class SessionProbe {
   }
 }
 const url = process.env.SCHOOL_TEST_DATABASE_URL;
+const browserOrigin = process.env.LIVE_UI_BASE_URL ||
+  (process.env.LIVE_UI_BUILD_DIR ? 'http://127.0.0.1:3198' : undefined);
 const integration = url ? describe : describe.skip;
 integration('Authenticated live video and shared board PostgreSQL workflows', () => {
   jest.setTimeout(120000);
@@ -42,13 +48,6 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
   let app: INestApplication, db: PrismaService, tenants: TenantService, base: string;
   const token = (user: string) =>
     jwt.sign({ sub: user, ver: 0, type: 'access' }, { expiresIn: '1h' });
-  const actor = (id = teacher) => ({
-    id,
-    tenantId: tenant,
-    role: id === teacher ? 'TEACHER' : 'PARENT',
-    firstName: id === teacher ? 'Live Teacher' : 'Live Parent',
-    lastName: 'Fixture',
-  });
   async function post(path: string, data: any, user = teacher) {
     const response = await fetch(base + path, {
       method: 'POST',
@@ -116,7 +115,7 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
         CollaborationService,
       ],
     }).compile();
-    app = module.createNestApplication({ logger: false });
+    app = module.createNestApplication({ logger: ['error'] });
     app.use((_req: any, _res: any, next: () => void) => tenants.run(next));
     app.useGlobalGuards(new JwtAuthGuard(module.get(Reflector)));
     app.useGlobalPipes(
@@ -330,7 +329,7 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
     config.set('WEBRTC_TURN_URLS', '');
     config.set('WEBRTC_TURN_SECRET', '');
   });
-  const browserCheck = process.env.LIVE_UI_BASE_URL ? it : it.skip;
+  const browserCheck = browserOrigin ? it : it.skip;
   browserCheck(
     'exchanges native WebRTC media and synchronizes drawings between two signed-in browsers',
     async () => {
@@ -347,6 +346,11 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
       let ending = false;
       const checks: string[] = [],
         errors: string[] = [];
+      let phase = 'opening signed-in classrooms';
+      const checkpoint = (next: string) => {
+        phase = next;
+        process.stdout.write(`[live-browser] ${next}\n`);
+      };
       await mkdir('../../qa/live-collaboration', { recursive: true });
       async function pageFor(user: string) {
         const context = await browser.newContext({
@@ -354,8 +358,16 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
           viewport: { width: 1440, height: 1000 },
           serviceWorkers: 'block',
         });
+        if (process.env.LIVE_UI_BUILD_DIR) {
+          const { installStaticWebFixture } = require('../../../../scripts/static-web-fixture.cjs');
+          await installStaticWebFixture(context, {
+            origin: browserOrigin,
+            buildDir: resolve('../web', process.env.LIVE_UI_BUILD_DIR),
+            publicDir: resolve('../web/public'),
+          });
+        }
         await context.addCookies([{ name: 'accessToken', value: token(user),
-          url: process.env.LIVE_UI_BASE_URL!, httpOnly: true, sameSite: 'Lax' }]);
+          url: browserOrigin!, httpOnly: true, sameSite: 'Lax' }]);
         await context.addInitScript(() => {
           (window as any).auditPeers = [];
           (window as any).auditMedia = [];
@@ -364,6 +376,12 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
             constructor(config?: RTCConfiguration) {
               super(config);
               (window as any).auditPeers.push(this);
+              (this as any).auditEvents = [];
+              for (const event of ['connectionstatechange', 'signalingstatechange', 'track']) {
+                this.addEventListener(event, () => (this as any).auditEvents.push({
+                  event, state: this.connectionState, signaling: this.signalingState,
+                }));
+              }
             }
           };
           const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
@@ -401,24 +419,29 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
           const url = new URL(route.request().url());
           const path = url.pathname.replace('/api/v1', '') + url.search;
           try {
-            const response = await route.fetch({ url: base + path });
+            const response = await route.fetch({ url: base + path, timeout: 15000 });
+            if (response.status() >= 500) errors.push(`API ${response.status()}: ${url.pathname}`);
             await route.fulfill({ response });
-          } catch (error) {
-            if (!ending) throw error;
+          } catch {
+            if (!ending) errors.push(`API bridge failed: ${route.request().method()} ${url.pathname}`);
+            await route.abort().catch(() => undefined);
           }
         });
         const page = await context.newPage();
+        page.setDefaultTimeout(20000);
         page.on('pageerror', (error) => errors.push(error.message));
         await page.goto(
-          process.env.LIVE_UI_BASE_URL + (user === teacher ? '/teacher/chat' : '/dashboard/chat'),
-          { timeout: 120000 }
+          browserOrigin + (user === teacher ? '/teacher/chat' : '/dashboard/chat'),
+          { timeout: 45000 }
         );
         await page.getByText('Live test classroom', { exact: true }).click();
         return { page, context };
       }
       try {
+        checkpoint(phase);
         const a = await pageFor(teacher),
           b = await pageFor(parent);
+        checkpoint('synchronizing board strokes and theme');
         await Promise.all([
           a.page.getByTitle('Shared classroom board').click(),
           b.page.getByTitle('Shared classroom board').click(),
@@ -428,7 +451,7 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
           canvasB = b.page.getByLabel('Shared drawing board', { exact: true });
         await canvasA.waitFor();
         await canvasB.waitFor();
-        async function draw(page: any, canvas: any, x: number, y: number) {
+        const draw = async (page: any, canvas: any, x: number, y: number) => {
           const rect = await canvas.boundingBox(),
             scale = Math.min(rect.width / 1200, rect.height / 700);
           await page.mouse.click(
@@ -486,6 +509,7 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
         await a.page.getByRole('dialog', { name: 'Interactive classroom board' }).waitFor({ state: 'hidden' });
         await a.page.waitForFunction(() => document.activeElement?.getAttribute('title') === 'Shared classroom board');
         await b.page.getByTitle('Close Board').click();
+        checkpoint('joining native audio/video calls');
         await Promise.all([
           a.page.getByTitle('Video call', { exact: true }).click(),
           b.page.getByTitle('Video call', { exact: true }).click(),
@@ -494,8 +518,12 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
           a.page.getByRole('button', { name: 'Join call', exact: true }).click(),
           b.page.getByRole('button', { name: 'Join call', exact: true }).click(),
         ]);
-        for (const page of [a.page, b.page])
-          await page.waitForFunction(
+        // waitForFunction treats a Promise as truthy before it resolves. Poll
+        // evaluated statistics in Node so false cannot count as received media.
+        const mediaDeadline = Date.now() + 45000;
+        let exchangedMedia = false;
+        while (Date.now() < mediaDeadline) {
+          const received = await Promise.all([a.page, b.page].map(page => page.evaluate(
             async () => {
               for (const pc of (window as any).auditPeers) {
                 if (pc.connectionState !== 'connected') continue;
@@ -511,13 +539,16 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
                 if (video && audio) return true;
               }
               return false;
-            },
-            {},
-            { timeout: 45000 }
-          );
+            }
+          )));
+          if (received.every(Boolean)) { exchangedMedia = true; break; }
+          await new Promise(resolve => setTimeout(resolve, 250));
+        }
+        expect(exchangedMedia).toBe(true);
         checks.push(
           'Two isolated signed-in browser contexts exchange decoded video frames and audio RTP through real RTCPeerConnection instances'
         );
+        checkpoint('transmitting screen capture');
         await a.page.getByRole('button', { name: 'Share screen with call', exact: true }).click();
         await b.page.waitForFunction(
           () => {
@@ -577,6 +608,7 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
         checks.push(
           'Mic/camera controls affect actual tracks and shared board opens inside an active video call'
         );
+        checkpoint('leaving calls and releasing tracks');
         await a.page.getByRole('button', { name: 'Leave call', exact: true }).click();
         expect(
           await a.page.evaluate(() =>
@@ -607,13 +639,36 @@ integration('Authenticated live video and shared board PostgreSQL workflows', ()
         expect(errors).toEqual([]);
         await writeFile(
           '../../qa/live-collaboration/results.json',
-          JSON.stringify({ checks, errors }, null, 2)
+          JSON.stringify({ checks, errors, staticProductionBuild: !!process.env.LIVE_UI_BUILD_DIR }, null, 2)
         );
         ending = true;
-        await a.context.unrouteAll({ behavior: 'wait' });
-        await b.context.unrouteAll({ behavior: 'wait' });
-        await a.context.close();
-        await b.context.close();
+        await Promise.all([a.context.close(), b.context.close()]);
+      } catch (error) {
+        ending = true;
+        const media = await Promise.all(browser.contexts().flatMap(context => context.pages()).map(page =>
+          page.evaluate(async () => ({
+            peers: await Promise.all((window as any).auditPeers.map(async (pc: RTCPeerConnection) => ({
+              state: pc.connectionState,
+              events: (pc as any).auditEvents,
+              senders: pc.getSenders().map(sender => ({ kind: sender.track?.kind, state: sender.track?.readyState })),
+              stats: Array.from((await pc.getStats()).values()).filter((stat: any) => ['inbound-rtp', 'outbound-rtp'].includes(stat.type)).map((stat: any) => ({
+                type: stat.type, kind: stat.kind, framesDecoded: stat.framesDecoded, framesEncoded: stat.framesEncoded, bytesSent: stat.bytesSent, bytesReceived: stat.bytesReceived,
+              })),
+            }))),
+            videos: Array.from(document.querySelectorAll('video')).map(video => ({
+              label: video.getAttribute('aria-label'), width: video.videoWidth, height: video.videoHeight, paused: video.paused,
+              tracks: (video.srcObject as MediaStream | null)?.getTracks().map(track => ({ kind: track.kind, state: track.readyState, muted: track.muted })),
+            })),
+          })).catch(() => null)));
+        await writeFile('../../qa/live-collaboration/failure.json', JSON.stringify({
+          phase, checks, errors, media,
+          message: error instanceof Error ? error.message : String(error),
+          staticProductionBuild: !!process.env.LIVE_UI_BUILD_DIR,
+        }, null, 2));
+        for (const [index, page] of browser.contexts().flatMap(context => context.pages()).entries()) {
+          await page.screenshot({ path: `../../qa/live-collaboration/failure-${index}.png` }).catch(() => undefined);
+        }
+        throw error;
       } finally {
         ending = true;
         await browser.close();

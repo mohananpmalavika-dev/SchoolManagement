@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef, Fragment, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, apiClient } from '@/lib/api-client';
 import { clearSession, homeForRole, usesCookieAuth, writeSessionItem, removeSessionItem } from '@/lib/session';
@@ -13,23 +13,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setLoading] = useState(true);
   const router = useRouter();
-  const refreshUser = async () => {
+  const userId = user?.id, tenantId = user?.tenantId;
+  const authVersion = useRef(0);
+  const invalidateAuth = useCallback(() => { authVersion.current++; }, []);
+  const refreshUser = useCallback(async () => {
+    const version = ++authVersion.current;
     try {
       const { data } = await apiClient.get<User>('/auth/me');
+      if (version !== authVersion.current) return;
       setUser(data);
       setQueueIdentity(data);
       writeSessionItem('user', JSON.stringify(data));
     } catch {
+      if (version !== authVersion.current) return;
       setUser(null);
       clearSession();
     }
-  };
-  useEffect(() => {
-    void registerServiceWorker();
-    refreshUser().catch(() => { clearSession(); setUser(null); }).finally(() => setLoading(false));
   }, []);
   useEffect(() => {
-    if (!user) return;
+    let active = true;
+    void registerServiceWorker();
+    void refreshUser().finally(() => { if (active) setLoading(false); });
+    return () => { active = false; invalidateAuth(); };
+  }, [refreshUser, invalidateAuth]);
+  useEffect(() => {
+    if (!userId || !tenantId) return;
     const sync = () => { void syncBackgroundPush().catch(() => undefined); };
     sync();
     window.addEventListener('online', sync);
@@ -39,9 +47,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('online', sync);
       navigator.serviceWorker?.removeEventListener('message', changed);
     };
-  }, [user?.id, user?.tenantId]);
+  }, [userId, tenantId]);
   const finishLogin = (response: { accessToken?: string; refreshToken?: string; user: User }) => {
     if (!response.user?.role) throw new Error('Invalid sign-in response. Please try again.');
+    invalidateAuth();
     if (usesCookieAuth()) {
       removeSessionItem('accessToken');
       removeSessionItem('refreshToken');
@@ -63,10 +72,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     finishLogin((await apiClient.post('/auth/mfa/verify-login', { mfaSessionToken, code: code.trim() })).data);
   };
   const logout = async () => {
+    invalidateAuth();
     await disableBackgroundPush().catch(() => undefined);
     try { await api.logout(); } finally { clearSession(); setUser(null); router.replace('/login'); }
   };
-  return <AuthContext.Provider value={{ user, isLoading, isAuthenticated: !!user, login, verifyMfa, logout, refreshUser }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, isLoading, isAuthenticated: !!user, login, verifyMfa, logout, refreshUser }}><Fragment key={`${tenantId || ''}:${userId || ''}`}>{children}</Fragment></AuthContext.Provider>;
 }
 export function useAuth() {
   const value = useContext(AuthContext);

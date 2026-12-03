@@ -1,5 +1,5 @@
-import { Transform as RawBoolean } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform as RawBoolean } from 'class-transformer';
 import {
   IsString,
   IsEnum,

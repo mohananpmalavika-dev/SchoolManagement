@@ -1,5 +1,6 @@
-import { Transform as RawBoolean } from 'class-transformer';
+import { Gender } from '@krypton/types';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform as RawBoolean , Type } from 'class-transformer';
 import {
   IsString,
   IsEmail,
@@ -16,8 +17,7 @@ import {
   ArrayMinSize,
   ArrayMaxSize,
 } from 'class-validator';
-import { Type } from 'class-transformer';
-import { Gender } from '@krypton/types';
+
 
 class GuardianInfoDto {
   @ApiPropertyOptional({ description: 'Existing guardian ID (if linking existing guardian)' })

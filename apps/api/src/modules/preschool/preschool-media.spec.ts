@@ -1,6 +1,8 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { PreschoolMediaService } from './preschool-media.service';
+
 import { MediaService } from '../media/media.service';
+
+import { PreschoolMediaService } from './preschool-media.service';
 describe('Preschool private media', () => {
   it('authorizes the child before attempting any object-storage upload', async () => {
     const storage: any = { uploadFile: jest.fn() },

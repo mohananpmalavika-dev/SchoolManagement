@@ -1,9 +1,11 @@
 import { Body, Controller, Param, Post, Request, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { IsObject } from 'class-validator';
-import { CollaborationService } from './collaboration.service';
+
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
-import { Throttle } from '@nestjs/throttler';
+
+import { CollaborationService } from './collaboration.service';
 class Payload {
   @IsObject() data: Record<string, unknown>;
 }

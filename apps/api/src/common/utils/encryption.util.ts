@@ -1,23 +1,24 @@
 import * as crypto from 'crypto';
+
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 /**
  * AES-256-GCM Encryption Utility
- * 
+ *
  * Provides secure encryption/decryption for sensitive credentials such as:
  * - Razorpay / Payment Gateway API keys and secrets
  * - UDISE+ API credentials
  * - Board Examination (CBSE/ICSE/State Board) API credentials
  * - Other sensitive school configuration
- * 
+ *
  * Security Features:
  * - AES-256-GCM authenticated encryption
  * - Unique IV (initialization vector) per encryption
  * - Authentication tag for integrity verification
  * - Key derivation from master key using scrypt
  * - Base64 encoding for storage compatibility
- * 
+ *
  * Format: {iv}:{authTag}:{encryptedData} (all base64 encoded)
  */
 @Injectable()
@@ -29,7 +30,7 @@ export class EncryptionUtil {
   private readonly saltLength = 32; // 256 bits salt for key derivation
   private readonly keyLength = 32; // 256 bits key
   private readonly scryptCost = 16384; // N parameter for scrypt (CPU/memory cost)
-  
+
   private encryptionKey: Buffer | null = null;
   private salt: Buffer | null = null;
 
@@ -45,7 +46,7 @@ export class EncryptionUtil {
     }
 
     const masterKey = this.configService.get<string>('ENCRYPTION_MASTER_KEY');
-    
+
     if (!masterKey) {
       throw new Error(
         'ENCRYPTION_MASTER_KEY not configured. Please set this environment variable to a secure random string (minimum 32 characters).'
@@ -60,11 +61,11 @@ export class EncryptionUtil {
 
     // Get or generate salt
     const saltConfig = this.configService.get<string>('ENCRYPTION_SALT');
-    
+
     if (saltConfig) {
       // Use configured salt
       this.salt = Buffer.from(saltConfig, 'hex');
-      
+
       if (this.salt.length !== this.saltLength) {
         throw new Error(
           `ENCRYPTION_SALT must be ${this.saltLength * 2} hex characters (${this.saltLength} bytes)`
@@ -98,7 +99,7 @@ export class EncryptionUtil {
 
   /**
    * Encrypt a string value
-   * 
+   *
    * @param plaintext - The string to encrypt
    * @returns Encrypted string in format: {iv}:{authTag}:{encryptedData}
    * @throws Error if encryption fails or key not initialized
@@ -143,7 +144,7 @@ export class EncryptionUtil {
 
   /**
    * Decrypt an encrypted string
-   * 
+   *
    * @param encrypted - Encrypted string in format: {iv}:{authTag}:{encryptedData}
    * @returns Decrypted plaintext string
    * @throws Error if decryption fails, data is tampered, or format is invalid
@@ -158,7 +159,7 @@ export class EncryptionUtil {
     try {
       // Parse encrypted format
       const parts = encrypted.split(':');
-      
+
       if (parts.length !== 3) {
         throw new Error(
           'Invalid encrypted format. Expected format: {iv}:{authTag}:{encryptedData}'
@@ -200,7 +201,7 @@ export class EncryptionUtil {
       return decrypted;
     } catch (error: any) {
       this.logger.error('Decryption failed', error);
-      
+
       // More specific error for authentication failures (tampered data)
       if (error.message?.includes('Unsupported state or unable to authenticate data')) {
         throw new Error(

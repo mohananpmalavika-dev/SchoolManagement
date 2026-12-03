@@ -1,32 +1,11 @@
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-  ConflictException,
-  Logger,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException, Logger } from '@nestjs/common';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
-import {
-  CreateExaminationDto,
-  UpdateExaminationDto,
-  GradingSystem,
-} from './dto/create-examination.dto';
-import {
-  EnterGradeDto,
-  BulkEnterGradesDto,
-  UpdateGradeDto,
-  QueryGradesDto,
-  CompetencyLevel,
-} from './dto/marks-entry.dto';
-import {
-  GenerateReportCardDto,
-  BulkGenerateReportCardsDto,
-  UpdateReportCardDto,
-  ApproveReportCardDto,
-  QueryReportCardsDto,
-  ReportCardStatus,
-} from './dto/report-card.dto';
+
+import { CreateExaminationDto, UpdateExaminationDto } from './dto/create-examination.dto';
+import { EnterGradeDto, BulkEnterGradesDto, UpdateGradeDto, QueryGradesDto } from './dto/marks-entry.dto';
+import { GenerateReportCardDto, BulkGenerateReportCardsDto, UpdateReportCardDto, ApproveReportCardDto, QueryReportCardsDto, ReportCardStatus } from './dto/report-card.dto';
 
 @Injectable()
 export class ExaminationsService {
@@ -192,9 +171,9 @@ export class ExaminationsService {
   async updateExamination(
     id: string,
     dto: UpdateExaminationDto,
-    userId?: string,
+    _userId?: string,
   ) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
 
     await this.findOneExamination(id);
 
@@ -212,9 +191,9 @@ export class ExaminationsService {
   }
 
   async deleteExamination(id: string) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
 
-    const examination = await this.findOneExamination(id);
+    await this.findOneExamination(id);
 
     // Check if grades have been entered
     const gradesCount = await this.prisma.grade.count({
@@ -830,7 +809,7 @@ export class ExaminationsService {
   }
 
   async updateReportCard(id: string, dto: UpdateReportCardDto, userId?: string) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
 
     const existing = await this.findOneReportCard(id);
     if (existing.status === 'PUBLISHED') throw new BadRequestException('Published report cards are locked');
@@ -871,7 +850,7 @@ export class ExaminationsService {
   }
 
   async approveReportCard(dto: ApproveReportCardDto, userId?: string) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
 
     const reportCard = await this.findOneReportCard(dto.reportCardId);
 

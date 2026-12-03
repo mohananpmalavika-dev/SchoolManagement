@@ -1,9 +1,3 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
 import type {
   StudentAIOverview,
   StudentCareerGuideResponse,
@@ -16,14 +10,22 @@ import type {
   StudentSubjectTopicStatus,
   StudentWellbeingCheckinResponse,
 } from '@krypton/types';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
+import type { CurrentUserData } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
-import type { CurrentUserData } from '../../common/decorators/current-user.decorator';
-import { AIProviderService } from '../teacher-ai/ai-provider.service';
-import { objectSchema, stringListSchema, stringSchema } from '../teacher-ai/ai-output';
-import { generateBuiltinStudentArtifact } from '../teacher-ai/student-ai-builtin';
-import { WhatsAppService } from '../communications/whatsapp/whatsapp.service';
 import { extractPrimaryGuardianPhone, recordWhatsAppDelivery } from '../communications/whatsapp/whatsapp-helpers';
+import { WhatsAppService } from '../communications/whatsapp/whatsapp.service';
+import { objectSchema, stringListSchema, stringSchema } from '../teacher-ai/ai-output';
+import { AIProviderService } from '../teacher-ai/ai-provider.service';
+import { generateBuiltinStudentArtifact } from '../teacher-ai/student-ai-builtin';
+
 import {
   CareerGuideDto,
   DoubtSolverDto,

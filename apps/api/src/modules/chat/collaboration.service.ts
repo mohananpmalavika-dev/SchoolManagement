@@ -1,3 +1,5 @@
+import { createHmac, randomUUID } from 'node:crypto';
+
 import {
   BadRequestException,
   ConflictException,
@@ -9,9 +11,10 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createHmac, randomUUID } from 'node:crypto';
 import { isUUID } from 'class-validator';
+
 import { PrismaService } from '../../database/prisma.service';
+
 import { ChatService } from './chat.service';
 
 type Actor = { id: string; tenantId: string; firstName?: string; lastName?: string; role: string };

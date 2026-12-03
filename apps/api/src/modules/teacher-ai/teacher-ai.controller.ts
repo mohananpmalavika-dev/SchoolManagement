@@ -1,12 +1,14 @@
+import { UserRole } from '@krypton/types';
 import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { UserRole } from '@krypton/types';
+
 import { CurrentUser, CurrentUserData } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { TenantGuard } from '../../common/guards/tenant.guard';
-import { TeacherAIService } from './teacher-ai.service';
+
 import { ClassTermDto, CopilotQueryDto, GenerateLessonPlanDto, GenerateQuizDto, GenerateRemarksDto, GenerateSchemeOfWorkDto, RiskReviewDto, SaveRemarkDto, ShareLessonToChatDto } from './dto/teacher-ai.dto';
+import { TeacherAIService } from './teacher-ai.service';
 
 @ApiTags('teacher-ai')
 @ApiBearerAuth()

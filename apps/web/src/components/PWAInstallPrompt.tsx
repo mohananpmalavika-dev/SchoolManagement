@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Image from 'next/image';
 import { usePWA } from '@/hooks/usePWA';
 import { useLanguageContext } from '@/contexts/LanguageContext';
 import {
@@ -215,7 +216,9 @@ export function PWAInstallPrompt() {
 
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-2xl bg-white p-1 shadow-md flex items-center justify-center flex-shrink-0">
-                  <img
+                  <Image
+                    width={40}
+                    height={40}
                     src="/krypton-icon.png"
                     alt="School App Icon"
                     className="w-10 h-10 rounded-xl object-contain"

@@ -1,37 +1,20 @@
-import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
-import {
-  Controller,
-  Get,
-  Put,
-  Param,
-  ParseUUIDPipe,
-  Post,
-  Body,
-  Query,
-  UseGuards,
-  HttpCode,
-  HttpStatus,
-} from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { PaymentsGatewayService } from './payments-gateway.service';
-import {
-  InitiatePaymentDto,
-  ManualReconciliationDto,
-  PaymentWebhookDto,
-  QueryGatewayStatusDto,
-  QueryUnmatchedTransactionsDto,
-  VerifyPaymentDto,
-} from './dto/gateway-payment.dto';
-import { PaymentCallbackGuard } from '../../common/guards/payment-callback.guard';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { TenantGuard } from '../../common/guards/tenant.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { Public } from '../../common/decorators/public.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { UserRole } from '@krypton/types';
-import { SchoolPaymentAccountsService } from './school-payment-accounts.service';
+import { Controller, Get, Put, Param, ParseUUIDPipe, Post, Body, Query, UseGuards, HttpCode, HttpStatus } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Public } from '../../common/decorators/public.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { PaymentCallbackGuard } from '../../common/guards/payment-callback.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
+import { TenantGuard } from '../../common/guards/tenant.guard';
+
+import { InitiatePaymentDto, ManualReconciliationDto, PaymentWebhookDto, QueryGatewayStatusDto, QueryUnmatchedTransactionsDto, VerifyPaymentDto } from './dto/gateway-payment.dto';
 import { AssignInvoiceSchoolDto, PaymentOptionsQueryDto, SchoolPaymentAccountDto } from './dto/school-payment-account.dto';
+import { PaymentsGatewayService } from './payments-gateway.service';
+import { SchoolPaymentAccountsService } from './school-payment-accounts.service';
 
 @ApiTags('payments-gateway')
 @Controller('payments-gateway')

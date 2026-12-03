@@ -35,7 +35,7 @@ export function MeetingsWorkspace() {
       setTeacher(current=>options.data.teachers.some((teacher:Teacher)=>teacher.id===current)?current:options.data.teacherId||options.data.teachers[0]?.id||'');
       if(!family&&options.data.teacherId)setAvailability((await apiClient.get('/bookings/availability/teacher/'+options.data.teacherId)).data);
     }catch(err){setError(messageFor(err));}finally{setLoading(false);}
-  },[family]);
+  },[family,setStudent]);
   useEffect(()=>{void load();const now=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date());setToday(now);setDate(now);},[load]);
   useEffect(()=>{
     if(!family||!teacherId||!date)return;

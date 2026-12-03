@@ -1,3 +1,4 @@
+import { AttendanceStatus } from '@krypton/types';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsUUID,
@@ -8,7 +9,6 @@ import {
   Min,
   Max,
 } from 'class-validator';
-import { AttendanceStatus } from '@krypton/types';
 
 export class QueryAttendanceDto {
   @ApiPropertyOptional({ description: 'Filter by class ID' })

@@ -1,3 +1,4 @@
+import { PaymentMethod } from '@krypton/types';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsUUID,
@@ -10,7 +11,6 @@ import {
   IsBoolean,
   MinLength,
 } from 'class-validator';
-import { PaymentMethod } from '@krypton/types';
 
 export class RecordPaymentDto {
   @ApiProperty({ description: 'Invoice ID to allocate payment to' })

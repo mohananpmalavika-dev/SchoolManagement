@@ -67,7 +67,7 @@ export function TransportWorkspace({ family = false }: { family?: boolean }) {
     } finally {
       setLoading(false);
     }
-  }, [family]);
+  }, [family, setStudent]);
 
   useEffect(() => {
     void load();

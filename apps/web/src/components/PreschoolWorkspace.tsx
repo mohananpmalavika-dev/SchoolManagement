@@ -192,7 +192,7 @@ export function PreschoolWorkspace({ family = false }: { family?: boolean }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [family, refresh]);
+  }, [family, refresh, setStudent]);
   useEffect(() => {
     if (family || !classId) return;
     const controller = new AbortController();
@@ -227,7 +227,7 @@ export function PreschoolWorkspace({ family = false }: { family?: boolean }) {
         if (!controller.signal.aborted) setRosterLoading(false);
       });
     return () => controller.abort();
-  }, [classId, dailyDate, family, offset, refresh]);
+  }, [classId, dailyDate, family, offset, refresh, setStudent]);
   useEffect(() => {
     if (!studentId || !from || !to) {
       setChild(null);

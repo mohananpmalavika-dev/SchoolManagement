@@ -1,3 +1,4 @@
+import { UserRole } from '@krypton/types';
 import {
   Controller,
   Post,
@@ -11,9 +12,10 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
-import { UserRole } from '@krypton/types';
-import { Roles } from '../../../../common/decorators/roles.decorator';
+
 import { PortalScope } from '../../../../common/decorators/portal-scope.decorator';
+import { Roles } from '../../../../common/decorators/roles.decorator';
+
 import { AttendanceAlertService } from './attendance-alert.service';
 import { SendAttendanceAlertsDto } from './dto/send-attendance-alerts.dto';
 

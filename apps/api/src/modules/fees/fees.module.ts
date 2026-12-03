@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
-import { FeesService } from './fees.service';
-import { FeesController } from './fees.controller';
+
 import { DatabaseModule } from '../../database/database.module';
+
+import { FeesController } from './fees.controller';
+import { FeesService } from './fees.service';
 
 @Module({
   imports: [DatabaseModule],

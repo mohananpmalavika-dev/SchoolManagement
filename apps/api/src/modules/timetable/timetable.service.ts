@@ -1,23 +1,11 @@
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-  ConflictException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
-import {
-  CreateTimetableEntryDto,
-  UpdateTimetableEntryDto,
-  BulkCreateTimetableDto,
-  QueryTimetableDto,
-} from './dto/create-timetable-entry.dto';
+
 import { AutoGenerateTimetableDto } from './dto/auto-generate-timetable.dto';
-import {
-  CreateSchoolEventDto,
-  UpdateSchoolEventDto,
-  QuerySchoolEventsDto,
-} from './dto/create-school-event.dto';
+import { CreateSchoolEventDto, UpdateSchoolEventDto, QuerySchoolEventsDto } from './dto/create-school-event.dto';
+import { CreateTimetableEntryDto, UpdateTimetableEntryDto, BulkCreateTimetableDto, QueryTimetableDto } from './dto/create-timetable-entry.dto';
 
 @Injectable()
 export class TimetableService {
@@ -123,7 +111,7 @@ export class TimetableService {
   }
 
   async bulkCreate(dto: BulkCreateTimetableDto) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
 
     const results = {
       success: 0,
@@ -346,7 +334,7 @@ export class TimetableService {
 
   private groupByDay(entries: any[]) {
     const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    
+
     const grouped: Record<string, any[]> = {};
 
     for (let i = 1; i <= 7; i++) {
@@ -627,7 +615,7 @@ export class TimetableService {
 
   // ==================== AUTO GENERATOR & CONFLICT AUDIT ====================
 
-  async autoGenerateTimetable(dto: AutoGenerateTimetableDto) {throw new BadRequestException('Choose explicit subject and teacher requirements in the automatic timetable planner');}
+  async autoGenerateTimetable(_dto: AutoGenerateTimetableDto) {throw new BadRequestException('Choose explicit subject and teacher requirements in the automatic timetable planner');}
 
   async auditConflicts() {
     const tenantId = this.tenantService.requireTenantContext();

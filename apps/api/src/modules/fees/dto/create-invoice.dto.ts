@@ -1,4 +1,6 @@
+import { FeeCategory } from '@krypton/types';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsUUID,
   IsOptional,
@@ -14,8 +16,6 @@ import {
   ArrayMaxSize,
   Max,
 } from 'class-validator';
-import { Type } from 'class-transformer';
-import { FeeCategory } from '@krypton/types';
 
 export class InvoiceItemDto {
   @ApiProperty({ description: 'Item description', example: 'Tuition Fee - Term 1' })

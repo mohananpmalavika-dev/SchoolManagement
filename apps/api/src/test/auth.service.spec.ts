@@ -1,11 +1,11 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { AuthService } from '../modules/auth/auth.service';
-import { PrismaService } from '../database/prisma.service';
-import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
 import { UnauthorizedException, BadRequestException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcryptjs';
 
+import { PrismaService } from '../database/prisma.service';
+import { AuthService } from '../modules/auth/auth.service';
 import { AccountLockoutService } from '../modules/auth/services/account-lockout.service';
 import { MfaService } from '../modules/auth/services/mfa.service';
 

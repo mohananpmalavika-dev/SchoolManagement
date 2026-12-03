@@ -1,27 +1,5 @@
 import { Type, Transform } from 'class-transformer';
-import {
-  ArrayMaxSize,
-  ArrayMinSize,
-  ArrayUnique,
-  IsArray,
-  IsBoolean,
-  IsDateString,
-  IsEmail,
-  IsIn,
-  IsInt,
-  IsNumber,
-  IsObject,
-  IsOptional,
-  IsString,
-  IsStrongPassword,
-  IsUUID,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-  MinLength,
-  ValidateNested,
-} from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsEmail, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, IsStrongPassword, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 export class HrEmployeeQuery {
   @IsOptional() @IsUUID() employeeId?: string;
@@ -200,7 +178,7 @@ export class HrStatutoryDto {
   @Transform(({ obj, key }) => obj[key]) @IsBoolean() esiApplicable: boolean;
   @IsOptional() @Matches(/^[A-Z]{5}[0-9]{4}[A-Z]$/) panNumber?: string | null;
   @IsOptional() @Matches(/^[0-9]{12}$/) uanNumber?: string | null;
-  @IsOptional() @Matches(/^[A-Za-z0-9/\-]{3,50}$/) pfNumber?: string | null;
+  @IsOptional() @Matches(/^[A-Za-z0-9/-]{3,50}$/) pfNumber?: string | null;
   @IsOptional() @Matches(/^[0-9]{10,17}$/) esiNumber?: string | null;
 }
 export class HrSalaryAssignmentDto {

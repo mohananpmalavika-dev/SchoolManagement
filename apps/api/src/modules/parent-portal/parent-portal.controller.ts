@@ -1,4 +1,5 @@
-﻿import {
+﻿import { UserRole } from '@krypton/types';
+import {
   Controller,
   Get,
   Post,
@@ -8,21 +9,22 @@
   Request,
   ForbiddenException,
 } from '@nestjs/common';
-import { ParentPortalService } from './parent-portal.service';
-import { ActivityFeedService } from '../activity-feed/activity-feed.service';
-import { MediaService } from '../media/media.service';
-import { BehaviorService } from '../behavior/behavior.service';
-import { HomeworkService } from '../homework/homework.service';
-import { BookingsService } from '../bookings/bookings.service';
-import { Roles } from '../../common/decorators/roles.decorator';
+
 import { PortalScope } from '../../common/decorators/portal-scope.decorator';
-import { UserRole } from '@krypton/types';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { ActivityFeedService } from '../activity-feed/activity-feed.service';
 import { QueryActivitiesDto } from '../activity-feed/dto/query-activities.dto';
-import { QueryMediaDto } from '../media/dto/query-media.dto';
+import { BehaviorService } from '../behavior/behavior.service';
 import { QueryBehaviorDto } from '../behavior/dto/query-behavior.dto';
-import { QueryHomeworkDto } from '../homework/dto/query-homework.dto';
+import { BookingsService } from '../bookings/bookings.service';
 import { CreateBookingDto } from '../bookings/dto/create-booking.dto';
 import { CancelBookingDto } from '../bookings/dto/update-booking.dto';
+import { QueryHomeworkDto } from '../homework/dto/query-homework.dto';
+import { HomeworkService } from '../homework/homework.service';
+import { QueryMediaDto } from '../media/dto/query-media.dto';
+import { MediaService } from '../media/media.service';
+
+import { ParentPortalService } from './parent-portal.service';
 
 @Controller('parent-portal')
 @PortalScope('school')

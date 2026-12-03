@@ -1,7 +1,8 @@
-import { Workbook } from 'exceljs';
-import { csvCell, csvRows, readImportFile } from './import-file';
-import { campusFields } from './campus.service';
 import { campusDefinitions } from '@krypton/types';
+import { Workbook } from 'exceljs';
+
+import { campusFields } from './campus.service';
+import { csvCell, csvRows, readImportFile } from './import-file';
 
 describe('Bounded directory file parsing and campus validation', () => {
   const csv = (text: string, kind = 'guardians') => readImportFile(kind, { originalname: 'import.csv', buffer: Buffer.from(text) });

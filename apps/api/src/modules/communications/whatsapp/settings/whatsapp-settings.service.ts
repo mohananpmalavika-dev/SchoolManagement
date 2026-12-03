@@ -1,7 +1,8 @@
 import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+
+import { EncryptionUtil } from '../../../../common/utils/encryption.util';
 import { PrismaService } from '../../../../database/prisma.service';
 import { TenantService } from '../../../../database/tenant.service';
-import { EncryptionUtil } from '../../../../common/utils/encryption.util';
 
 export interface WhatsAppSettings {
   id: string;

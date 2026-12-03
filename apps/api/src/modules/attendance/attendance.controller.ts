@@ -1,6 +1,5 @@
-import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
-import { UseGuards as ScopedGuard } from '@nestjs/common';
-import {
+import { UserRole } from '@krypton/types';
+import { UseGuards as ScopedGuard ,
   Controller,
   Get,
   Post,
@@ -20,8 +19,15 @@ import {
   ApiBearerAuth,
   ApiParam,
 } from '@nestjs/swagger';
+
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
+import { TenantGuard } from '../../common/guards/tenant.guard';
+
 import { AttendanceService } from './attendance.service';
-import { QRAttendanceService, QRSessionConfig, QRScanRequest } from './services/qr-attendance.service';
 import {
   BulkMarkAttendanceDto,
   MarkSingleAttendanceDto,
@@ -37,12 +43,9 @@ import {
   MarkSingleStaffAttendanceDto,
   QueryStaffAttendanceDto,
 } from './dto/staff-attendance.dto';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { TenantGuard } from '../../common/guards/tenant.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { UserRole } from '@krypton/types';
+import { QRAttendanceService, QRSessionConfig, QRScanRequest } from './services/qr-attendance.service';
+
+
 
 @ApiTags('attendance')
 @ApiBearerAuth()
@@ -274,7 +277,7 @@ export class AttendanceController {
     UserRole.CLASS_TEACHER,
   )
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Generate secure QR attendance token',
     description: 'Creates a time-limited JWT token for QR code attendance. Token expires after configured time (default 5 minutes).'
   })
@@ -302,7 +305,7 @@ export class AttendanceController {
     UserRole.STUDENT,
   )
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Process QR code scan for attendance',
     description: 'Verifies QR token and marks student attendance. Prevents replay attacks and duplicate scans.'
   })
@@ -364,7 +367,7 @@ export class AttendanceController {
     UserRole.CLASS_TEACHER,
   )
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Invalidate QR session (emergency stop)',
     description: 'Immediately invalidates a QR session to prevent further scans'
   })

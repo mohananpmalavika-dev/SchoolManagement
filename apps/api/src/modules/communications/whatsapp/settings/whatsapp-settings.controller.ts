@@ -1,3 +1,4 @@
+import { UserRole } from '@krypton/types';
 import {
   Controller,
   Get,
@@ -12,10 +13,10 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { UserRole } from '@krypton/types';
-import { Roles } from '../../../../common/decorators/roles.decorator';
+
 import { PortalScope } from '../../../../common/decorators/portal-scope.decorator';
-import { WhatsAppSettingsService } from './whatsapp-settings.service';
+import { Roles } from '../../../../common/decorators/roles.decorator';
+
 import {
   UpdateSettingsDto,
   CreateTemplateDto,
@@ -23,6 +24,7 @@ import {
   GetLogsDto,
   GetStatsDto,
 } from './dto/settings.dto';
+import { WhatsAppSettingsService } from './whatsapp-settings.service';
 
 @ApiTags('WhatsApp - Settings & Admin')
 @ApiBearerAuth()

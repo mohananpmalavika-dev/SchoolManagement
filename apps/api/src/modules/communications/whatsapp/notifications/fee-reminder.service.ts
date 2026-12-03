@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { WhatsAppService } from '../whatsapp.service';
+
 import { PrismaService } from '../../../../database/prisma.service';
 import { TenantService } from '../../../../database/tenant.service';
 import { extractPrimaryGuardianPhone, recordWhatsAppDelivery } from '../whatsapp-helpers';
+import { WhatsAppService } from '../whatsapp.service';
 
 export interface FeeReminderOptions {
   invoiceId?: string;

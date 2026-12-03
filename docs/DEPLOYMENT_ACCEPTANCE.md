@@ -4,6 +4,8 @@ This is the current release gate. Current product scope is Indian schools and pr
 
 **Production acceptance is pending.** Local implementation, local test results, deployed service reachability and actual provider/device acceptance are different evidence. No percentage score substitutes for these checks. [School release readiness](SCHOOL_PRODUCTION_READINESS.md) records dated implementation checks; [Government reporting](GOVERNMENT_REPORTING.md) describes current mappings and manual submission limits.
 
+The [3 December release audit](END_TO_END_AUDIT_20261203.md) records the latest storage/compliance repairs, test-command and CI fixes, dependency audit and fresh local verification. Its dated evidence supersedes older counts below; hosted/provider/device acceptance remains pending.
+
 The [2 December continuation audit](END_TO_END_AUDIT_20261202.md) records fresh local database/migration checks, institution and Transfer Certificate fixes, complete menu inventory and the expanded browser suite. Its isolated production-build results supplement the dated evidence below; hosted/provider acceptance remains pending.
 
 ## 1 December production hardening

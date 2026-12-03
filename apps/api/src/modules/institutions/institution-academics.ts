@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+
 import { institutionDay, institutionTranscript } from './institution.rules';
 
 export const academicKinds = ['academic-regulations', 'credit-transfers', 'credentials'];

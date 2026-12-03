@@ -1,4 +1,5 @@
 import { createECDH } from 'node:crypto';
+
 import { validateEnvironment } from '../../config/environment';
 
 describe('Web Push configuration', () => {

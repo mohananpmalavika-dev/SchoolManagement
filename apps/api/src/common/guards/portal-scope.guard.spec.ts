@@ -1,16 +1,18 @@
 import { ExecutionContext, ServiceUnavailableException, UnauthorizedException, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+
 import { TenantService } from '../../database/tenant.service';
-import { PortalScope } from '../decorators/portal-scope.decorator';
-import { Public } from '../decorators/public.decorator';
+import { BookingsController } from '../../modules/bookings/bookings.controller';
+import { CertificatesController } from '../../modules/certificates/certificates.controller';
+import { LibraryController } from '../../modules/library/library.controller';
+import { CheckInController } from '../../modules/operations/check-in.controller';
 import { OperationsController, SchoolPublicController } from '../../modules/operations/operations.controller';
 import { SavedTransportController } from '../../modules/operations/transport.controller';
-import { CheckInController } from '../../modules/operations/check-in.controller';
-import { BookingsController } from '../../modules/bookings/bookings.controller';
 import { ParentPortalController } from '../../modules/parent-portal/parent-portal.controller';
-import { CertificatesController } from '../../modules/certificates/certificates.controller';
 import { AssignmentFilesController } from '../../modules/workspace/assignment-files.controller';
-import { LibraryController } from '../../modules/library/library.controller';
+import { PortalScope } from '../decorators/portal-scope.decorator';
+import { Public } from '../decorators/public.decorator';
+
 import { PortalScopeGuard } from './portal-scope.guard';
 
 describe('PortalScopeGuard', () => {
@@ -19,7 +21,7 @@ describe('PortalScopeGuard', () => {
   const guard = new PortalScopeGuard(new Reflector(), tenants as TenantService);
   const originalEnv = process.env.NODE_ENV;
   const user = { userId: 'account-a', tenantId: 'school-a', role: 'PRINCIPAL' };
-  const context = (controller: any, actor: any = user, handler: Function = () => {}) => ({
+  const context = (controller: any, actor: any = user, handler: (...args: any[]) => any = () => {}) => ({
     getClass: () => controller,
     getHandler: () => handler,
     switchToHttp: () => ({ getRequest: () => ({ user: actor }) }),

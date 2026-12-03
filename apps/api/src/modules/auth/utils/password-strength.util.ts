@@ -16,7 +16,7 @@ export function validatePasswordStrength(password: string): void {
   if (!/[0-9]/.test(password)) {
     throw new BadRequestException('Password must contain at least one number');
   }
-  if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
+  if (!/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password)) {
     throw new BadRequestException('Password must contain at least one special character');
   }
   const commonPasswords = [

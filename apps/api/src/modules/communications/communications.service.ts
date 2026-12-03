@@ -1,28 +1,15 @@
-import * as nodemailer from 'nodemailer';
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-  Logger,
-} from '@nestjs/common';
+import { formatCurrency } from '@krypton/utils';
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import axios from 'axios';
+import * as nodemailer from 'nodemailer';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
-import {
-  SendMessageDto,
-  SendBulkMessageDto,
-  SendAbsentAlertDto,
-  SendFeeReminderDto,
-  MessageChannel,
-  MessageType,
-  MessagePriority,
-} from './dto/send-message.dto';
-import {
-  CreateTemplateDto,
-  UpdateTemplateDto,
-} from './dto/message-template.dto';
-import axios from 'axios';
-import { formatCurrency } from '@krypton/utils';
+
+import { CreateTemplateDto } from './dto/message-template.dto';
+import { SendMessageDto, SendBulkMessageDto, SendAbsentAlertDto, SendFeeReminderDto, MessageChannel, MessageType, MessagePriority } from './dto/send-message.dto';
+
 
 @Injectable()
 export class CommunicationsService {

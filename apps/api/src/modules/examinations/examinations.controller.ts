@@ -1,6 +1,5 @@
-import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
-import { UseGuards as ScopedGuard } from '@nestjs/common';
-import {
+import { UserRole } from '@krypton/types';
+import { UseGuards as ScopedGuard ,
   Controller,
   Get,
   Post,
@@ -20,7 +19,14 @@ import {
   ApiBearerAuth,
   ApiParam,
 } from '@nestjs/swagger';
-import { ExaminationsService } from './examinations.service';
+
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
+import { TenantGuard } from '../../common/guards/tenant.guard';
+
 import {
   CreateExaminationDto,
   UpdateExaminationDto,
@@ -38,12 +44,9 @@ import {
   ApproveReportCardDto,
   QueryReportCardsDto,
 } from './dto/report-card.dto';
-import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../../common/guards/roles.guard';
-import { TenantGuard } from '../../common/guards/tenant.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { UserRole } from '@krypton/types';
+import { ExaminationsService } from './examinations.service';
+
+
 
 @ApiTags('examinations')
 @ApiBearerAuth()

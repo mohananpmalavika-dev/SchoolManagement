@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
-import { MediaService } from './media.service';
-import { MediaController } from './media.controller';
-import { DatabaseModule } from '../../database/database.module';
+
 import { StorageService } from '../../common/services/storage.service';
+import { DatabaseModule } from '../../database/database.module';
+
+import { MediaController } from './media.controller';
+import { MediaService } from './media.service';
 
 @Module({
   imports: [

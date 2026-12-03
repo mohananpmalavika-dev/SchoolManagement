@@ -1,5 +1,6 @@
-import { Transform as RawBoolean } from 'class-transformer';
+import { FeeCategory } from '@krypton/types';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform as RawBoolean , Type } from 'class-transformer';
 import {
   IsString,
   IsUUID,
@@ -12,8 +13,7 @@ import {
   IsBoolean,
   MinLength,
 } from 'class-validator';
-import { Type } from 'class-transformer';
-import { FeeCategory } from '@krypton/types';
+
 
 export class FeeItemDto {
   @ApiProperty({ description: 'Fee item name', example: 'Tuition Fee' })

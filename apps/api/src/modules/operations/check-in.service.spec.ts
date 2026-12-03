@@ -1,5 +1,6 @@
-import { CheckInService } from './check-in.service';
 import { ForbiddenException, BadRequestException, NotFoundException } from '@nestjs/common';
+
+import { CheckInService } from './check-in.service';
 describe('Classroom check-in',()=>{
  let service:CheckInService,db:any,redis:any,operations:any;
  const teacher={userId:'teacher',role:'TEACHER'},student={userId:'student',role:'STUDENT'};

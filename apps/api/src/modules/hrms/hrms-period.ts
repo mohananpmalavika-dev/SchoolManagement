@@ -1,5 +1,5 @@
-import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@krypton/database';
+import { ConflictException } from '@nestjs/common';
 
 // Caller holds the tenant transaction lock, shared by payroll and attendance writers.
 export async function assertHrPeriodWritable(

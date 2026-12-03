@@ -1,22 +1,13 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  Query,
-  Request,
-  ForbiddenException,
-} from '@nestjs/common';
+import { UserRole } from '@krypton/types';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, Request, ForbiddenException } from '@nestjs/common';
+
+import { PortalScope } from '../../common/decorators/portal-scope.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+
 import { BookingsService } from './bookings.service';
 import { CreateAvailabilityDto, UpdateAvailabilityDto } from './dto/create-availability.dto';
-import { CreateBookingDto, BookingStatus } from './dto/create-booking.dto';
+import { BookingStatus } from './dto/create-booking.dto';
 import { UpdateBookingDto, CancelBookingDto } from './dto/update-booking.dto';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { PortalScope } from '../../common/decorators/portal-scope.decorator';
-import { UserRole } from '@krypton/types';
 
 @Controller('bookings')
 @PortalScope('school')

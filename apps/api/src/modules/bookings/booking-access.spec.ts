@@ -1,5 +1,5 @@
-﻿import { BookingsService } from './bookings.service';
-import { BookingsController } from './bookings.controller';
+﻿import { BookingsController } from './bookings.controller';
+import { BookingsService } from './bookings.service';
 
 describe('Meeting ownership and teaching account links',()=>{
   let service:BookingsService,prisma:any;

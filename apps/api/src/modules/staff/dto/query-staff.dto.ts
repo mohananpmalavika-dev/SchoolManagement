@@ -1,8 +1,8 @@
-import { Transform as RawBoolean } from 'class-transformer';
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsEnum, IsBoolean, IsInt, Min, Max } from 'class-validator';
-import { Type } from 'class-transformer';
 import { StaffDepartment, EmploymentType, StaffStatus } from '@krypton/types';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform as RawBoolean , Type } from 'class-transformer';
+import { IsOptional, IsString, IsEnum, IsBoolean, IsInt, Min, Max } from 'class-validator';
+
 
 export class QueryStaffDto {
   @ApiPropertyOptional()

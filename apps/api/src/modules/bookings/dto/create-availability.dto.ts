@@ -1,6 +1,6 @@
+import { PartialType } from '@nestjs/swagger';
 import { Transform as RawBoolean } from 'class-transformer';
 import { IsInt, IsString, IsBoolean, IsOptional, IsDateString, Min, Max } from 'class-validator';
-import { PartialType } from '@nestjs/swagger';
 
 export class CreateAvailabilityDto {
   @IsInt()

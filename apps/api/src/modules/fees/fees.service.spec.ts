@@ -1,5 +1,6 @@
-import { FeesService } from './fees.service';
 import { PaymentMethod } from '@krypton/types';
+
+import { FeesService } from './fees.service';
 
 describe('FeesService Cheque Clearing, Bounce & Overdue Sweep', () => {
   const tenantId = 'tenant-1';

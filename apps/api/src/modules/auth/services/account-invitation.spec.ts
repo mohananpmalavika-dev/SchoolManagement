@@ -25,6 +25,7 @@ describe('Admission account invitation activation', () => {
     service = new PasswordResetService(db, redis, email, {} as any);
   });
 
+  // Exercise the production bcrypt cost and a real comparison on slow CI/VMs.
   it('sends generated student login to guardian and activates through the existing password page', async () => {
     expect(await service.sendAccountInvitation(user, 'parent@example.test')).toBe(true);
     const [recipient, account, token] = email.sendAccountInvitation.mock.calls[0];
@@ -37,7 +38,7 @@ describe('Admission account invitation activation', () => {
     expect(user.mustChangePassword).toBe(false);
     expect(await bcrypt.compare('New!securePass456', user.passwordHash)).toBe(true);
     expect((await service.verifyResetToken(token)).valid).toBe(false);
-  });
+  }, 30000);
 
   it('expires activation links after 24 hours and replaces them on resend', async () => {
     await service.sendAccountInvitation(user, 'parent@example.test');

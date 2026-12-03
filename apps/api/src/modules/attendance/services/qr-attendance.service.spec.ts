@@ -1,16 +1,18 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { JwtService } from '@nestjs/jwt';
-import { ConfigService } from '@nestjs/config';
 import { UnauthorizedException, BadRequestException } from '@nestjs/common';
-import { QRAttendanceService, QRSessionConfig } from './qr-attendance.service';
-import { PrismaService } from '../../../database/prisma.service';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { Test, TestingModule } from '@nestjs/testing';
+
 import { RedisService } from '../../../common/services/redis.service';
+import { PrismaService } from '../../../database/prisma.service';
+
+import { QRAttendanceService, QRSessionConfig } from './qr-attendance.service';
 
 describe('QRAttendanceService', () => {
   let service: QRAttendanceService;
-  let jwtService: JwtService;
-  let redisService: RedisService;
-  let prismaService: PrismaService;
+
+
+
 
   const mockRedisClient = {
     incr: jest.fn(),
@@ -60,9 +62,9 @@ describe('QRAttendanceService', () => {
     }).compile();
 
     service = module.get<QRAttendanceService>(QRAttendanceService);
-    jwtService = module.get<JwtService>(JwtService);
-    redisService = module.get<RedisService>(RedisService);
-    prismaService = module.get<PrismaService>(PrismaService);
+    module.get<JwtService>(JwtService);
+    module.get<RedisService>(RedisService);
+    module.get<PrismaService>(PrismaService);
   });
 
   describe('generateQRToken', () => {
@@ -86,7 +88,7 @@ describe('QRAttendanceService', () => {
       expect(result).toHaveProperty('expiresAt');
       expect(result.token).toBe('mock-jwt-token');
       expect(result.sessionId).toMatch(/^qr-session-/);
-      
+
       // Verify JWT was signed with correct payload
       expect(mockJwtService.sign).toHaveBeenCalledWith(
         expect.objectContaining({

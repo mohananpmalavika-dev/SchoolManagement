@@ -1,32 +1,12 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Param,
-  Query,
-  UseGuards,
-  Request,
-  UseInterceptors,
-  UploadedFile,
-  BadRequestException,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, UseGuards, Request, UseInterceptors, UploadedFile, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-} from '@nestjs/swagger';
-import { ChatService } from './chat.service';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
-import {
-  CreateChannelDto,
-  SendChatMessageDto,
-  AddReactionDto,
-  DirectChatDto,
-} from './dto/chat.dto';
+
+import { ChatService } from './chat.service';
+import { CreateChannelDto, SendChatMessageDto, AddReactionDto, DirectChatDto } from './dto/chat.dto';
 
 @ApiTags('Chat')
 @ApiBearerAuth()

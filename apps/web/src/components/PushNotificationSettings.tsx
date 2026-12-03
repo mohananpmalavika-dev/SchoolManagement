@@ -18,6 +18,7 @@ export function PushNotificationSettings() {
   const [permission, setPermission] = useState<NotificationPermission>('default');
   const [installFirst, setInstallFirst] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const loadVersion = useRef(0);
+  const invalidateLoads = useCallback(() => { loadVersion.current++; }, []);
   const load = useCallback(async () => {
     if (!user) return;
     const version = ++loadVersion.current;
@@ -46,8 +47,8 @@ export function PushNotificationSettings() {
   useEffect(() => {
     void load(); const changed = () => { void load(); };
     window.addEventListener('krypton-push-changed', changed);
-    return () => { loadVersion.current++; window.removeEventListener('krypton-push-changed', changed); };
-  }, [load]);
+    return () => { invalidateLoads(); window.removeEventListener('krypton-push-changed', changed); };
+  }, [load, invalidateLoads]);
   async function change(kind: 'enable' | 'disable' | 'test') {
     setBusy(true); setError(''); setNotice('');
     try {

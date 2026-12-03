@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
+
+import { SubscriptionsScopeInterceptor } from './subscriptions-scope.interceptor';
 import { SubscriptionsController } from './subscriptions.controller';
 import { SubscriptionsService } from './subscriptions.service';
-import { SubscriptionsScopeInterceptor } from './subscriptions-scope.interceptor';
 
 @Module({
   controllers: [SubscriptionsController],

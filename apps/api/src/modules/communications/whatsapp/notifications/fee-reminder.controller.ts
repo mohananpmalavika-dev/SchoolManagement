@@ -1,3 +1,4 @@
+import { UserRole } from '@krypton/types';
 import {
   Controller,
   Post,
@@ -6,11 +7,12 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { UserRole } from '@krypton/types';
-import { Roles } from '../../../../common/decorators/roles.decorator';
+
 import { PortalScope } from '../../../../common/decorators/portal-scope.decorator';
-import { FeeReminderService } from './fee-reminder.service';
+import { Roles } from '../../../../common/decorators/roles.decorator';
+
 import { SendFeeRemindersDto } from './dto/send-fee-reminders.dto';
+import { FeeReminderService } from './fee-reminder.service';
 
 @ApiTags('WhatsApp - Fee Reminders')
 @ApiBearerAuth()

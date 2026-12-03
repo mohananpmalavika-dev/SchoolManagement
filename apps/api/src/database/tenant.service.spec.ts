@@ -1,5 +1,6 @@
-import {TenantService} from './tenant.service';
 import {createTenantFilterMiddleware} from '@krypton/database';
+
+import {TenantService} from './tenant.service';
 describe('tenant isolation',()=>{
  it('retains independent tenant context across concurrent asynchronous requests',async()=>{
   const tenants=new TenantService();

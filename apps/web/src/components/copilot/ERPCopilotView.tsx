@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -81,8 +81,9 @@ export function ERPCopilotView({ portal = 'school' }: ERPCopilotViewProps) {
   }, [language]);
 
   // Run initial query on mount
+  const runInitialQuery = useEffectEvent(() => { void executeSearch(query); });
   useEffect(() => {
-    void executeSearch(query);
+    runInitialQuery();
     return () => activeRequest.current?.abort();
   }, []);
 

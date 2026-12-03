@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Request } from '@nestjs/common';
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+
 import { PortalScope } from '../../common/decorators/portal-scope.decorator';
+
 import { LibraryService } from './library.service';
 
 class CopyDto {

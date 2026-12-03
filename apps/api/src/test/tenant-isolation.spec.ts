@@ -1,7 +1,8 @@
 import { createTenantFilterMiddleware } from '@krypton/database';
-import { TenantGuard } from '../common/guards/tenant.guard';
-import { Reflector } from '@nestjs/core';
 import { UnauthorizedException, ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+
+import { TenantGuard } from '../common/guards/tenant.guard';
 import { TenantService } from '../database/tenant.service';
 
 describe('Tenant Isolation Verification Suite', () => {

@@ -1,5 +1,5 @@
-import { BadRequestException } from '@nestjs/common';
 import { defaultGradeBands, institutionResources, institutionTypes } from '@krypton/types';
+import { BadRequestException } from '@nestjs/common';
 export function institutionDay(now = new Date()) {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',

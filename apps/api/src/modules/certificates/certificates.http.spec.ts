@@ -1,20 +1,23 @@
 import { randomUUID } from 'node:crypto';
+
 import { INestApplication, ValidationPipe } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
+import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { Test } from '@nestjs/testing';
 import request from 'supertest';
+
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PortalScopeGuard } from '../../common/guards/portal-scope.guard';
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
 import { JwtStrategy } from '../auth/strategies/jwt.strategy';
-import { OperationsService } from '../operations/operations.service';
 import { AdmissionAccountsService } from '../operations/admission-accounts.service';
-import { CertificatesService } from './certificates.service';
+import { OperationsService } from '../operations/operations.service';
+
 import { CertificatesController } from './certificates.controller';
+import { CertificatesService } from './certificates.service';
 
 describe('Certificate HTTP routes with authenticated identities', () => {
   const tenantId = randomUUID(), studentId = randomUUID(), principalId = randomUUID(), parentId = randomUUID(), outsiderId = randomUUID();

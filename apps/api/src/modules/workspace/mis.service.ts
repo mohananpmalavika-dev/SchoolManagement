@@ -1,7 +1,9 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
+
 import { WorkspaceService } from './workspace.service';
 
 const managers = ['SCHOOL_OWNER', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'SCHOOL_ADMIN'];

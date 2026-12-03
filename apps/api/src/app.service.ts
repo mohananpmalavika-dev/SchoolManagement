@@ -1,6 +1,7 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { PrismaService } from './database/prisma.service';
+
 import { RedisService } from './common/services/redis.service';
+import { PrismaService } from './database/prisma.service';
 @Injectable()
 export class AppService {
   constructor(private prisma: PrismaService, private redis: RedisService) {}

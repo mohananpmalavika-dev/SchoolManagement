@@ -1,7 +1,9 @@
 import { Body, Controller, Get, Header, Param, Patch, Post, Query, Request, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { IsInt, IsObject, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+
 import { PortalScope } from '../../common/decorators/portal-scope.decorator';
+
 import { CampusService } from './campus.service';
 import { DirectoryImportService } from './directory-import.service';
 class CampusPayload {

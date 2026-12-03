@@ -1,5 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
+
 import { parseRecord, RecordSpec } from '../workspace/records';
+
 import { hrDate } from './hrms.engine';
 
 export const hrMasterSpecs: Record<string, RecordSpec & { booleans?: string[] }> = {

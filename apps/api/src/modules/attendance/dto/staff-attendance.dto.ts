@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsUUID,
   IsEnum,
@@ -8,7 +9,6 @@ import {
   IsArray,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
 
 export enum StaffAttendanceStatus {
   PRESENT = 'PRESENT',

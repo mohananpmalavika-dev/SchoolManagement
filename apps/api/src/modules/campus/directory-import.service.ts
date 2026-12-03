@@ -1,14 +1,16 @@
+import { directoryImportColumns, campusManagers } from '@krypton/types';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate, ValidationError } from 'class-validator';
-import { directoryImportColumns, campusManagers } from '@krypton/types';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
-import { CreateStudentDto } from '../students/dto/create-student.dto';
 import { CreateGuardianDto } from '../guardians/dto/create-guardian.dto';
-import { CreateStaffDto } from '../staff/dto/create-staff.dto';
-import { recordEnrollment } from '../students/student-enrollment';
 import { institutionDay } from '../institutions/institution.rules';
+import { CreateStaffDto } from '../staff/dto/create-staff.dto';
+import { CreateStudentDto } from '../students/dto/create-student.dto';
+import { recordEnrollment } from '../students/student-enrollment';
+
 import { csvCell, readImportFile } from './import-file';
 
 const phoneKey = (value: string) => String(value || '').replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');

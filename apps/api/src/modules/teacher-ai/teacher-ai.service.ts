@@ -1,12 +1,14 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AIRemarkResult, AIRiskReview, SchemeOfWorkResponse, ERPCopilotFilterBadge, ERPCopilotQueryResponse, ERPCopilotStudentMatch, LessonPlanResponse, ShareLessonToChatResponse, TeacherAIOptions, TeacherAIRoster } from '@krypton/types';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+
+import { CurrentUserData } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
-import { CurrentUserData } from '../../common/decorators/current-user.decorator';
 import { ExaminationsService } from '../examinations/examinations.service';
 import { PredictiveAnalyticsService } from '../predictive-analytics/predictive-analytics.service';
-import { AIProviderService } from './ai-provider.service';
+
 import { aiList, aiText, keyedItems, objectSchema, questionPaper, stringListSchema, stringSchema } from './ai-output';
+import { AIProviderService } from './ai-provider.service';
 import { ClassTermDto, CopilotQueryDto, GenerateLessonPlanDto, GenerateQuizDto, GenerateRemarksDto, GenerateSchemeOfWorkDto, RiskReviewDto, SaveRemarkDto, ShareLessonToChatDto } from './dto/teacher-ai.dto';
 
 const leaders = ['SCHOOL_OWNER', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'SCHOOL_ADMIN', 'SUPER_ADMIN'];

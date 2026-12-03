@@ -1,9 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+
+import { CurrentUserData } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
-import { CurrentUserData } from '../../common/decorators/current-user.decorator';
-import { AnalyticsStudent, buildAnalytics } from './risk-engine';
+
 import { DispatchInterventionDto } from './dto/dispatch-intervention.dto';
+import { AnalyticsStudent, buildAnalytics } from './risk-engine';
 
 @Injectable()
 export class PredictiveAnalyticsService {
@@ -37,7 +39,7 @@ export class PredictiveAnalyticsService {
     const students: AnalyticsStudent[] = [];
     let cursor: string | undefined;
 
-    while (true) {
+    for (;;) {
       const batch = await this.prisma.student.findMany({
         where: { tenantId, deletedAt: null }, orderBy: { id: 'asc' }, take: 250,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),

@@ -1,5 +1,5 @@
 'use client';
-import {useState,useEffect,useCallback,useRef,type FormEvent} from 'react';
+import {useState,useEffect,useCallback,useMemo,useRef,type FormEvent} from 'react';
 import {Plus,RefreshCw,Printer,ExternalLink} from 'lucide-react';
 import {apiClient} from '@/lib/api-client';
 import { preferredStudent } from '@/hooks/useStudentPreference';
@@ -28,7 +28,7 @@ export function OperationsWorkspace({resource}:{resource:string}){
  const [questions,setQuestions]=useState([{prompt:'',choices:['','','',''],answer:0,marks:1}]);
  const [clearance,setClearance]=useState<any>(null);const [forceClearance,setForceClearance]=useState(false);
  const [attempt,setAttempt]=useState<any>(null);const [answers,setAnswers]=useState<(number|null)[]>([]);const [seconds,setSeconds]=useState(0);const [clockOffset,setClockOffset]=useState(0);
- const headers=user?.role==='SUPER_ADMIN'?{'x-tenant-id':tenantId}:undefined;
+ const headers=useMemo(()=>user?.role==='SUPER_ADMIN'?{'x-tenant-id':tenantId}:undefined,[user?.role,tenantId]);
  useEffect(()=>{if(user?.role==='SUPER_ADMIN')apiClient.get('/admin/schools').then(({data})=>setSchools(data.map((school:any)=>({id:school.id,name:school.name})))).catch(err=>setError(messageFor(err)));},[user?.role]);
  const load=useCallback(async()=>{
   if(user?.role==='SUPER_ADMIN'&&!tenantId){setLoading(false);return;}setLoading(true);setError('');
@@ -42,7 +42,7 @@ export function OperationsWorkspace({resource}:{resource:string}){
   let active=true;
   apiClient.get('/operations/certificates/clearance/'+values.studentId,{headers}).then(({data})=>{if(active)setClearance(data);}).catch(()=>{if(active)setClearance(null);});
   return()=>{active=false;};
- },[resource,values.type,values.studentId,user?.role,tenantId]);
+ },[resource,values.type,values.studentId,headers]);
  useEffect(()=>{if(!attempt)return;const update=()=>setSeconds(Math.max(0,Math.ceil((new Date(attempt.expiresAt).getTime()-Date.now()-clockOffset)/1000)));update();const timer=setInterval(update,1000);return()=>clearInterval(timer);},[attempt,clockOffset]);
  const canCreate=config.roles.includes(user?.role||'');
  function open(title:string,fields:FormField[],path:string){setForm({title,fields,path});setValues(fields.some(field=>field.key==='studentId')?{studentId:preferredStudent(user?.tenantId,user?.id,options.students||[])}:{});setFormError('');setClearance(null);setForceClearance(false);setQuestions([{prompt:'',choices:['','','',''],answer:0,marks:1}]);}

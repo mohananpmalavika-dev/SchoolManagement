@@ -45,3 +45,24 @@ Options such as `pnpm test:e2e -- --grep transport` pass to Playwright, but the 
 Current results: `test-results/current/.last-run.json`, `qa/e2e-current/results.json`, and `qa/e2e-current/report`. A failed browser run fails the enclosing database test. Stop your own web/database test services when finished; Next may regenerate its local type references for your chosen build directory.
 
 The three October suites at this directory's root are historical and retained for diagnosis under `playwright.historical.config.ts`. They use obsolete endpoints, public privileged registration assumptions, fabricated classes and some assertion-free placeholders. Their original 34-failure artifact is not current verification and has not been deleted or marked passed. Current tests live in `current/` and are the default configuration. Do not run historical tests against a live environment.
+
+## Read-only production-page fixtures
+
+When a Next listener is unavailable, selected UI/API checks can read a completed production build through Playwright interception. This verifies the actual compiled screen and its authenticated API behavior but does not verify Next rewrites, HTTP response headers, server redirects or deployed HTTPS. It never substitutes for `pnpm test:e2e`.
+
+```powershell
+# Build first, using WEB_BUILD_DIR if desired.
+$env:UI_STATIC_BUILD_DIR = '.next-e2e'
+$env:UI_BASE_URL = 'http://127.0.0.1:3198'
+$env:UI_SUITES = 'institution-ui,school-flow-ui,workflow-hub-ui'
+pnpm.cmd test:ui:all
+
+# These use real authenticated PostgreSQL APIs. Set the safe test database URLs first.
+$env:COMPLIANCE_UI_BUILD_DIR = '.next-e2e'
+pnpm.cmd test:db:compliance
+$env:LIVE_UI_BUILD_DIR = '.next-e2e'
+pnpm.cmd test:db:live
+pnpm.cmd test:session:isolation
+```
+
+The static UI runner requires an explicit suite selection and refuses `api-proxy`, which needs a running Next server. It blocks service workers, reads only the selected build's static/server-page files and public assets, and retains each suite's existing API handling. Dynamic server-only pages require a real server. Reports identify static-build evidence separately.

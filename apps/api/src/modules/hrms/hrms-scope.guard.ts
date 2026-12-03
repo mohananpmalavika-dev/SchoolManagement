@@ -1,6 +1,8 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
+
 import { TenantService } from '../../database/tenant.service';
+
 import { requireHr } from './hrms.policy';
 
 /** Bind every HR actor to the school selected by authenticated tenant resolution. */

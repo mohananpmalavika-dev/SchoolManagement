@@ -1,5 +1,7 @@
 import { ForbiddenException, BadRequestException } from '@nestjs/common';
+
 import { AIProviderService } from '../teacher-ai/ai-provider.service';
+
 import { StudentAIService } from './student-ai.service';
 
 describe('StudentAIService (Free AI Learning Companion)', () => {

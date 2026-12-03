@@ -1,5 +1,5 @@
-import { IsBoolean, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { IsBoolean, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 
 export class SchoolPaymentAccountDto {
   @IsString() @MaxLength(100)

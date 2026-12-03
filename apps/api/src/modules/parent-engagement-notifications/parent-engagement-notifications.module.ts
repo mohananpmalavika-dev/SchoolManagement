@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
-import { ParentEngagementNotificationsService } from './parent-engagement-notifications.service';
+
 import { DatabaseModule } from '../../database/database.module';
+
+import { ParentEngagementNotificationsService } from './parent-engagement-notifications.service';
 // Uncomment when integrating with Communications module
 // import { CommunicationsModule } from '../communications/communications.module';
 

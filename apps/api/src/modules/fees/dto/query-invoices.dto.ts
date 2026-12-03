@@ -1,7 +1,7 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsUUID, IsEnum, IsInt, Min, Max } from 'class-validator';
-import { Type } from 'class-transformer';
 import { InvoiceStatus } from '@krypton/types';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsOptional, IsUUID, IsEnum, IsInt, Min, Max } from 'class-validator';
 
 export class QueryInvoicesDto {
   @ApiPropertyOptional({ description: 'Filter by student ID' })

@@ -1,11 +1,13 @@
+import { UserRole } from '@krypton/types';
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { UserRole } from '@krypton/types';
+
+import { CurrentUser, CurrentUserData } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { SkipTenantCheck } from '../../common/decorators/skip-tenant-check.decorator';
-import { CurrentUser, CurrentUserData } from '../../common/decorators/current-user.decorator';
 import { TenantGuard } from '../../common/guards/tenant.guard';
+
 import { AdvancedAnalyticsService } from './advanced-analytics.service';
 import { AnalyticsQueryDto, SchoolBenchmarkQueryDto } from './dto/analytics-query.dto';
 

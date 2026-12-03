@@ -1,18 +1,16 @@
-import {
-  Injectable,
-  NotFoundException,
-  ConflictException,
-  BadRequestException,
-} from '@nestjs/common';
+
+import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
-import { CreateStudentDto } from './dto/create-student.dto';
-import { UpdateStudentDto } from './dto/update-student.dto';
-import { QueryStudentsDto } from './dto/query-students.dto';
-import { AssignClassDto } from './dto/assign-class.dto';
-import { formatFullName } from '@krypton/utils';
-import { recordEnrollment } from './student-enrollment';
 import { publicSubmission } from '../workspace/submission-attachments';
+
+import { AssignClassDto } from './dto/assign-class.dto';
+import { CreateStudentDto } from './dto/create-student.dto';
+import { QueryStudentsDto } from './dto/query-students.dto';
+import { UpdateStudentDto } from './dto/update-student.dto';
+import { recordEnrollment } from './student-enrollment';
+
 
 @Injectable()
 export class StudentsService {
@@ -300,7 +298,7 @@ export class StudentsService {
     const tenantId = this.tenantService.requireTenantContext();
 
     // Verify student exists
-    const existing = await this.findOne(id);
+    await this.findOne(id);
 
     // Validate class and stream if provided
     if (updateStudentDto.currentClassId) {
@@ -359,7 +357,7 @@ export class StudentsService {
     const tenantId = this.tenantService.requireTenantContext();
 
     // Verify student exists
-    const student = await this.findOne(id);
+    await this.findOne(id);
 
     // Validate class
     await this.validateClass(assignClassDto.classId);

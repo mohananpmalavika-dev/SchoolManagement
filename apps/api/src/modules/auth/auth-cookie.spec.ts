@@ -1,12 +1,13 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Test, TestingModule } from '@nestjs/testing';
 import { validate } from 'class-validator';
+
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { PasswordResetService } from './services/password-reset.service';
-import { MfaService } from './services/mfa.service';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { MfaService } from './services/mfa.service';
+import { PasswordResetService } from './services/password-reset.service';
 import { cookieExtractor } from './strategies/jwt.strategy';
 
 describe('HttpOnly Cookie Authentication Suite', () => {

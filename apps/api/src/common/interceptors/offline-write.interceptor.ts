@@ -1,7 +1,9 @@
-import { BadRequestException, CallHandler, ConflictException, ExecutionContext, ForbiddenException, HttpException, Injectable, NestInterceptor } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
+
+import { BadRequestException, CallHandler, ConflictException, ExecutionContext, ForbiddenException, HttpException, Injectable, NestInterceptor } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import { defer, lastValueFrom, Observable } from 'rxjs';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
 

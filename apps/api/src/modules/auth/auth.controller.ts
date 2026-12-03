@@ -1,25 +1,28 @@
-import { Controller, Get, Post, Body, Request, HttpCode, Query, Param, Delete, Res, UnauthorizedException } from '@nestjs/common';
+import { UserRole } from '@krypton/types';
+import { Controller, Get, Post, Body, Request, HttpCode, Param, Delete, Res, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { IsString, MinLength, MaxLength, IsEmail, IsOptional, Matches } from 'class-validator';
-import { AuthService } from './auth.service';
-import { PasswordResetService } from './services/password-reset.service';
-import { MfaService } from './services/mfa.service';
+import type { Response } from 'express';
+
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { UserRole } from '@krypton/types';
+
+import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
-import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { VerifyMfaTokenDto, DisableMfaDto, RegenerateBackupCodesDto } from './dto/mfa.dto';
-import { Throttle } from '@nestjs/throttler';
+import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { MfaService } from './services/mfa.service';
+import { PasswordResetService } from './services/password-reset.service';
+
 
 class ChangePasswordDto {
   @IsString() @MaxLength(128) currentPassword: string;
   @IsString()
   @MinLength(6)
   @MaxLength(128)
-  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]).{6,}$/, {
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]).{6,}$/, {
     message: 'Password must contain at least one uppercase letter, one lowercase letter, one number, and one special character',
   })
   newPassword: string;

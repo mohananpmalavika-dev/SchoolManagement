@@ -2,7 +2,9 @@ import { Controller, Get, Request } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+
 import { configureTrustedProxy, trustedProxies } from './trusted-proxy';
+
 const request = require('supertest');
 
 @Controller('proxy-probe')

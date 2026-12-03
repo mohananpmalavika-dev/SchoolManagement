@@ -1,5 +1,5 @@
-import { BadGatewayException } from '@nestjs/common';
 import { AIQuestion } from '@krypton/types';
+import { BadGatewayException } from '@nestjs/common';
 
 export const objectSchema = (properties: Record<string, unknown>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 export const stringSchema = { type: 'string' };

@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
+
+import { HrScopeGuard } from './hrms-scope.guard';
 import { HrmsController } from './hrms.controller';
 import { HrmsService } from './hrms.service';
-import { HrScopeGuard } from './hrms-scope.guard';
 
 @Module({
   controllers: [HrmsController],

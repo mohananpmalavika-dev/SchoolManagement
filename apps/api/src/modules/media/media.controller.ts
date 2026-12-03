@@ -1,3 +1,4 @@
+import { UserRole } from '@krypton/types';
 import {
   Controller,
   Get,
@@ -12,11 +13,13 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { MediaService } from './media.service';
-import { UploadMediaDto } from './dto/upload-media.dto';
-import { QueryMediaDto } from './dto/query-media.dto';
+
 import { Roles } from '../../common/decorators/roles.decorator';
-import { UserRole } from '@krypton/types';
+
+import { QueryMediaDto } from './dto/query-media.dto';
+import { UploadMediaDto } from './dto/upload-media.dto';
+import { MediaService } from './media.service';
+
 
 @Controller('media')
 export class MediaController {

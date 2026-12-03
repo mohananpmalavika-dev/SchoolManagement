@@ -1,7 +1,9 @@
 import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Post, Request, UploadedFiles, UseInterceptors } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+
 import { PortalScope } from '../../common/decorators/portal-scope.decorator';
+
 import { AssignmentFilesService } from './assignment-files.service';
 
 class FileSubmissionDto {

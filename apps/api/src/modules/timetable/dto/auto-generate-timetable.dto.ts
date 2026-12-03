@@ -1,5 +1,5 @@
-import { Transform as RawBoolean } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform as RawBoolean } from 'class-transformer';
 import { IsBoolean, IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
 
 export enum CurriculumPresetEnum {

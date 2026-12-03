@@ -1,5 +1,5 @@
-import { ForbiddenException } from '@nestjs/common';
 import { UserRole } from '@krypton/types';
+import { ForbiddenException } from '@nestjs/common';
 
 export const hrStaffRoles = [
   UserRole.SUPER_ADMIN,

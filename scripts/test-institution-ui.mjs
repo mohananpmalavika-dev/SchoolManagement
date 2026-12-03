@@ -149,8 +149,11 @@ await context.route('**/api/**', async (route) => {
   }
   if (path.startsWith('/institutions/records/')) {
     const [, , , kind, id, action] = path.split('/');
-    if (request.method() === 'GET')
-      return ok({ items: records.filter((row) => row.kind === kind), nextCursor: null });
+    if (request.method() === 'GET') {
+      const search = (url.searchParams.get('search') || '').toLowerCase();
+      return ok({ items: records.filter((row) => row.kind === kind &&
+        (!search || [row.name, row.code].some(value => String(value).toLowerCase().includes(search)))), nextCursor: null });
+    }
     const body = request.postDataJSON();
     writes.push({ path, body });
     if (!id) {
@@ -274,6 +277,14 @@ try {
     'All six institution types enable their 28 facilities within the connected school flow; grading settings save with a version'
   );
   await create('departments', {});
+  const recordSearch = page.getByRole('searchbox', { name: 'Search records', exact: true });
+  await recordSearch.fill('No matching department');
+  await workspace().getByRole('heading', { name: 'No records here yet', exact: true }).waitFor();
+  await recordSearch.fill('Engineering');
+  await workspace().getByRole('heading', { name: 'Engineering', exact: true }).waitFor();
+  await recordSearch.fill('');
+  await workspace().getByRole('heading', { name: 'Engineering', exact: true }).waitFor();
+  checks.push('Changing or clearing the record search reloads the filtered list without requiring another button click');
   await create('programmes', {
     institutionType: 'PROFESSIONAL',
     departmentId: selected.departments,

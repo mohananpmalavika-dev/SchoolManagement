@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 
 import { INestApplication, ValidationPipe, Controller, Get, Request } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -33,6 +34,8 @@ class ComplianceBrowserProbe {
 }
 
 const url = process.env.COMPLIANCE_TEST_DATABASE_URL;
+const browserOrigin = process.env.COMPLIANCE_UI_BASE_URL ||
+  (process.env.COMPLIANCE_UI_BUILD_DIR ? 'http://127.0.0.1:3198' : undefined);
 const integration = url ? describe : describe.skip;
 jest.setTimeout(60000);
 integration('Compliance real PostgreSQL and authenticated HTTP', () => {
@@ -668,7 +671,7 @@ integration('Compliance real PostgreSQL and authenticated HTTP', () => {
     expect(verified.totalBlocksVerified).toBeGreaterThan(15);
     expect((await service.getAuditTrail(foreign)).length).toBe(0);
   });
-  (process.env.COMPLIANCE_UI_BASE_URL ? it : it.skip)(
+  (browserOrigin ? it : it.skip)(
     'runs the browser report-to-accepted-receipt flow against the real database API',
     async () => {
       const tenants = new TenantService();
@@ -706,9 +709,17 @@ integration('Compliance real PostgreSQL and authenticated HTTP', () => {
           viewport: { width: 1440, height: 1100 },
           serviceWorkers: 'block',
         });
+        if (process.env.COMPLIANCE_UI_BUILD_DIR) {
+          const { installStaticWebFixture } = require('../../../../../scripts/static-web-fixture.cjs');
+          await installStaticWebFixture(context, {
+            origin: browserOrigin,
+            buildDir: resolve('../web', process.env.COMPLIANCE_UI_BUILD_DIR),
+            publicDir: resolve('../web/public'),
+          });
+        }
         const useActor = async (user: string) => context.addCookies([{ name: 'accessToken',
           value: jwt.sign({ sub: user, ver: 0, type: 'access' }),
-          url: process.env.COMPLIANCE_UI_BASE_URL!, httpOnly: true, sameSite: 'Lax' as const }]);
+          url: browserOrigin!, httpOnly: true, sameSite: 'Lax' as const }]);
         await useActor(maker);
         await context.route('**/api/v1/**', async route => {
           const url = new URL(route.request().url());
@@ -719,7 +730,7 @@ integration('Compliance real PostgreSQL and authenticated HTTP', () => {
           errors: string[] = [];
         page.setDefaultTimeout(15000);
         page.on('pageerror', (error) => errors.push(error.message));
-        await page.goto(process.env.COMPLIANCE_UI_BASE_URL + '/school/compliance', {
+        await page.goto(browserOrigin + '/school/compliance', {
           timeout: 120000,
         });
         await page.getByLabel('Report type', { exact: true }).selectOption('TEACHER_DATA_REPORT');
@@ -744,12 +755,23 @@ integration('Compliance real PostgreSQL and authenticated HTTP', () => {
         expect(file.suggestedFilename()).toMatch(/\.csv$/);
         await page.getByLabel('Government portal', { exact: true }).fill('Verified fixture portal');
         await page.getByLabel('Portal receipt reference').fill('BROWSER-RECEIPT');
+        const approved = await db.complianceReport.findFirstOrThrow({
+          where: { tenantId: tenant, reportPeriod: period },
+        });
+        // The input records whole seconds; do not round back before approval.
+        await page.waitForFunction(
+          (approvedAt) => Math.floor(Date.now() / 1000) * 1000 >= approvedAt,
+          approved.approvedAt!.getTime()
+        );
         const now = await page.evaluate(() => {
           const date = new Date();
           date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
           return date.toISOString().slice(0, 19);
         });
         await page.getByLabel('Submission time', { exact: true }).fill(now);
+        expect(await page.getByLabel('Submission time', { exact: true }).evaluate(
+          (input: HTMLInputElement) => input.checkValidity()
+        )).toBe(true);
         await page
           .getByLabel(
             'I reviewed the current official portal format and uploaded this approved export.'
@@ -782,7 +804,8 @@ integration('Compliance real PostgreSQL and authenticated HTTP', () => {
         await writeFile(
           '../../qa/compliance/real-browser-results.json',
           JSON.stringify(
-            { acceptedReportId: persisted.id, realDatabase: true, apiFixtures: false, errors },
+            { acceptedReportId: persisted.id, realDatabase: true, apiFixtures: false,
+              staticProductionBuild: !!process.env.COMPLIANCE_UI_BUILD_DIR, errors },
             null,
             2
           )

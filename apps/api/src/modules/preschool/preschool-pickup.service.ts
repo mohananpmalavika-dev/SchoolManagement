@@ -7,6 +7,8 @@ import {
   randomInt,
   timingSafeEqual,
 } from 'node:crypto';
+
+import { Prisma } from '@krypton/database';
 import {
   BadRequestException,
   ConflictException,
@@ -15,11 +17,12 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Prisma } from '@krypton/database';
-import { PrismaService } from '../../database/prisma.service';
+
 import { EmailService } from '../../common/services/email.service';
+import { PrismaService } from '../../database/prisma.service';
 import { WhatsAppService } from '../communications/whatsapp/whatsapp.service';
 import { Actor } from '../operations/operations.service';
+
 import { PreschoolAccessService } from './preschool-access.service';
 import { CheckOutDto, PickupPassDto } from './preschool.dto';
 

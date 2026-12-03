@@ -1,7 +1,9 @@
 import { Body, Controller, Get, Param, Post, Request } from '@nestjs/common';
 import { IsString, IsUUID, MaxLength } from 'class-validator';
-import { CheckInService } from './check-in.service';
+
 import { PortalScope } from '../../common/decorators/portal-scope.decorator';
+
+import { CheckInService } from './check-in.service';
 class OpenCheckIn { @IsUUID() classId: string; }
 class ScanCheckIn { @IsString() @MaxLength(150) token: string; }
 @Controller('check-in')

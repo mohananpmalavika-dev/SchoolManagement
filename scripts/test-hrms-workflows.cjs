@@ -204,6 +204,7 @@ const check = (label) => {
     testCount++;
     let r = request(app.getHttpServer())
       [method]('/api/v1/hrms/' + endpoint)
+      .timeout({ response: 15000, deadline: 30000 })
       .set('Authorization', 'Bearer ' + tokenFor(actor));
     if (body !== undefined) r = r.send(body);
     const result = await r;
@@ -2313,7 +2314,7 @@ const check = (label) => {
   console.log(JSON.stringify({ checks: checks.length, httpAssertions: testCount }, null, 2));
 })()
   .catch((error) => {
-    console.error(error);
+    process.stderr.write((error.stack || String(error)) + '\n');
     process.exitCode = 1;
   })
   .finally(async () => {

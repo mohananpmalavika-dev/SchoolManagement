@@ -1,23 +1,11 @@
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-  ForbiddenException,
-  Logger,
-} from '@nestjs/common';
+import { formatCurrency } from '@krypton/utils';
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
-import {
-  CreateSubscriptionDto,
-  UpdateSubscriptionDto,
-  RenewSubscriptionDto,
-  CancelSubscriptionDto,
-  UpdateUsageDto,
-  QuerySubscriptionsDto,
-  SubscriptionStatus,
-} from './dto/subscription.dto';
+
 import { CreatePlanDto, UpdatePlanDto } from './dto/plan.dto';
-import { formatCurrency } from '@krypton/utils';
+import { CreateSubscriptionDto, UpdateSubscriptionDto, RenewSubscriptionDto, CancelSubscriptionDto, UpdateUsageDto, QuerySubscriptionsDto, SubscriptionStatus } from './dto/subscription.dto';
 
 @Injectable()
 export class SubscriptionsService {
@@ -230,7 +218,6 @@ export class SubscriptionsService {
     }
 
     // Calculate proration if mid-cycle
-    const now = new Date();
     const isUpgrade = newPlan.price > subscription.plan.price;
 
     // Update subscription

@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
+
 import { Injectable, Logger, UnauthorizedException, BadRequestException } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import { AttendanceStatus } from '@prisma/client';
-import { PrismaService } from '../../../database/prisma.service';
+
 import { RedisService } from '../../../common/services/redis.service';
+import { PrismaService } from '../../../database/prisma.service';
 
 /**
  * QR Attendance Token Payload
@@ -51,7 +53,7 @@ export interface QRSessionConfig {
 
 /**
  * QR Attendance Service
- * 
+ *
  * Implements secure QR code-based attendance with:
  * - JWT-based time-limited tokens (5-minute default expiry)
  * - Session binding to specific class/stream
@@ -59,7 +61,7 @@ export interface QRSessionConfig {
  * - Tenant isolation
  * - Server-side validation
  * - Duplicate scan detection
- * 
+ *
  * Security Features:
  * - Tokens cannot be reused across sessions
  * - Tokens expire after configured time (default 5 minutes)
@@ -90,7 +92,7 @@ export class QRAttendanceService {
   }> {
     // Generate unique session ID
     const sessionId = 'qr-session-' + randomUUID();
-    
+
     const expiryMinutes = config.expiryMinutes ?? this.DEFAULT_EXPIRY_MINUTES;
     if (!Number.isSafeInteger(expiryMinutes) || expiryMinutes < 1 || expiryMinutes > 15) throw new BadRequestException('QR sessions last between 1 and 15 minutes');
     const expiresAt = new Date(Date.now() + expiryMinutes * 60 * 1000);
@@ -242,7 +244,7 @@ export class QRAttendanceService {
       }
 
       this.logger.error(`QR scan verification failed: ${error.message}`, error.stack);
-      
+
       if (error.name === 'TokenExpiredError') {
         throw new UnauthorizedException('QR code has expired. Please request a new one.');
       }
@@ -294,7 +296,7 @@ export class QRAttendanceService {
     // Before 8:15 AM = Present
     // 8:15 AM - 9:00 AM = Late
     // After 9:00 AM = Absent (shouldn't mark via QR)
-    
+
     if (hour < 8 || (hour === 8 && minute < 15)) {
       return AttendanceStatus.PRESENT;
     } else if (hour < 9) {
@@ -344,7 +346,7 @@ export class QRAttendanceService {
 
     if (sessionData) {
       const session = JSON.parse(sessionData);
-      
+
       // Verify tenant owns this session
       if (session.tenantId !== tenantId || actorId && session.createdBy !== actorId) {
         throw new UnauthorizedException('Cannot invalidate session from another school');
@@ -385,7 +387,7 @@ export class QRAttendanceService {
 
     // Get all scans for this session
     const scanKeys = await this.redis.keys(`${this.QR_SCANS_PREFIX}${sessionId}:*`);
-    
+
     const uniqueStudents = scanKeys.map(key => {
       const parts = key.split(':');
       return parts[parts.length - 1]; // Extract student ID

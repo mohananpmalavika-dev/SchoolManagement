@@ -4,16 +4,16 @@ import {
   institutionTypes,
   resourcesForInstitution,
 } from '@krypton/types';
+
+import { academicProgress, academicTranscripts } from './institution-academics';
 import {
   validateInstitutionData,
   validateProfile,
   scoreInstitutionResult,
   institutionTranscript,
   institutionDay,
-} from './institution.rules';
+ institutionDay as today } from './institution.rules';
 import { InstitutionsService } from './institutions.service';
-import { academicProgress, academicTranscripts } from './institution-academics';
-import { institutionDay as today } from './institution.rules';
 
 const tenantId = 'tenant-a';
 const manager = { userId: 'admin', tenantId, role: 'PRINCIPAL' };

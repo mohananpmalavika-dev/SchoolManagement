@@ -1,15 +1,17 @@
+import { execFile } from 'child_process';
+import { createHash, randomBytes, createCipheriv, createDecipheriv } from 'crypto';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, statSync, readdirSync, unlinkSync, readFileSync, writeFileSync, renameSync, accessSync, constants } from 'fs';
 import { open } from 'fs/promises';
+import * as path from 'path';
+import { pipeline } from 'stream/promises';
+import { promisify } from 'util';
+import { createGzip, createGunzip } from 'zlib';
+
+import { S3Client, HeadObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
+import { Upload } from '@aws-sdk/lib-storage';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { S3Client, PutObjectCommand, HeadObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
-import { Upload } from '@aws-sdk/lib-storage';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, statSync, readdirSync, unlinkSync, readFileSync, writeFileSync, renameSync, accessSync, constants } from 'fs';
-import { execFile } from 'child_process';
-import { promisify } from 'util';
-import { createHash, randomBytes, createCipheriv, createDecipheriv } from 'crypto';
-import { pipeline } from 'stream/promises';
-import { createGzip, createGunzip } from 'zlib';
-import * as path from 'path';
+
 
 const execFileAsync = promisify(execFile);
 const BACKUP_MAGIC = Buffer.from('KRYPTON-BACKUP-GCM2\n');
@@ -59,7 +61,7 @@ export class BackupService {
     const s3AccessKey = this.configService.get<string>(prefix + 'ACCESS_KEY');
     const s3SecretKey = this.configService.get<string>(prefix + 'SECRET_KEY');
     const s3Region = this.configService.get<string>(prefix + 'REGION', 'us-east-1');
-    
+
     this.s3Bucket = this.configService.get<string>(prefix + 'BUCKET', 'krypton-backups');
     this.s3Enabled = !!s3Endpoint && !!s3AccessKey && !!s3SecretKey;
 
@@ -125,7 +127,6 @@ export class BackupService {
     const startTime = Date.now();
     const backupId = `backup_${Date.now()}_${randomBytes(4).toString('hex')}`;
     const filename = `${backupId}.sql.gz.enc`;
-    const localPath = path.join(this.localBackupDir, filename);
     const pgDumpFile = path.join(this.localBackupDir, `${backupId}.sql`);
     const gzipFile = `${pgDumpFile}.gz`;
 
@@ -135,7 +136,7 @@ export class BackupService {
       // Step 1: Execute pg_dump with gzip compression
       if (this.configService.get('BACKUP_REQUIRE_OFFSITE') === 'true' && !this.s3Enabled)
         throw new Error('Off-site backup storage is required');
-      
+
       this.logger.log('Executing pg_dump...');
       const dumpHandle = await open(pgDumpFile, 'wx', 0o600); await dumpHandle.close();
       await execFileAsync('pg_dump', ['-h', this.dbConfig.host, '-p', this.dbConfig.port, '-U', this.dbConfig.user, '-d', this.dbConfig.database, '--no-owner', '--no-privileges', '--clean', '--if-exists', '-f', pgDumpFile], {
@@ -206,7 +207,7 @@ export class BackupService {
       const duration = Date.now() - startTime;
       this.writeStatus('last-attempt.json', { at: new Date().toISOString(), success: false });
       this.logger.error(`Backup failed after ${duration}ms: ${error.message}`, error.stack);
-      
+
       return {
         success: false,
         backupId,
@@ -301,7 +302,7 @@ export class BackupService {
       temporaryFiles.push(decompressedFile);
 
       await this.decryptFile(localPath, decryptedFile);
-      
+
       // Verify it's valid gzip by decompressing
       const readStream = createReadStream(decryptedFile);
       const writeStream = createWriteStream(decompressedFile, { mode: 0o600 });
@@ -381,11 +382,11 @@ export class BackupService {
       // Step 3: Restore with psql
       const dbName = target.database;
       this.logger.log(`Restoring to database: ${dbName}`);
-      
+
       const { stdout, stderr } = await execFileAsync('psql', ['--no-psqlrc', ...connection, '-v', 'ON_ERROR_STOP=1', '--single-transaction', '-f', decompressedFile], {
         env: environment, timeout: Number(this.configService.get('RESTORE_TIMEOUT_MS', 1800000)),
       });
-      
+
       // Clean up temporary files
       try {
         if (existsSync(decryptedFile)) unlinkSync(decryptedFile);
@@ -406,7 +407,7 @@ export class BackupService {
     } catch (error: any) {
       const duration = Date.now() - startTime;
       this.logger.error(`Restore failed after ${duration}ms: ${error.message}`, error.stack);
-      
+
       return {
         success: false,
         backupId,
@@ -454,7 +455,7 @@ export class BackupService {
    */
   async pruneOldBackups(retentionDays: number = 14): Promise<number> {
     this.logger.log(`Pruning backups older than ${retentionDays} days`);
-    
+
     try {
       let deletedCount = 0;
       if (existsSync(this.localBackupDir)) {
@@ -530,7 +531,7 @@ export class BackupService {
     return new Promise((resolve, reject) => {
       const chunks: Buffer[] = [];
       const stream = createReadStream(filePath, { start: 0, end: count - 1 });
-      
+
       stream.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
       stream.on('end', () => resolve(Buffer.concat(chunks)));
       stream.on('error', reject);
@@ -556,7 +557,7 @@ export class BackupService {
    */
   private async uploadToS3(filePath: string, s3Key: string, checksum: string): Promise<void> {
     const fileStream = createReadStream(filePath);
-    
+
     const upload = new Upload({
       client: this.s3Client,
       params: {

@@ -1,7 +1,9 @@
+import {UserRole} from '@krypton/types';
 import {Controller,Get,Post,Patch,Param,Body,Request} from '@nestjs/common';
 import {IsIn,IsObject} from 'class-validator';
+
 import {Roles} from '../../common/decorators/roles.decorator';
-import {UserRole} from '@krypton/types';
+
 import {PlatformService} from './platform.service';
 class AdminRecordDto {@IsObject() data:Record<string,unknown>;}
 export class AdminSchoolProgrammeDto {

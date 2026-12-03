@@ -1,15 +1,17 @@
+import * as crypto from 'crypto';
+
 import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import * as crypto from 'crypto';
 import * as bcrypt from 'bcryptjs';
-import { PrismaService } from '../../../database/prisma.service';
-import { RedisService } from '../../../common/services/redis.service';
+
 import { EmailService } from '../../../common/services/email.service';
+import { RedisService } from '../../../common/services/redis.service';
+import { PrismaService } from '../../../database/prisma.service';
 import { validatePasswordStrength } from '../utils/password-strength.util';
 
 /**
  * Password Reset Service
- * 
+ *
  * Implements secure password reset flow with:
  * - Crypto-secure reset tokens (32 bytes random)
  * - 24-hour token expiry
@@ -18,7 +20,7 @@ import { validatePasswordStrength } from '../utils/password-strength.util';
  * - Password strength validation
  * - Email notifications
  * - Audit logging
- * 
+ *
  * Security Features:
  * - Tokens are cryptographically random (not predictable)
  * - Tokens stored hashed in Redis (not reversible)

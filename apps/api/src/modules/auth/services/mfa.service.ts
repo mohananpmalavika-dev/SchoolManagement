@@ -1,22 +1,24 @@
+import * as crypto from 'crypto';
+
 import { Injectable, Logger, BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as bcrypt from 'bcryptjs';
 import { authenticator } from 'otplib';
 import * as QRCode from 'qrcode';
-import * as crypto from 'crypto';
-import * as bcrypt from 'bcryptjs';
-import { PrismaService } from '../../../database/prisma.service';
+
 import { RedisService } from '../../../common/services/redis.service';
+import { PrismaService } from '../../../database/prisma.service';
 
 /**
  * Multi-Factor Authentication Service
- * 
+ *
  * Implements TOTP-based MFA using Google Authenticator protocol:
  * - TOTP token generation and verification (30-second window)
  * - QR code generation for authenticator app setup
  * - Backup codes (10 single-use codes, bcrypt hashed)
  * - MFA enforcement for SUPER_ADMIN and PRINCIPAL roles
  * - Rate limiting on verification attempts
- * 
+ *
  * Security Features:
  * - Crypto-secure secret generation (32 bytes base32)
  * - Backup codes hashed with bcrypt (single-use)

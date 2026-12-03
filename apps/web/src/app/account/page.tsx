@@ -24,7 +24,13 @@ export default function AccountPage() {
     event.preventDefault(); setError('');
     if (next !== confirm) { setError('The new passwords do not match.'); return; }
     setBusy(true);
-    try { await apiClient.post('/auth/password', {currentPassword:current, newPassword:next}); clearSession(); window.location.assign('/login'); }
+    try {
+      await apiClient.post('/auth/password', {currentPassword:current, newPassword:next});
+      clearSession();
+      // A full navigation discards cached authenticated page state after credential revocation.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign('/login');
+    }
     catch (err) { setError(messageFor(err)); } finally { setBusy(false); }
   }
   return <AppShell portal={portal}>

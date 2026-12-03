@@ -178,6 +178,7 @@ function WorkflowContent({ portal }: { portal: WorkflowPortal }) {
     if (!active) return;
     const task = active,
       prefixes = writePrefixes(task);
+    const pendingWrites = pending.current;
     const requestId = apiClient.interceptors.request.use((config) => {
       if (
         !['get', 'head', 'options'].includes((config.method || 'get').toLowerCase()) &&
@@ -185,17 +186,17 @@ function WorkflowContent({ portal }: { portal: WorkflowPortal }) {
       ) {
         const tracked = config as TrackedRequest;
         tracked._flowWrite ||= { task: task.id, id: ++sequence.current };
-        pending.current.add(tracked._flowWrite.id);
+        pendingWrites.add(tracked._flowWrite.id);
         setBusy(true);
       }
       return config;
     });
     const finish = (config?: TrackedRequest, saved = false) => {
       if (config?._flowWrite?.task === task.id) {
-        pending.current.delete(config._flowWrite.id);
+        pendingWrites.delete(config._flowWrite.id);
         if (saved) onDirtyChange(false);
-      } else if (!config) pending.current.clear();
-      setBusy(pending.current.size > 0);
+      } else if (!config) pendingWrites.clear();
+      setBusy(pendingWrites.size > 0);
     };
     const responseId = apiClient.interceptors.response.use(
       (response) => {
@@ -210,9 +211,9 @@ function WorkflowContent({ portal }: { portal: WorkflowPortal }) {
     return () => {
       apiClient.interceptors.request.eject(requestId);
       apiClient.interceptors.response.eject(responseId);
-      pending.current.clear();
+      pendingWrites.clear();
     };
-  }, [activeId, onDirtyChange]);
+  }, [active, onDirtyChange]);
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
       if (dirtyRef.current || pending.current.size) {

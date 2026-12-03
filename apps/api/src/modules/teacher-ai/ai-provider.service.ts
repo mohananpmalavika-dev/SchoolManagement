@@ -1,8 +1,10 @@
+import { AIQuestion, TeacherAIProvider, TeacherAIStatus } from '@krypton/types';
 import { BadGatewayException, HttpException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
-import { AIQuestion, TeacherAIProvider, TeacherAIStatus } from '@krypton/types';
+
 import { preschoolTemplate, preschoolGuidance } from '../preschool/preschool-templates';
+
 import { generateBuiltinStudentArtifact } from './student-ai-builtin';
 
 export interface AIGenerationOptions {

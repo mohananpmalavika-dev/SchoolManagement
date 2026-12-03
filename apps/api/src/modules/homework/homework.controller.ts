@@ -1,15 +1,18 @@
-import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
-import { UseGuards as ScopedGuard } from '@nestjs/common';
-import {
+import { UserRole } from '@krypton/types';
+import { UseGuards as ScopedGuard ,
   Controller,
   Get,
   Param,
   Query,
 } from '@nestjs/common';
-import { HomeworkService } from './homework.service';
-import { QueryHomeworkDto } from './dto/query-homework.dto';
+
 import { Roles } from '../../common/decorators/roles.decorator';
-import { UserRole } from '@krypton/types';
+import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
+
+import { QueryHomeworkDto } from './dto/query-homework.dto';
+import { HomeworkService } from './homework.service';
+
+
 
 @Controller('homework')
 @ScopedGuard(SchoolRecordAccessGuard)

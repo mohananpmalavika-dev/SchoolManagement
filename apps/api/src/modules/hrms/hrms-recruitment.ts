@@ -1,6 +1,6 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@krypton/database';
-import { HrActor } from './hrms.policy';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+
 import {
   HrCandidateDto,
   HrCandidateStageDto,
@@ -9,6 +9,7 @@ import {
   HrVacancyDto,
 } from './hrms-recruitment.dto';
 import { hrDate } from './hrms.engine';
+import { HrActor } from './hrms.policy';
 
 type Db = Prisma.TransactionClient;
 export const candidateInclude = {

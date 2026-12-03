@@ -1,9 +1,10 @@
-import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
-import { OperationsHealthService } from './operations-health.service';
-import { OperationsHealthController } from './operations-health.controller';
+import { Reflector } from '@nestjs/core';
+
 import { RolesGuard } from './common/guards/roles.guard';
 import { TenantService } from './database/tenant.service';
+import { OperationsHealthController } from './operations-health.controller';
+import { OperationsHealthService } from './operations-health.service';
 
 describe('Operator go-live health',()=>{
   function fixture(){

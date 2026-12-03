@@ -46,9 +46,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm type-check
-      - run: pnpm --filter @krypton/web lint
+      - run: pnpm lint
       - name: Verify operator commands and CI acceptance gate
-        run: node --test scripts/test-operations.cjs scripts/test-production-config.mjs
+        run: node --test scripts/test-operations.cjs scripts/test-production-config.mjs scripts/test-live-config-inventory.mjs scripts/test-static-web-fixture.cjs scripts/test-live-runner.mjs
       - name: Validate production Compose inheritance and isolation
         run: node scripts/test-production-compose.cjs
       - run: pnpm db:deploy && pnpm db:seed:demo
@@ -58,6 +58,7 @@ jobs:
           pnpm test:pwa:updates
           pnpm test:offline
           pnpm test:push:worker
+          pnpm test:session:isolation
       - name: Verify preschool staff and family browser workflows
         run: |
           pnpm --filter @krypton/web exec next start --hostname 127.0.0.1 --port 3102 > preschool-web.log 2>&1 &

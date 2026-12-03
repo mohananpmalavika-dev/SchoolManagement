@@ -1,5 +1,6 @@
 import { Injectable, CanActivate, ExecutionContext, ServiceUnavailableException, UnauthorizedException, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+
 import { TenantService } from '../../database/tenant.service';
 import { PORTAL_SCOPE_KEY, PortalScope } from '../decorators/portal-scope.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';

@@ -1,13 +1,9 @@
-import { ParentEngagementNotificationsService } from '../parent-engagement-notifications/parent-engagement-notifications.service';
-import {
-  Injectable,
-  NotFoundException,
-  ForbiddenException,
-  BadRequestException,
-  ConflictException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, ConflictException } from '@nestjs/common';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
+import { ParentEngagementNotificationsService } from '../parent-engagement-notifications/parent-engagement-notifications.service';
+
 import { CreateAvailabilityDto } from './dto/create-availability.dto';
 import { CreateBookingDto, BookingStatus } from './dto/create-booking.dto';
 import { UpdateBookingDto, CancelBookingDto } from './dto/update-booking.dto';
@@ -318,8 +314,8 @@ export class BookingsService {
     return booking;
   }
 
-  async updateBooking(id: string, dto: UpdateBookingDto, userId: string) {
-    const tenantId = this.tenantService.requireTenantContext();
+  async updateBooking(id: string, dto: UpdateBookingDto, _userId: string) {
+    this.tenantService.requireTenantContext();
 
     const booking = await this.getBooking(id);
 
@@ -341,7 +337,7 @@ export class BookingsService {
   }
 
   async confirmBooking(id: string, teacherId: string) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
 
     const booking = await this.getBooking(id);
 
@@ -363,7 +359,7 @@ export class BookingsService {
   }
 
   async cancelBooking(id: string, userId: string, dto: CancelBookingDto) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
 
     const booking = await this.getBooking(id);
 
@@ -387,7 +383,7 @@ export class BookingsService {
   }
 
   async completeBooking(id: string, teacherId: string) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
 
     const booking = await this.getBooking(id);
 
@@ -516,7 +512,7 @@ export class BookingsService {
 
   private addMinutes(time: string, minutes: number): string {
     const [hours, mins] = time.split(':').map(Number);
-    let totalMinutes = hours * 60 + mins + minutes;
+    const totalMinutes = hours * 60 + mins + minutes;
     const newHours = Math.floor(totalMinutes / 60);
     const newMins = totalMinutes % 60;
     return `${String(newHours).padStart(2, '0')}:${String(newMins).padStart(2, '0')}`;

@@ -6,6 +6,7 @@ import {
   MinLength,
   IsObject,
 } from 'class-validator';
+
 import { MessageType, MessageChannel } from './send-message.dto';
 
 export class CreateTemplateDto {

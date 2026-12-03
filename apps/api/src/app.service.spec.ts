@@ -1,4 +1,5 @@
 ﻿import { ServiceUnavailableException } from '@nestjs/common';
+
 import { AppService } from './app.service';
 describe('API readiness', () => {
   let prisma: any;

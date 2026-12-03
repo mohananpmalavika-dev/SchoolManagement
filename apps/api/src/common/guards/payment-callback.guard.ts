@@ -1,6 +1,8 @@
-import { Injectable, CanActivate, ExecutionContext, UnauthorizedException, ServiceUnavailableException } from '@nestjs/common';
-import { SchoolPaymentAccountsService } from '../../modules/payments-gateway/school-payment-accounts.service';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+
+import { Injectable, CanActivate, ExecutionContext, UnauthorizedException, ServiceUnavailableException } from '@nestjs/common';
+
+import { SchoolPaymentAccountsService } from '../../modules/payments-gateway/school-payment-accounts.service';
 
 @Injectable()
 export class PaymentCallbackGuard implements CanActivate {

@@ -1,12 +1,13 @@
 import 'reflect-metadata';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+
 import { PreschoolAccessService } from './preschool-access.service';
 import { PICKUP_QR_PREFIX, PreschoolPickupService } from './preschool-pickup.service';
-import { PreschoolService } from './preschool.service';
 import { CheckOutDto, PickupPassDto, SchoolProgrammeDto } from './preschool.dto';
+import { PreschoolService } from './preschool.service';
 
 const manager = { userId: 'manager', role: 'SCHOOL_ADMIN' };
 const parent = { userId: 'parent', role: 'PARENT' };

@@ -1,8 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+
+import { EncryptionUtil } from '../../common/utils/encryption.util';
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
-import { EncryptionUtil } from '../../common/utils/encryption.util';
+
 import { SchoolPaymentAccountDto } from './dto/school-payment-account.dto';
 
 @Injectable()

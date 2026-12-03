@@ -1,16 +1,12 @@
-import {
-  Injectable,
-  BadRequestException,
-  NotFoundException,
-  ConflictException,
-  Logger,
-} from '@nestjs/common';
+import { StaffStatus } from '@krypton/types';
+import { Injectable, BadRequestException, NotFoundException, ConflictException, Logger } from '@nestjs/common';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
+
 import { CreateStaffDto } from './dto/create-staff.dto';
-import { UpdateStaffDto } from './dto/update-staff.dto';
 import { QueryStaffDto } from './dto/query-staff.dto';
-import { StaffStatus, StaffDepartment } from '@krypton/types';
+import { UpdateStaffDto } from './dto/update-staff.dto';
 
 @Injectable()
 export class StaffService {
@@ -210,7 +206,7 @@ export class StaffService {
   }
 
   async remove(id: string) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
     await this.findOne(id);
 
     // Soft-deactivate by transitioning to TERMINATED status

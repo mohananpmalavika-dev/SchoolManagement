@@ -1,7 +1,8 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
+
 import { EmailService } from './email.service';
-import { Logger } from '@nestjs/common';
 
 jest.mock('nodemailer', () => ({ createTransport: jest.fn() }));
 

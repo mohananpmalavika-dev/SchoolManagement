@@ -1,9 +1,11 @@
-import axios from 'axios';
 import { createHmac } from 'node:crypto';
+
 import { BadRequestException } from '@nestjs/common';
+import axios from 'axios';
+
+import { GatewayChoice } from './dto/gateway-payment.dto';
 import { PaymentsGatewayService } from './payments-gateway.service';
 import { SchoolPaymentAccountsService } from './school-payment-accounts.service';
-import { GatewayChoice } from './dto/gateway-payment.dto';
 
 describe('Orders use only the billed school’s account', () => {
   const accounts = {

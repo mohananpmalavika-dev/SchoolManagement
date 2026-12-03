@@ -1,14 +1,12 @@
-import { ParentEngagementNotificationsService } from '../parent-engagement-notifications/parent-engagement-notifications.service';
-import {
-  Injectable,
-  NotFoundException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
+import { ParentEngagementNotificationsService } from '../parent-engagement-notifications/parent-engagement-notifications.service';
+
 import { CreateBehaviorDto } from './dto/create-behavior.dto';
-import { UpdateBehaviorDto } from './dto/update-behavior.dto';
 import { QueryBehaviorDto } from './dto/query-behavior.dto';
+import { UpdateBehaviorDto } from './dto/update-behavior.dto';
 
 @Injectable()
 export class BehaviorService {
@@ -123,7 +121,7 @@ export class BehaviorService {
   }
 
   async update(id: string, dto: UpdateBehaviorDto) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
 
     // Verify record exists
     await this.findOne(id);
@@ -152,7 +150,7 @@ export class BehaviorService {
   }
 
   async remove(id: string) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
 
     // Verify record exists
     await this.findOne(id);
@@ -170,7 +168,7 @@ export class BehaviorService {
     guardianId: string,
     query: QueryBehaviorDto,
   ) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
 
     // Verify guardian has access to this student
     const link = await this.prisma.guardianStudentLink.findFirst({

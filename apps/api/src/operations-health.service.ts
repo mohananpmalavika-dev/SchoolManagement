@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+
 import { AppService } from './app.service';
+import { EmailService } from './common/services/email.service';
+import { StorageService } from './common/services/storage.service';
 import { PrismaService } from './database/prisma.service';
 import { TenantService } from './database/tenant.service';
-import { StorageService } from './common/services/storage.service';
-import { EmailService } from './common/services/email.service';
 import { BackupService } from './modules/backup/backup.service';
 
 @Injectable()

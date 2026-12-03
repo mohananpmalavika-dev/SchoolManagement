@@ -1,5 +1,6 @@
-import { Transform as RawBoolean } from 'class-transformer';
+import { Gender, StaffDepartment, EmploymentType, StaffStatus } from '@krypton/types';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform as RawBoolean } from 'class-transformer';
 import {
   IsString,
   IsEmail,
@@ -9,7 +10,6 @@ import {
   IsDateString,
   IsArray,
 } from 'class-validator';
-import { Gender, StaffDepartment, EmploymentType, StaffStatus } from '@krypton/types';
 
 export class CreateStaffDto {
   @ApiProperty({ description: 'Unique staff employee number' })

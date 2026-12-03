@@ -1,23 +1,15 @@
+import { UserRole } from '@krypton/types';
+import { UseGuards as ScopedGuard, Controller, Get, Post, Body, Patch, Param, Delete, Query, Request } from '@nestjs/common';
+
+import { Roles } from '../../common/decorators/roles.decorator';
 import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
-import { UseGuards as ScopedGuard } from '@nestjs/common';
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  Query,
-  UseGuards,
-  Request,
-} from '@nestjs/common';
+
 import { ActivityFeedService } from './activity-feed.service';
 import { CreateActivityDto } from './dto/create-activity.dto';
-import { UpdateActivityDto } from './dto/update-activity.dto';
 import { QueryActivitiesDto } from './dto/query-activities.dto';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { UserRole } from '@krypton/types';
+import { UpdateActivityDto } from './dto/update-activity.dto';
+
+
 
 @Controller('activity-feed')
 @ScopedGuard(SchoolRecordAccessGuard)

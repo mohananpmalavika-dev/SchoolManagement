@@ -1,5 +1,5 @@
 import { Transform as RawBoolean } from 'class-transformer';
-import { IsString, IsEnum, IsOptional, IsBoolean, IsUUID, IsDateString } from 'class-validator';
+import { IsString, IsOptional, IsBoolean, IsUUID, IsDateString } from 'class-validator';
 
 export enum MediaType {
   PHOTO = 'PHOTO',

@@ -22,24 +22,29 @@ export function preferredStudent(
 export function useStudentPreference() {
   const { user } = useAuth();
   const tenantId = user?.tenantId, userId = user?.id;
-  const [id, setId] = useState('');
+  const scope = keyFor(tenantId, userId);
+  const [selection, setSelection] = useState({ scope, id: '' });
+  // An account switch must not expose the previous family's selection while
+  // the new account's authorized child list is loading.
+  const id = selection.scope === scope ? selection.id : '';
   const setStudent = useCallback(
     (action: SetStateAction<string>) => {
-      setId((current) => {
-        let candidate = current;
+      setSelection((current) => {
+        let candidate = current.scope === scope ? current.id : '';
         if (!candidate) {
           try {
-            candidate = sessionStorage.getItem(keyFor(tenantId, userId)) || '';
+            candidate = sessionStorage.getItem(scope) || '';
           } catch {}
         }
         const next = typeof action === 'function' ? action(candidate) : action;
         try {
-          if (next) sessionStorage.setItem(keyFor(tenantId, userId), next);
+          if (next) sessionStorage.setItem(scope, next);
+          else sessionStorage.removeItem(scope);
         } catch {}
-        return next;
+        return current.scope === scope && current.id === next ? current : { scope, id: next };
       });
     },
-    [tenantId, userId]
+    [scope]
   );
   return [id, setStudent] as const;
 }

@@ -1,4 +1,4 @@
-# School flow coverage audit - 2 December 2026
+# School flow coverage audit - 3 December 2026
 
 This audit compares the implemented flow with the application's current functional navigation, not with historical feature-completion claims or an unspecified list of future ERP modules.
 
@@ -21,11 +21,11 @@ Teacher, parent and student stages use their own permitted tasks. Family flows c
 
 The task URL supports reload, browser history and deep links. Internal links between known tasks stay inside the flow. Daily class and family child selections are remembered as IDs for the current browser tab and revalidated against authorized choices. Modal and inline edits are guarded during navigation; failed saves remain editable. Tasks load lazily instead of loading the whole ERP at once.
 
-A separate audit found the teacher learning page mounted legacy browser sample-store components. It now opens the saved assignment/submission/resource workspace. Sample photo/PDF notebook demonstrations remain legacy components; they are not represented as an implemented file-submission API.
+A separate audit found the teacher learning page mounted legacy browser sample-store components. It now opens the saved assignment/submission/resource workspace. Photo/PDF notebook submissions now use the authenticated private-file API, with student revisions, teacher review and saved marks/feedback. The current browser/database gate exercises actual uploaded bytes using a test storage adapter; deployed private storage still requires acceptance.
 
 ## Verification boundary
 
-`node scripts/test-workflow-coverage.mjs` currently passes **2,805 assertions across 42 role/programme combinations**, covering **110 unique permitted workspace destinations**, including the [multi-institution extension](INSTITUTION_CAPABILITIES.md). It verifies that every functional navigation destination has a renderer, an existing route and permitted access; it rejects missing mappings, duplicate navigation destinations and family access to staff-only tasks. Dashboards are represented by the flow itself; platform administration and account/security utilities retain their dedicated workspaces.
+The 3 December rerun of `node scripts/test-workflow-coverage.mjs` passes **3,111 assertions across 42 role/programme combinations**, covering **123 unique permitted workspace destinations**, including the [multi-institution extension](INSTITUTION_CAPABILITIES.md), advanced library circulation and campus services. It verifies that every functional navigation destination has a renderer, an existing route and permitted access; it rejects missing mappings, duplicate navigation destinations and family access to staff-only tasks. The separate workspace policy check passes 861 assertions. Dashboards are represented by the flow itself; platform administration and account/security utilities retain their dedicated workspaces.
 
 Browser tests use API fixtures, not a live school database. They cover the shared daily work and MIS flow, library save/retry, unsaved task/back protection, grade entry/publication and student report visibility, family selection carry-over, invalid task rejection, durable teacher learning and preschool failure recovery. Finance and HR suites can run the same journal, adjustment, reconciliation, recruitment, leave, payroll and exit tests inside the flow with `UI_FLOW_MODE=1`.
 

@@ -1,3 +1,9 @@
+import type {
+  DoubtSolverMode,
+  PracticeQuizDifficulty,
+  TeachingLanguage,
+  WellbeingMood,
+} from '@krypton/types';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -14,12 +20,6 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import type {
-  DoubtSolverMode,
-  PracticeQuizDifficulty,
-  TeachingLanguage,
-  WellbeingMood,
-} from '@krypton/types';
 
 export class StudentScopeQueryDto {
   @IsOptional()

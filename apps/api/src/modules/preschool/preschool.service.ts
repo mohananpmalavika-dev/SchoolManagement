@@ -1,35 +1,13 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-  Optional,
-} from '@nestjs/common';
 import { Prisma } from '@krypton/database';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+
 import { PrismaService } from '../../database/prisma.service';
 import { Actor } from '../operations/operations.service';
+import { ParentEngagementNotificationsService } from '../parent-engagement-notifications/parent-engagement-notifications.service';
+
 import { PreschoolAccessService, preschoolManagers } from './preschool-access.service';
 import { PreschoolPickupService } from './preschool-pickup.service';
-import { ParentEngagementNotificationsService } from '../parent-engagement-notifications/parent-engagement-notifications.service';
-import {
-  BulkCareRecordDto,
-  BulkCheckInDto,
-  BulkMarkAbsentDto,
-  CareRecordDto,
-  CheckInDto,
-  CheckOutDto,
-  CorrectDayTimesDto,
-  MarkAbsentDto,
-  ObservationDto,
-  PreschoolAssignmentDto,
-  PreschoolQueryDto,
-  SavePreschoolContentDto,
-  SchoolProgrammeDto,
-  UndoDayActionDto,
-  UpdateObservationDto,
-  UpdatePreschoolContentDto,
-} from './preschool.dto';
+import { BulkCareRecordDto, BulkCheckInDto, BulkMarkAbsentDto, CareRecordDto, CheckInDto, CheckOutDto, CorrectDayTimesDto, MarkAbsentDto, ObservationDto, PreschoolAssignmentDto, PreschoolQueryDto, SavePreschoolContentDto, SchoolProgrammeDto, UndoDayActionDto, UpdateObservationDto, UpdatePreschoolContentDto } from './preschool.dto';
 
 export function preschoolDate(value: string) {
   const date = new Date(value + 'T00:00:00.000Z');

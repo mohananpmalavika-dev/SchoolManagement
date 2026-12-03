@@ -1,9 +1,10 @@
+import { UserRole } from '@krypton/types';
 import { Controller, Get, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
+
 import { Roles } from './common/decorators/roles.decorator';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
-import { UserRole } from '@krypton/types';
 import { OperationsHealthService } from './operations-health.service';
 
 @Controller('ops')

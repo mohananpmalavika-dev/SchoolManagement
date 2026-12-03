@@ -1,9 +1,11 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
 import { ConfigService } from '@nestjs/config';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import axios from 'axios';
-import { BackupService } from './backup.service';
+
 import { EmailService } from '../../common/services/email.service';
+
+import { BackupService } from './backup.service';
 
 @Injectable()
 export class BackupScheduler {

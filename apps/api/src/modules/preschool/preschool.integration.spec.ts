@@ -1,24 +1,27 @@
 import { randomUUID } from 'node:crypto';
+
 import { ConflictException, INestApplication, ValidationPipe } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { PassportModule } from '@nestjs/passport';
-import { JwtService } from '@nestjs/jwt';
 import { Reflector } from '@nestjs/core';
-import { JwtStrategy } from '../auth/strategies/jwt.strategy';
+import { JwtService } from '@nestjs/jwt';
+import { PassportModule } from '@nestjs/passport';
+import { Test } from '@nestjs/testing';
+
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { AIProviderService } from '../teacher-ai/ai-provider.service';
 import { StorageService } from '../../common/services/storage.service';
-import { PreschoolController } from './preschool.controller';
-import { PreschoolContentService } from './preschool-content.service';
-import { PreschoolMediaService } from './preschool-media.service';
-import { ClassroomCameraService } from './classroom-camera.service';
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
+import { JwtStrategy } from '../auth/strategies/jwt.strategy';
 import { OperationsService } from '../operations/operations.service';
 import { SavedTransportService } from '../operations/transport.service';
+import { AIProviderService } from '../teacher-ai/ai-provider.service';
+
+import { ClassroomCameraService } from './classroom-camera.service';
 import { PreschoolAccessService } from './preschool-access.service';
+import { PreschoolContentService } from './preschool-content.service';
+import { PreschoolMediaService } from './preschool-media.service';
 import { PreschoolPickupService } from './preschool-pickup.service';
+import { PreschoolController } from './preschool.controller';
 import { PreschoolService } from './preschool.service';
 
 // Explicit opt-in, disposable fixture tenants and a test-only database name.

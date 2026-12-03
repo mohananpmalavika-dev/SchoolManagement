@@ -1,3 +1,4 @@
+import { UserRole } from '@krypton/types';
 import {
   Controller,
   Post,
@@ -9,11 +10,12 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { UserRole } from '@krypton/types';
-import { Roles } from '../../../../common/decorators/roles.decorator';
+
 import { PortalScope } from '../../../../common/decorators/portal-scope.decorator';
-import { WhatsAppSchedulerService } from './whatsapp-scheduler.service';
+import { Roles } from '../../../../common/decorators/roles.decorator';
+
 import { ScheduleJobDto } from './dto/schedule-job.dto';
+import { WhatsAppSchedulerService } from './whatsapp-scheduler.service';
 
 @ApiTags('WhatsApp - Scheduler')
 @ApiBearerAuth()

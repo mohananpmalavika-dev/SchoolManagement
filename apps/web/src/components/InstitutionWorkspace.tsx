@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Download, Plus, RefreshCw } from 'lucide-react';
 import {
   institutionTypes,
@@ -60,6 +60,7 @@ function csvDownload(rows: any[]) {
 export function InstitutionWorkspace({ personal = false }: { personal?: boolean }) {
   const { user } = useAuth(),
     manager = institutionManagers.includes(user?.role || '');
+  const userId = user?.id, tenantId = user?.tenantId;
   const [profile, setProfile] = useState<any>(null),
     [settings, setSettings] = useState<any>(null);
   const [kind, setKind] = useState(''),
@@ -78,15 +79,17 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
     [values, setValues] = useState<Record<string, string>>({}),
     [formError, setFormError] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
+  const loadController = useRef<AbortController | null>(null);
+  const cancelLoad = useCallback(() => { loadController.current?.abort(); }, []);
   const [credentialId, setCredentialId] = useState(''), [eligibility, setEligibility] = useState<any>(null);
-  const facilities = profile
+  const facilities = useMemo(() => profile
     ? resourcesForInstitution(profile.types).filter(
         ([key, config]) =>
           manager ||
           config.teaching ||
           ['offerings', 'courses', 'batches', 'registrations'].includes(key)
       )
-    : [];
+    : [], [profile, manager]);
   const config = institutionResources[kind],
     canWrite = manager || config?.teaching;
   const [choiceSearch, setChoiceSearch] = useState<Record<string, string>>({});
@@ -112,30 +115,37 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
   }, [bootstrap]);
   useEffect(() => {
     if (profile && !kind) setKind(facilities[0]?.[0] || '');
-  }, [profile, kind]);
+  }, [profile, kind, facilities]);
   const load = useCallback(
     async (next?: string) => {
       if (personal || !kind) return;
+      cancelLoad();
+      const controller = new AbortController();
+      loadController.current = controller;
       setLoading(true);
       setError('');
       try {
         const { data } = await apiClient.get(root + '/records/' + kind, {
           params: { cursor: next || undefined, search: search || undefined },
+          signal: controller.signal,
         });
+        if (controller.signal.aborted) return;
         setRows(data.items);
         setCursor(data.nextCursor);
       } catch (err) {
+        if (controller.signal.aborted) return;
         setRows([]);
         setError(messageFor(err));
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     },
-    [kind, personal, search]
+    [kind, personal, search, cancelLoad]
   );
   useEffect(() => {
     void load();
-  }, [kind, personal]);
+    return cancelLoad;
+  }, [load, cancelLoad]);
   const loadPersonal = useCallback(async () => {
     if (!personal) return;
     setLoading(true);
@@ -147,7 +157,7 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
       setFamily(data);
       if (!studentId)
         setStudentId(
-          preferredStudent(user?.tenantId, user?.id, data.students) || data.studentId || ''
+          preferredStudent(tenantId, userId, data.students) || data.studentId || ''
         );
     } catch (err) {
       setFamily(null);
@@ -155,7 +165,7 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
     } finally {
       setLoading(false);
     }
-  }, [personal, studentId, setStudentId]);
+  }, [personal, studentId, setStudentId, userId, tenantId]);
   useEffect(() => {
     void loadPersonal();
   }, [loadPersonal]);

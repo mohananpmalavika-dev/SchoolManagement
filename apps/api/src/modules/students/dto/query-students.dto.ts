@@ -1,7 +1,7 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsEnum, IsUUID, IsInt, Min, Max } from 'class-validator';
-import { Type } from 'class-transformer';
 import { StudentStatus, Gender } from '@krypton/types';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsOptional, IsString, IsEnum, IsUUID, IsInt, Min, Max } from 'class-validator';
 
 export class QueryStudentsDto {
   @ApiPropertyOptional({ description: 'Search by name or admission number' })

@@ -1,7 +1,8 @@
-import { HrmsService } from './hrms.service';
-import { HrCandidateDto, HrInterviewDto, HrInterviewReviewDto } from './hrms-recruitment.dto';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
+
+import { HrCandidateDto, HrInterviewDto, HrInterviewReviewDto } from './hrms-recruitment.dto';
+import { HrmsService } from './hrms.service';
 
 const actor = { tenantId: 'school', userId: 'manager', role: 'PRINCIPAL' };
 function fixture() {

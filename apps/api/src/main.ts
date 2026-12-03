@@ -1,12 +1,13 @@
-import {NestFactory} from '@nestjs/core';
 import {ValidationPipe,Logger} from '@nestjs/common';
-import {DocumentBuilder,SwaggerModule} from '@nestjs/swagger';
 import {ConfigService} from '@nestjs/config';
+import {NestFactory} from '@nestjs/core';
+import {DocumentBuilder,SwaggerModule} from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+
 import {AppModule} from './app.module';
 import {HttpExceptionFilter} from './common/filters/http-exception.filter';
-import {TransformInterceptor} from './common/interceptors/transform.interceptor';
 import {LoggingInterceptor} from './common/interceptors/logging.interceptor';
+import {TransformInterceptor} from './common/interceptors/transform.interceptor';
 import {configureTrustedProxy} from './config/trusted-proxy';
 async function bootstrap(){
  const app=await NestFactory.create(AppModule,{rawBody:true,logger:['error','warn','log']});const config=app.get(ConfigService);

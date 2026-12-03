@@ -1,21 +1,19 @@
-import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+
 import { FeeCategory } from '@krypton/types';
-import {
-  Injectable,
-  NotFoundException,
-  ConflictException,
-  BadRequestException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
+import { defaultAccounts, lockFinance, postInvoice, postJournal, postPayment } from '../finance/finance-posting';
+
 import { CreateFeeStructureDto } from './dto/create-fee-structure.dto';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
-import { RecordPaymentDto, BouncePaymentDto, AssessOverdueInvoicesDto } from './dto/record-payment.dto';
-import { QueryInvoicesDto } from './dto/query-invoices.dto';
 import { GenerateInvoicesDto } from './dto/generate-invoices.dto';
-import { formatCurrency } from '@krypton/utils';
-import { defaultAccounts, lockFinance, postInvoice, postJournal, postPayment } from '../finance/finance-posting';
+import { QueryInvoicesDto } from './dto/query-invoices.dto';
+import { RecordPaymentDto, BouncePaymentDto, AssessOverdueInvoicesDto } from './dto/record-payment.dto';
+
 
 @Injectable()
 export class FeesService {
@@ -142,7 +140,7 @@ export class FeesService {
   }
 
   async deactivateFeeStructure(id: string) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
 
     await this.findOneFeeStructure(id);
 

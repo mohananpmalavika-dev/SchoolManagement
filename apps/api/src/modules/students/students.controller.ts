@@ -1,6 +1,5 @@
-import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
-import { UseGuards as ScopedGuard } from '@nestjs/common';
-import {
+import { UserRole } from '@krypton/types';
+import { UseGuards as ScopedGuard ,
   Controller,
   Get,
   Post,
@@ -21,16 +20,20 @@ import {
   ApiBearerAuth,
   ApiParam,
 } from '@nestjs/swagger';
-import { StudentsService } from './students.service';
-import { CreateStudentDto } from './dto/create-student.dto';
-import { UpdateStudentDto } from './dto/update-student.dto';
-import { QueryStudentsDto } from './dto/query-students.dto';
-import { AssignClassDto } from './dto/assign-class.dto';
+
+import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { UserRole } from '@krypton/types';
+
+import { AssignClassDto } from './dto/assign-class.dto';
+import { CreateStudentDto } from './dto/create-student.dto';
+import { QueryStudentsDto } from './dto/query-students.dto';
+import { UpdateStudentDto } from './dto/update-student.dto';
+import { StudentsService } from './students.service';
+
+
 
 @ApiTags('students')
 @ApiBearerAuth()

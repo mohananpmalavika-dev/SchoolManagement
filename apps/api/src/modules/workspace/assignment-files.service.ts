@@ -1,11 +1,14 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+
+import { StorageService } from '../../common/services/storage.service';
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
-import { StorageService } from '../../common/services/storage.service';
-import { WorkspaceService } from './workspace.service';
+
 import { managers } from './records';
 import { SubmissionAttachment, submissionAttachments } from './submission-attachments';
+import { WorkspaceService } from './workspace.service';
 
 @Injectable()
 export class AssignmentFilesService {
@@ -45,6 +48,7 @@ export class AssignmentFilesService {
         : bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? 'image/png'
         : bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 ? 'image/jpeg' : '';
       if (!mimeType || mimeType !== file.mimetype) throw new BadRequestException('Choose a valid JPG, PNG or PDF file');
+      // eslint-disable-next-line no-control-regex -- Uploaded filenames must not contain control bytes.
       const name = file.originalname.replace(/[\\/\x00-\x1f\x7f]/g, '_').slice(0, 180) || 'Notebook';
       return { file, mimeType, name, id: randomUUID(), extension: mimeType === 'application/pdf' ? 'pdf' : mimeType === 'image/png' ? 'png' : 'jpg' };
     });

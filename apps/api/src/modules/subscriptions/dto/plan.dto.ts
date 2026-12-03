@@ -1,15 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsString,
-  IsEnum,
-  IsOptional,
-  IsBoolean,
-  IsInt,
-  Min,
-  MinLength,
-  IsArray,
-  IsObject,
-} from 'class-validator';
+import { IsString, IsEnum, IsOptional, IsBoolean, IsInt, Min, MinLength, IsArray } from 'class-validator';
+
 import { BillingCycle } from './subscription.dto';
 
 export class CreatePlanDto {

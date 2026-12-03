@@ -118,7 +118,9 @@ test('campus alumni directory, reunion participation and confirmed donation prod
 test('campus mess enrolment, meal attendance, consumption bill and partial collections persist across student reload', async ({ browser }) => {
   test.setTimeout(120000); const staff = await actor(browser), student = await actor(browser, 'student'), page = staff.page;
   try {
-    await page.goto('/school/mess'); await create(page, 'meal-plans', 'Browser lunch plan', 'UI-MEALPLAN001', { mealSlot: 'LUNCH', unitPrice: '15.50', startsOn: '2026-01-01', endsOn: '2027-12-31', menu: 'Recorded lunch menu' }); await act(page, 'meal-plans', 'Browser lunch plan', 'activate');
+    // The wider API suite already verifies this child's lunch consumption today.
+    // Use an independent slot so the browser scenario preserves duplicate protection.
+    await page.goto('/school/mess'); await create(page, 'meal-plans', 'Browser snack plan', 'UI-MEALPLAN001', { mealSlot: 'SNACK', unitPrice: '15.50', startsOn: '2026-01-01', endsOn: '2027-12-31', menu: 'Recorded snack menu' }); await act(page, 'meal-plans', 'Browser snack plan', 'activate');
     const plan = (await api(page, '/campus/records/meal-plans')).records.find((r: any) => r.code === 'UI-MEALPLAN001');
     await create(page, 'meal-enrolments', 'Browser lunch enrolment', 'UI-MEALENROL001', { studentId: fixture.child, planId: plan.id, startsOn: '2026-01-01', endsOn: '2027-12-31' }); await act(page, 'meal-enrolments', 'Browser lunch enrolment', 'activate');
     const enrolment = (await api(page, '/campus/records/meal-enrolments')).records.find((r: any) => r.code === 'UI-MEALENROL001');

@@ -9,8 +9,8 @@ import * as webpush from 'web-push';
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
 
-import { PushEndpointDto, SavePushSubscriptionDto } from './push.dto';
 import { pushEndpointHash, validatePushKeys } from './push-endpoint';
+import { PushEndpointDto, SavePushSubscriptionDto } from './push.dto';
 
 interface PushActor { userId: string; tokenVersion: number }
 @Injectable()

@@ -12,17 +12,16 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
-import { memoryStorage } from 'multer';
-import { MAX_PHOTOS_PER_UPLOAD, PreschoolMediaService } from './preschool-media.service';
-import { PreschoolPhotoDto } from './preschool.dto';
-import { PreschoolCopilotDto } from './preschool.dto';
 import { Throttle } from '@nestjs/throttler';
+import { memoryStorage } from 'multer';
+
 import { CurrentUser, CurrentUserData } from '../../common/decorators/current-user.decorator';
-import { PreschoolService } from './preschool.service';
-import { PreschoolContentService } from './preschool-content.service';
+
 import { ClassroomCameraService } from './classroom-camera.service';
+import { PreschoolContentService } from './preschool-content.service';
+import { MAX_PHOTOS_PER_UPLOAD, PreschoolMediaService } from './preschool-media.service';
 import { PreschoolPickupService } from './preschool-pickup.service';
-import {
+import { PreschoolPhotoDto , PreschoolCopilotDto ,
   BulkCareRecordDto,
   BulkCheckInDto,
   BulkMarkAbsentDto,
@@ -47,6 +46,7 @@ import {
   UpdatePreschoolContentDto,
   PickupPermissionDto,
 } from './preschool.dto';
+import { PreschoolService } from './preschool.service';
 
 @Controller('preschool')
 export class PreschoolController {

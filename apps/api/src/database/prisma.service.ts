@@ -1,6 +1,6 @@
+import { PrismaClient, createTenantFilterMiddleware } from '@krypton/database';
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
-import { PrismaClient } from '@krypton/database';
-import { createTenantFilterMiddleware } from '@krypton/database';
+
 import { TenantService } from './tenant.service';
 
 @Injectable()
@@ -25,7 +25,6 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
     // Log queries in development
     if (process.env.NODE_ENV === 'development') {
-      // @ts-ignore
       this.$on('query' as never, (e: { query: string; duration: number }) => {
         this.logger.debug(`Query: ${e.query}`);
         this.logger.debug(`Duration: ${e.duration}ms`);
@@ -53,7 +52,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
    */
   async executeWithoutTenantFilter<T>(operation: () => Promise<T>): Promise<T> {
     const currentTenantId = this.tenantService.getTenantId();
-    
+
     try {
       // Temporarily clear tenant context
       this.tenantService.setTenantId(null);

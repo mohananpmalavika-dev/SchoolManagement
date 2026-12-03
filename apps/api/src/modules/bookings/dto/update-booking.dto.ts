@@ -1,4 +1,5 @@
 import { IsString, IsEnum, IsOptional, MaxLength, IsUrl } from 'class-validator';
+
 import { BookingStatus } from './create-booking.dto';
 
 export class UpdateBookingDto {

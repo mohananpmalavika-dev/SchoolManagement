@@ -9,11 +9,13 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
+
 import { PrismaService } from '../../database/prisma.service';
 import { Actor } from '../operations/operations.service';
+
 import { PreschoolAccessService, preschoolManagers } from './preschool-access.service';
-import { PreschoolService } from './preschool.service';
 import { CameraDto, CameraGatewayStreamDto } from './preschool.dto';
+import { PreschoolService } from './preschool.service';
 
 const INTERNAL_GATEWAY_HOSTS = new Set([
   'localhost',

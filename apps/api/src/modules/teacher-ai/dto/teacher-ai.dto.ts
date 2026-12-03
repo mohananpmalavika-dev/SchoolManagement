@@ -1,6 +1,6 @@
+import { TeachingLanguage, RemarksTone } from '@krypton/types';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsISO8601, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateNested } from 'class-validator';
-import { TeachingLanguage, RemarksTone } from '@krypton/types';
 
 export class ClassTermDto {
   @IsUUID() classId: string;

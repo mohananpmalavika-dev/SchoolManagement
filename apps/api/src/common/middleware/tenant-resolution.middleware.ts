@@ -1,5 +1,6 @@
 import { Injectable, NestMiddleware, UnauthorizedException } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
 
@@ -87,15 +88,15 @@ export class TenantResolutionMiddleware implements NestMiddleware {
   private extractSubdomain(host: string): string | null {
     // Remove port if present
     const hostname = host.split(':')[0];
-    
+
     // Split by dots
     const parts = hostname.split('.');
-    
+
     // If we have at least 3 parts (subdomain.domain.tld), extract subdomain
     if (parts.length >= 3) {
       return parts[0];
     }
-    
+
     // For localhost or single domain, no subdomain
     return null;
   }

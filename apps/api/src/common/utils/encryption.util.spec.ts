@@ -1,10 +1,11 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { Test, TestingModule } from '@nestjs/testing';
+
 import { EncryptionUtil } from './encryption.util';
 
 describe('EncryptionUtil', () => {
   let encryptionUtil: EncryptionUtil;
-  let configService: ConfigService;
+
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -28,7 +29,7 @@ describe('EncryptionUtil', () => {
     }).compile();
 
     encryptionUtil = module.get<EncryptionUtil>(EncryptionUtil);
-    configService = module.get<ConfigService>(ConfigService);
+    module.get<ConfigService>(ConfigService);
   });
 
   describe('encrypt and decrypt', () => {
@@ -47,7 +48,7 @@ describe('EncryptionUtil', () => {
         passkey: 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919',
       };
 
-      for (const [key, value] of Object.entries(credentials)) {
+      for (const value of Object.values(credentials)) {
         const encrypted = await encryptionUtil.encrypt(value);
         const decrypted = await encryptionUtil.decrypt(encrypted);
         expect(decrypted).toBe(value);

@@ -1,6 +1,5 @@
-import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
-import { UseGuards as ScopedGuard } from '@nestjs/common';
-import {
+import { UserRole } from '@krypton/types';
+import { UseGuards as ScopedGuard ,
   Controller,
   Get,
   Post,
@@ -11,12 +10,16 @@ import {
   Query,
   Request,
 } from '@nestjs/common';
+
+import { Roles } from '../../common/decorators/roles.decorator';
+import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
+
 import { BehaviorService } from './behavior.service';
 import { CreateBehaviorDto } from './dto/create-behavior.dto';
-import { UpdateBehaviorDto } from './dto/update-behavior.dto';
 import { QueryBehaviorDto } from './dto/query-behavior.dto';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { UserRole } from '@krypton/types';
+import { UpdateBehaviorDto } from './dto/update-behavior.dto';
+
+
 
 @Controller('behavior')
 @ScopedGuard(SchoolRecordAccessGuard)

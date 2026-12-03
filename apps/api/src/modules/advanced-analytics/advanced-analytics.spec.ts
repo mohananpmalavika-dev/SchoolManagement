@@ -1,9 +1,11 @@
 import 'reflect-metadata';
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+
 import { RolesGuard } from '../../common/guards/roles.guard';
+
 import { AdvancedAnalyticsController } from './advanced-analytics.controller';
 import { AdvancedAnalyticsService, analyticsPeriod } from './advanced-analytics.service';
 import { AnalyticsFacts, buildExecutiveReport } from './analytics-engine';

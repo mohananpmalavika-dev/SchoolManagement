@@ -3,14 +3,15 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
 import { ActivityFeedService } from '../activity-feed/activity-feed.service';
-import { MediaService } from '../media/media.service';
 import { BehaviorService } from '../behavior/behavior.service';
-import { HomeworkService } from '../homework/homework.service';
 import { BookingsService } from '../bookings/bookings.service';
 import { BookingStatus } from '../bookings/dto/create-booking.dto';
+import { HomeworkService } from '../homework/homework.service';
+import { MediaService } from '../media/media.service';
 
 @Injectable()
 export class ParentPortalService {

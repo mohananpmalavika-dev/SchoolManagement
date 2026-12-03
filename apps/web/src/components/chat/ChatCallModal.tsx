@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { collaborationClient, LiveMember, LiveSession } from '@/lib/collaboration-client';
 import { RtcMesh } from '@/lib/rtc-mesh';
 import { messageFor } from '@/lib/workspace';
@@ -111,10 +111,11 @@ export function ChatCallModal({
       setError(message);
     }
   }
+  const stopHiddenCall = useEffectEvent(() => failed('Call stopped when this page was hidden. Rejoin to continue.'));
   useEffect(() => {
     mounted.current = true;
     dialog.current?.showModal();
-    const hide = () => failed('Call stopped when this page was hidden. Rejoin to continue.');
+    const hide = () => stopHiddenCall();
     window.addEventListener('pagehide', hide);
     return () => {
       mounted.current = false;

@@ -1,21 +1,23 @@
+import { BullModule } from '@nestjs/bull';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { BullModule } from '@nestjs/bull';
-import { DatabaseModule } from '../../../database/database.module';
+
 import { EncryptionUtil } from '../../../common/utils/encryption.util';
-import { WhatsAppService } from './whatsapp.service';
-import { WhatsAppController } from './whatsapp.controller';
-import { FeeReminderService } from './notifications/fee-reminder.service';
-import { FeeReminderController } from './notifications/fee-reminder.controller';
-import { AttendanceAlertService } from './notifications/attendance-alert.service';
+import { DatabaseModule } from '../../../database/database.module';
+
 import { AttendanceAlertController } from './notifications/attendance-alert.controller';
-import { ReportCardService } from './notifications/report-card.service';
+import { AttendanceAlertService } from './notifications/attendance-alert.service';
+import { FeeReminderController } from './notifications/fee-reminder.controller';
+import { FeeReminderService } from './notifications/fee-reminder.service';
 import { ReportCardController } from './notifications/report-card.controller';
-import { WhatsAppSchedulerService } from './scheduler/whatsapp-scheduler.service';
-import { WhatsAppSchedulerController } from './scheduler/whatsapp-scheduler.controller';
+import { ReportCardService } from './notifications/report-card.service';
 import { WhatsAppQueueProcessor, WHATSAPP_QUEUE } from './scheduler/whatsapp-queue.processor';
-import { WhatsAppSettingsService } from './settings/whatsapp-settings.service';
+import { WhatsAppSchedulerController } from './scheduler/whatsapp-scheduler.controller';
+import { WhatsAppSchedulerService } from './scheduler/whatsapp-scheduler.service';
 import { WhatsAppSettingsController } from './settings/whatsapp-settings.controller';
+import { WhatsAppSettingsService } from './settings/whatsapp-settings.service';
+import { WhatsAppController } from './whatsapp.controller';
+import { WhatsAppService } from './whatsapp.service';
 
 @Module({
   imports: [

@@ -1,10 +1,12 @@
+import { UserRole } from '@krypton/types';
 import { Controller, Post, Get, Delete, Param, Query, UseGuards, HttpCode, HttpStatus, GoneException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
-import { BackupService, BackupResult, RestoreResult } from './backup.service';
+
 import { Roles } from '../../common/decorators/roles.decorator';
-import { RolesGuard } from '../../common/guards/roles.guard';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
-import { UserRole } from '@krypton/types';
+import { RolesGuard } from '../../common/guards/roles.guard';
+
+import { BackupService, BackupResult, RestoreResult } from './backup.service';
 
 @ApiTags('Backup')
 @ApiBearerAuth()
@@ -43,7 +45,7 @@ export class BackupController {
   @Post(':backupId/restore')
   @Roles(UserRole.SUPER_ADMIN)
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Online restore retired (HTTP 410)',
     description: 'Use the operator CLI to restore into a separate empty database and verify reviewed counts.'
   })
@@ -51,8 +53,8 @@ export class BackupController {
   @ApiResponse({ status: 200, description: 'Restore completed' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
   async restoreBackup(
-    @Param('backupId') backupId: string,
-    @Query('targetDatabase') targetDatabase?: string,
+    @Param('backupId') _backupId: string,
+    @Query('targetDatabase') _targetDatabase?: string,
   ): Promise<RestoreResult> {
     throw new GoneException('Online database restore is disabled. Use the operator restore command with a separate empty target and reviewed verification counts.');
   }

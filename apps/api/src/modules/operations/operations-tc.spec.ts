@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+
 import { ConflictException } from '@nestjs/common';
+
 import { OperationsService } from './operations.service';
 
 describe('OperationsService Transfer Certificate Clearance & Student Exit', () => {

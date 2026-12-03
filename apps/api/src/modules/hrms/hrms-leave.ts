@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+
 import { hrDate, hrDay, hrLeaveDays } from './hrms.engine';
 
 export interface LeavePolicy {
@@ -129,6 +130,6 @@ export function leaveDocumentUrl(value: string) {
   try {
     const url = new URL(value);
     if (url.protocol === 'https:' && url.hostname && !url.username && !url.password) return value;
-  } catch {}
+  } catch { /* Invalid URLs share the validation error below. */ }
   throw new BadRequestException('Use a valid HTTPS document link without embedded credentials');
 }

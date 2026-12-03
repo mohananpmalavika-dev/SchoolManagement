@@ -1,12 +1,14 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { StorageService } from './storage.service';
+import { Test, TestingModule } from '@nestjs/testing';
+
 import { TenantService } from '../../database/tenant.service';
+
+import { StorageService } from './storage.service';
 
 describe('StorageService', () => {
   let service: StorageService;
-  let configService: ConfigService;
+
   let tenantService: TenantService;
 
   const mockTenantService = {
@@ -44,7 +46,7 @@ describe('StorageService', () => {
     }).compile();
 
     service = module.get<StorageService>(StorageService);
-    configService = module.get<ConfigService>(ConfigService);
+    module.get<ConfigService>(ConfigService);
     tenantService = module.get<TenantService>(TenantService);
   });
 
@@ -105,7 +107,7 @@ describe('StorageService', () => {
   describe('uploadFile', () => {
     it('should throw error when S3 is not configured', async () => {
       const fileBuffer = Buffer.from('test content');
-      
+
       await expect(
         service.uploadFile(fileBuffer, {
           tenantId: 'tenant-123',
@@ -158,7 +160,7 @@ describe('StorageService', () => {
 
     it('should throw ForbiddenException for cross-tenant access attempt', async () => {
       mockTenantService.requireTenantContext.mockReturnValue('tenant-123');
-      
+
       const s3KeyFromDifferentTenant = 'tenant-456/photos/2026/10/file.jpg';
 
       await expect(
@@ -179,7 +181,7 @@ describe('StorageService', () => {
     it('should log warning for cross-tenant access attempts', async () => {
       const logSpy = jest.spyOn((service as any).logger, 'warn');
       mockTenantService.requireTenantContext.mockReturnValue('tenant-123');
-      
+
       const s3KeyFromDifferentTenant = 'tenant-456/photos/2026/10/file.jpg';
 
       try {
@@ -215,7 +217,7 @@ describe('StorageService', () => {
 
     it('should throw ForbiddenException for cross-tenant delete attempt', async () => {
       mockTenantService.requireTenantContext.mockReturnValue('tenant-123');
-      
+
       const s3KeyFromDifferentTenant = 'tenant-456/photos/2026/10/file.jpg';
 
       await expect(
@@ -230,7 +232,7 @@ describe('StorageService', () => {
     it('should log warning for cross-tenant delete attempts', async () => {
       const logSpy = jest.spyOn((service as any).logger, 'warn');
       mockTenantService.requireTenantContext.mockReturnValue('tenant-123');
-      
+
       const s3KeyFromDifferentTenant = 'tenant-456/photos/2026/10/file.jpg';
 
       try {
@@ -262,7 +264,7 @@ describe('StorageService', () => {
 
     it('should throw ForbiddenException for cross-tenant metadata access', async () => {
       mockTenantService.requireTenantContext.mockReturnValue('tenant-123');
-      
+
       const s3KeyFromDifferentTenant = 'tenant-456/photos/2026/10/file.jpg';
 
       await expect(
@@ -284,24 +286,62 @@ describe('StorageService', () => {
       ).rejects.toThrow('Cannot list files for different tenant');
     });
 
-    it('should allow listing files for current tenant', async () => {
+    it('should report unconfigured storage instead of claiming the tenant has no files', async () => {
       mockTenantService.requireTenantContext.mockReturnValue('tenant-123');
-
-      const result = await service.listFiles('tenant-123');
-      expect(Array.isArray(result)).toBe(true);
+      await expect(service.listFiles('tenant-123')).rejects.toThrow('S3 storage not configured');
     });
 
-    it('should build prefix with tenant isolation', async () => {
+    function configuredStorage() {
+      return new StorageService({ get: (key: string, fallback?: unknown) => ({
+        S3_ENDPOINT: 'https://storage.example.test', S3_ACCESS_KEY: 'test-key',
+        S3_SECRET_KEY: 'test-secret', S3_BUCKET: 'test-bucket',
+      }[key] ?? fallback) } as any, tenantService);
+    }
+
+    it('lists every page while keeping the prefix and excluding foreign objects', async () => {
       mockTenantService.requireTenantContext.mockReturnValue('tenant-123');
-      const logSpy = jest.spyOn((service as any).logger, 'log');
+      const storage = configuredStorage();
+      const date = new Date('2026-12-03T00:00:00Z');
+      const send = jest.spyOn((storage as any).s3Client, 'send')
+        .mockResolvedValueOnce({ IsTruncated: true, NextContinuationToken: 'next', Contents: [
+          { Key: 'tenant-123/photos/2026/a.jpg', Size: 10, LastModified: date },
+          { Key: 'tenant-456/photos/2026/private.jpg', Size: 20, LastModified: date },
+        ] })
+        .mockResolvedValueOnce({ IsTruncated: false, Contents: [
+          { Key: 'tenant-123/photos/2026/b.jpg', Size: 0, LastModified: date },
+        ] });
+      await expect(storage.listFiles('tenant-123', 'photos/2026')).resolves.toEqual([
+        { key: 'tenant-123/photos/2026/a.jpg', size: 10, lastModified: date },
+        { key: 'tenant-123/photos/2026/b.jpg', size: 0, lastModified: date },
+      ]);
+      expect(send.mock.calls.map(([command]: any[]) => command.input)).toEqual([
+        { Bucket: 'test-bucket', Prefix: 'tenant-123/photos/2026', ContinuationToken: undefined },
+        { Bucket: 'test-bucket', Prefix: 'tenant-123/photos/2026', ContinuationToken: 'next' },
+      ]);
+    });
 
-      await service.listFiles('tenant-123', 'photos/2026');
+    it('rejects broken pagination and propagates provider failures', async () => {
+      mockTenantService.requireTenantContext.mockReturnValue('tenant-123');
+      const storage = configuredStorage();
+      const send = jest.spyOn((storage as any).s3Client, 'send');
+      send.mockResolvedValueOnce({ IsTruncated: true });
+      await expect(storage.listFiles('tenant-123')).rejects.toThrow('invalid continuation token');
+      send.mockResolvedValue({ IsTruncated: true, NextContinuationToken: 'repeated' });
+      await expect(storage.listFiles('tenant-123')).rejects.toThrow('invalid continuation token');
+      send.mockRejectedValueOnce(new Error('AccessDenied'));
+      await expect(storage.listFiles('tenant-123')).rejects.toThrow('AccessDenied');
+    });
 
-      expect(logSpy).toHaveBeenCalledWith(
-        expect.stringContaining('tenant-123/photos/2026')
-      );
-
-      logSpy.mockRestore();
+    it('keeps authoritative tenant and checksum metadata when caller metadata conflicts', async () => {
+      const storage = configuredStorage();
+      const send = jest.spyOn((storage as any).s3Client, 'send').mockResolvedValue({});
+      const upload = await storage.uploadFile(Buffer.from('document'), {
+        tenantId: 'tenant-123', category: 'documents', filename: 'file.pdf', mimeType: 'application/pdf',
+        metadata: { tenantId: 'tenant-456', TENANTID: 'tenant-789', checksum: 'forged', CHECKSUM: 'forged-upper', label: 'homework' },
+      });
+      expect((send.mock.calls[1][0] as any).input.Metadata).toEqual({
+        tenantId: 'tenant-123', checksum: upload.checksum, label: 'homework',
+      });
     });
   });
 

@@ -1,26 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import Image from 'next/image';
+import { useAuth } from '@/contexts/AuthContext';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
 import { useTranslation } from '@/hooks/useTranslation';
 
 export function AdminNav() {
-  const router = useRouter();
+  const { user, logout } = useAuth();
   const { t } = useTranslation();
   const [showMenu, setShowMenu] = useState(false);
-  const [user, setUser] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const userStr = localStorage.getItem('adminUser');
-      return userStr ? JSON.parse(userStr) : null;
-    }
-    return null;
-  });
-
   const handleLogout = () => {
-    localStorage.removeItem('adminToken');
-    localStorage.removeItem('adminUser');
-    router.push('/login');
+    setShowMenu(false);
+    void logout().catch(() => undefined);
   };
 
   return (
@@ -30,7 +22,9 @@ export function AdminNav() {
           {/* Logo and Brand */}
           <div className="flex items-center">
             <div className="flex-shrink-0 flex items-center">
-              <img
+              <Image
+                width={36}
+                height={36}
                 src="/krypton-icon.png"
                 alt="Krypton"
                 className="w-9 h-9 object-contain rounded-lg bg-white p-0.5 shadow-sm border border-gray-100"

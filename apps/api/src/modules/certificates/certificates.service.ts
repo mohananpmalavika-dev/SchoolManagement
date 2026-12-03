@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+
 import { OperationsService, Actor } from '../operations/operations.service';
 
 /** Legacy routes share persisted issuance and access checks with the school workspace. */

@@ -1,6 +1,5 @@
 import { Processor, Process, OnQueueActive, OnQueueCompleted, OnQueueFailed } from '@nestjs/bull';
-import { Logger } from '@nestjs/common';
-import { BadRequestException } from '@nestjs/common';
+import { Logger , BadRequestException } from '@nestjs/common';
 import { ComplianceReportType } from '@prisma/client';
 import { Job } from 'bull';
 

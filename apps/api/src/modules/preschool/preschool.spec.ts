@@ -8,11 +8,11 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
-import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
-import { PreschoolAccessService } from './preschool-access.service';
-import { PreschoolService, preschoolDate, preschoolTimestamp } from './preschool.service';
+import { validate } from 'class-validator';
+
 import { ClassroomCameraService, cameraWindow } from './classroom-camera.service';
+import { PreschoolAccessService } from './preschool-access.service';
 import { PreschoolContentService } from './preschool-content.service';
 import { preschoolGuidance, preschoolTemplate } from './preschool-templates';
 import {
@@ -30,6 +30,7 @@ import {
   contentKinds,
   CheckOutDto,
 } from './preschool.dto';
+import { PreschoolService, preschoolDate, preschoolTimestamp } from './preschool.service';
 
 const manager = { userId: 'manager', role: 'SCHOOL_ADMIN' },
   teacher = { userId: 'teacher', role: 'TEACHER' },

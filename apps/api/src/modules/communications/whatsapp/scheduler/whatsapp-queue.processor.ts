@@ -1,11 +1,12 @@
 import { Process, Processor } from '@nestjs/bull';
 import { Logger } from '@nestjs/common';
 import { Job } from 'bull';
-import { WhatsAppService } from '../whatsapp.service';
-import { FeeReminderService } from '../notifications/fee-reminder.service';
-import { AttendanceAlertService } from '../notifications/attendance-alert.service';
-import { ReportCardService } from '../notifications/report-card.service';
+
 import { TenantService } from '../../../../database/tenant.service';
+import { AttendanceAlertService } from '../notifications/attendance-alert.service';
+import { FeeReminderService } from '../notifications/fee-reminder.service';
+import { ReportCardService } from '../notifications/report-card.service';
+import { WhatsAppService } from '../whatsapp.service';
 
 export const WHATSAPP_QUEUE = 'whatsapp-notifications';
 

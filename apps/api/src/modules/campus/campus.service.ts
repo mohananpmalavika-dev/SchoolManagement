@@ -1,10 +1,12 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+
 import { campusDefinitions, campusManagers, type CampusDefinition, type CampusField } from '@krypton/types';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
-import { institutionDay } from '../institutions/institution.rules';
 import { defaultAccounts, minor, postJournal } from '../finance/finance-posting';
+import { institutionDay } from '../institutions/institution.rules';
 
 export function campusFields(fields: CampusField[], input: any) {
   if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key => !fields.some(field => field.key === key))) throw new BadRequestException('Unknown record fields');

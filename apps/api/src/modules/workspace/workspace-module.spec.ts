@@ -2,17 +2,19 @@ import { Global, Module } from '@nestjs/common';
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+
 import { StorageService } from '../../common/services/storage.service';
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
+import { LibraryController } from '../library/library.controller';
+import { LibraryModule } from '../library/library.module';
+import { LibraryService } from '../library/library.service';
+
 import { AssignmentFilesController } from './assignment-files.controller';
 import { AssignmentFilesService } from './assignment-files.service';
 import { MisService } from './mis.service';
 import { WorkspaceModule } from './workspace.module';
 import { WorkspaceService } from './workspace.service';
-import { LibraryModule } from '../library/library.module';
-import { LibraryService } from '../library/library.service';
-import { LibraryController } from '../library/library.controller';
 
 @Module({})
 class UnrelatedSchoolModule {}

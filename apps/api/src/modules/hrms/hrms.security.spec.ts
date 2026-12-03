@@ -1,14 +1,16 @@
-import { Reflector } from '@nestjs/core';
 import { ExecutionContext } from '@nestjs/common';
-import { HrmsController } from './hrms.controller';
-import { HrmsService } from './hrms.service';
-import { HrScopeGuard } from './hrms-scope.guard';
+import { ConfigService } from '@nestjs/config';
+import { Reflector } from '@nestjs/core';
+
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { TenantService } from '../../database/tenant.service';
 import { JwtStrategy } from '../auth/strategies/jwt.strategy';
-import { ConfigService } from '@nestjs/config';
+
 import { exitSnapshot } from './hrms-exit';
+import { HrScopeGuard } from './hrms-scope.guard';
+import { HrmsController } from './hrms.controller';
 import { hrManagerRoles, hrPayrollRoles, hrStaffRoles, requireHr } from './hrms.policy';
+import { HrmsService } from './hrms.service';
 
 const preparationId = '10000000-0000-4000-8000-000000000099';
 const manager = { tenantId: 'school', userId: 'manager', role: 'PRINCIPAL' };
@@ -22,7 +24,7 @@ const employee = {
   joiningDate: new Date('2020-01-01'),
   exitDate: null,
 };
-const context = (handler: Function, user: any, headers: any = {}) =>
+const context = (handler: (...args: any[]) => any, user: any, headers: any = {}) =>
   ({
     getClass: () => HrmsController,
     getHandler: () => handler,

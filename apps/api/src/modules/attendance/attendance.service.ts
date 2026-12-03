@@ -1,4 +1,4 @@
-import { ParentEngagementNotificationsService } from '../parent-engagement-notifications/parent-engagement-notifications.service';
+import { AttendanceStatus } from '@krypton/types';
 import {
   Injectable,
   NotFoundException,
@@ -6,8 +6,12 @@ import {
   ConflictException,
   Logger,
 } from '@nestjs/common';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
+import { assertHrPeriodWritable } from '../hrms/hrms-period';
+import { ParentEngagementNotificationsService } from '../parent-engagement-notifications/parent-engagement-notifications.service';
+
 import {
   BulkMarkAttendanceDto,
   MarkSingleAttendanceDto,
@@ -24,8 +28,8 @@ import {
   QueryStaffAttendanceDto,
   StaffAttendanceStatus,
 } from './dto/staff-attendance.dto';
-import { AttendanceStatus } from '@krypton/types';
-import { assertHrPeriodWritable } from '../hrms/hrms-period';
+
+
 
 @Injectable()
 export class AttendanceService {

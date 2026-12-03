@@ -1,5 +1,7 @@
-import { ExecutionContext, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { createHmac } from 'node:crypto';
+
+import { ExecutionContext, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+
 import { PaymentCallbackGuard } from './payment-callback.guard';
 describe('School-specific webhook authentication', () => {
   const secret = 'school-a-webhook-secret';

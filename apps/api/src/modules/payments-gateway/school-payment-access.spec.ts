@@ -1,15 +1,18 @@
 import 'reflect-metadata';
-import { plainToInstance } from 'class-transformer';
-import { validate } from 'class-validator';
+import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
-import { ExecutionContext, ForbiddenException } from '@nestjs/common';
-import { SchoolPaymentAccountDto } from './dto/school-payment-account.dto';
-import { PaymentsGatewayController } from './payments-gateway.controller';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
-import { PaymentsGatewayModule } from './payments-gateway.module';
 import { PrismaService } from '../../database/prisma.service';
+
+import { SchoolPaymentAccountDto } from './dto/school-payment-account.dto';
+import { PaymentsGatewayController } from './payments-gateway.controller';
+import { PaymentsGatewayModule } from './payments-gateway.module';
+
 
 describe('Payment settings authorization and input validation', () => {
   it('wires school credentials, callback authentication and existing fee services in Nest', async () => {

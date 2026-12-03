@@ -1,19 +1,22 @@
-import { ParentEngagementNotificationsService } from '../parent-engagement-notifications/parent-engagement-notifications.service';
-import {ExaminationsService} from '../examinations/examinations.service';
-import {Injectable,BadRequestException,ForbiddenException,NotFoundException,ConflictException} from '@nestjs/common';
-import {PrismaService} from '../../database/prisma.service';
-import {TenantService} from '../../database/tenant.service';
-import { FeesService } from '../fees/fees.service';
-import { PaymentsGatewayService } from '../payments-gateway/payments-gateway.service';
-import { TimetableService } from '../timetable/timetable.service';
 import { FeeCategory } from '@krypton/types';
-import { recordSpecs, managers, parseRecord } from './records';
+import { Injectable, BadRequestException, ForbiddenException, NotFoundException, ConflictException } from '@nestjs/common';
+
+import { PrismaService } from '../../database/prisma.service';
+import { TenantService } from '../../database/tenant.service';
+import { ExaminationsService } from '../examinations/examinations.service';
+import { FeesService } from '../fees/fees.service';
+import { LibraryService } from '../library/library.service';
+import { ParentEngagementNotificationsService } from '../parent-engagement-notifications/parent-engagement-notifications.service';
+import { PaymentsGatewayService } from '../payments-gateway/payments-gateway.service';
+import { schoolEducationLevels } from '../preschool/school-programme';
 import { recordEnrollment } from '../students/student-enrollment';
+import { TimetableService } from '../timetable/timetable.service';
+
 import { prepareAcademicClass } from './academic-class';
 import { prepareAcademicMaster, setCurrentAcademicMaster } from './academic-masters';
-import { schoolEducationLevels } from '../preschool/school-programme';
+import { recordSpecs, managers, parseRecord } from './records';
 import { publicSubmission, submissionAttachments, SubmissionAttachment } from './submission-attachments';
-import { LibraryService } from '../library/library.service';
+
 const teacherRoles = ['TEACHER', 'CLASS_TEACHER', 'EXAM_OFFICER'];
 @Injectable()
 export class WorkspaceService {

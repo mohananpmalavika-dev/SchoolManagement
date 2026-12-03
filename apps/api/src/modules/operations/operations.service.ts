@@ -1,13 +1,15 @@
-import { Injectable, BadRequestException, ForbiddenException, NotFoundException, ConflictException } from '@nestjs/common';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
+
+import { Injectable, BadRequestException, ForbiddenException, NotFoundException, ConflictException } from '@nestjs/common';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
 import { parseRecord } from '../workspace/records';
+
 import { AdmissionAccountsService, AdmissionPortalAccess } from './admission-accounts.service';
 
 const managers=['SUPER_ADMIN','SCHOOL_OWNER','PRINCIPAL','DEPUTY_PRINCIPAL','SCHOOL_ADMIN'];
 const teachers=['TEACHER','CLASS_TEACHER','EXAM_OFFICER'];
-const stages=['INQUIRY_RECEIVED','INTERVIEW_SCHEDULED','ACCEPTED','FEE_PAID','ADMITTED'];
 export interface Actor {userId:string;role:string;firstName?:string;lastName?:string}
 @Injectable()
 export class OperationsService {
@@ -29,7 +31,7 @@ export class OperationsService {
  async classAccess(user:Actor,classId:string){this.allow(user,[...managers,...teachers]);if(!await this.db.class.findFirst({where:{id:classId,tenantId:this.tenant()}}))throw new NotFoundException('Class not found');if(teachers.includes(user.role)&&!(await this.assignedClassIds(user)).includes(classId))throw new ForbiddenException('Class is not assigned to you');}
  async studentAccess(user:Actor,id:string){const student=await this.db.student.findFirst({where:{id,tenantId:this.tenant(),deletedAt:null},include:{currentClass:true,guardianLinks:{include:{guardian:true}}}});if(!student)throw new NotFoundException('Student not found');if(user.role==='STUDENT'){if(student.userId!==user.userId)throw new ForbiddenException('Student access denied');}else if(user.role==='PARENT'){if(!student.guardianLinks.some(link=>link.guardian.userId===user.userId))throw new ForbiddenException('Family access denied');}else if(teachers.includes(user.role))await this.classAccess(user,student.currentClassId||'');else this.allow(user,[...managers,'TRANSPORT_OFFICER','RECEPTIONIST','ACCOUNTANT']);return student;}
  async options(user:Actor){
-  const tenantId=this.tenant();let where:any={tenantId,deletedAt:null};let classWhere:any={tenantId};
+  const tenantId=this.tenant();const where:any={tenantId,deletedAt:null};const classWhere:any={tenantId};
   if(user.role==='PARENT')where.guardianLinks={some:{guardian:{userId:user.userId,tenantId}}};
   else if(user.role==='STUDENT')where.userId=user.userId;
   else if(teachers.includes(user.role)){classWhere.id={in:await this.assignedClassIds(user)};where.currentClassId=classWhere.id;}

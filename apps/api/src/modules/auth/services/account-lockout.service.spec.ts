@@ -1,15 +1,18 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { AccountLockoutService } from './account-lockout.service';
+import { Test, TestingModule } from '@nestjs/testing';
+
+import { EmailService } from '../../../common/services/email.service';
 import { RedisService } from '../../../common/services/redis.service';
 import { PrismaService } from '../../../database/prisma.service';
-import { EmailService } from '../../../common/services/email.service';
+
+import { AccountLockoutService } from './account-lockout.service';
+
 
 describe('AccountLockoutService', () => {
   const mockEmailService = { sendAccountLocked: jest.fn().mockResolvedValue(true) };
   let service: AccountLockoutService;
-  let redisService: RedisService;
-  let prismaService: PrismaService;
+
+
 
   const mockRedisClient = {
     incr: jest.fn(),
@@ -66,8 +69,8 @@ describe('AccountLockoutService', () => {
     }).compile();
 
     service = module.get<AccountLockoutService>(AccountLockoutService);
-    redisService = module.get<RedisService>(RedisService);
-    prismaService = module.get<PrismaService>(PrismaService);
+    module.get<RedisService>(RedisService);
+    module.get<PrismaService>(PrismaService);
   });
 
   describe('isLocked', () => {

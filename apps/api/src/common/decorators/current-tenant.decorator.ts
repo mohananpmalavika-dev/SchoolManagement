@@ -1,4 +1,5 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
+
 import { TenantService } from '../../database/tenant.service';
 
 /**
@@ -8,7 +9,7 @@ export const CurrentTenant = createParamDecorator(
   (data: unknown, ctx: ExecutionContext) => {
     const request = ctx.switchToHttp().getRequest();
     const tenantService: TenantService = request.tenantService;
-    
+
     return tenantService?.getTenantId();
   },
 );

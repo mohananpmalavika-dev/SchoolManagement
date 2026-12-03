@@ -1,10 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import * as twilio from 'twilio';
 import {
   WhatsAppGatewayProvider,
   WhatsAppWebLink,
 } from '@krypton/types';
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import * as twilio from 'twilio';
 
 export interface WhatsAppMessage {
   to: string; // Phone number in E.164 format (e.g., +919876543210)

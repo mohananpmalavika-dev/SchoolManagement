@@ -39,7 +39,7 @@ The mobile release is the installable web PWA. `pnpm test:pwa:updates` checks th
 
 `pnpm test:db:school` exercises the wider authenticated school database suite. Browser fixture suites remain available under `test:ui:*`; their mock provider/API results are separate from real database evidence. `pnpm verify:live:preflight` performs read-only deployment checks and records missing inputs without printing secrets. It deliberately exits nonzero while acceptance remains pending.
 
-The [2 December end-to-end audit](docs/END_TO_END_AUDIT_20261202.md) records menu coverage, institution/transfer fixes, fresh database checks and the expanded 32-suite `test:ui:all` command, including finance/HRMS inside the guided flow.
+The [3 December release audit](docs/END_TO_END_AUDIT_20261203.md) records storage/compliance repairs, executable unit/integration commands, current verification evidence and the remaining production acceptance dependencies. The [2 December audit](docs/END_TO_END_AUDIT_20261202.md) retains institution, library and campus implementation details.
 
 ## Documentation status
 

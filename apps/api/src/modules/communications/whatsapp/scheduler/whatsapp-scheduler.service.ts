@@ -1,12 +1,14 @@
-import { Injectable, Logger } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { Queue } from 'bull';
-import { WHATSAPP_QUEUE, WhatsAppJobData } from './whatsapp-queue.processor';
-import { ConfigService } from '@nestjs/config';
+
 import { PrismaService } from '../../../../database/prisma.service';
 import { TenantService } from '../../../../database/tenant.service';
 import { WhatsAppSettingsService } from '../settings/whatsapp-settings.service';
+
+import { WHATSAPP_QUEUE, WhatsAppJobData } from './whatsapp-queue.processor';
 
 @Injectable()
 export class WhatsAppSchedulerService {

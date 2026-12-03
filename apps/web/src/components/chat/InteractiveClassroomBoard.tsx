@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, useEffect, useCallback } from 'react';
+import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import type {BoardState,LiveMember} from '@/lib/collaboration-client';
 import {
   Pen,
@@ -71,7 +71,10 @@ export function InteractiveClassroomBoard({
   const draftRef=useRef<DrawAction|null>(null);
   const [syncing,setSyncing]=useState(false);
   const [syncError,setSyncError]=useState('');
-  const history:DrawAction[]=shared?[...shared.board.actions as DrawAction[],...(draft&&!shared.board.actions.some(a=>a.id===draft.id)?[draft]:[])]:localHistory;
+  const sharedActions = shared?.board.actions;
+  const history = useMemo<DrawAction[]>(() => sharedActions
+    ? [...sharedActions as DrawAction[], ...(draft && !sharedActions.some(a => a.id === draft.id) ? [draft] : [])]
+    : localHistory, [sharedActions, draft, localHistory]);
   const activeUsers=shared?shared.members.map(m=>({...m,color:'#10b981'})):[{name:userName,role:userRole,color:'#10b981'}];
   const [sharing,setSharing]=useState(false);
   const [shareError,setShareError]=useState('');

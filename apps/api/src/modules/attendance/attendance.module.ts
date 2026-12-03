@@ -1,12 +1,15 @@
-import { ParentEngagementNotificationsModule } from '../parent-engagement-notifications/parent-engagement-notifications.module';
 import { Module } from '@nestjs/common';
-import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
+
+import { RedisService } from '../../common/services/redis.service';
+import { DatabaseModule } from '../../database/database.module';
+import { ParentEngagementNotificationsModule } from '../parent-engagement-notifications/parent-engagement-notifications.module';
+
+import { AttendanceController } from './attendance.controller';
 import { AttendanceService } from './attendance.service';
 import { QRAttendanceService } from './services/qr-attendance.service';
-import { AttendanceController } from './attendance.controller';
-import { DatabaseModule } from '../../database/database.module';
-import { RedisService } from '../../common/services/redis.service';
+
 
 @Module({
   imports: [ParentEngagementNotificationsModule,

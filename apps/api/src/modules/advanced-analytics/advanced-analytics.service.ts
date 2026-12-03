@@ -1,8 +1,10 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AdvancedAnalyticsOptions, SchoolBenchmarkReport } from '@krypton/types';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+
+import { CurrentUserData } from '../../common/decorators/current-user.decorator';
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
-import { CurrentUserData } from '../../common/decorators/current-user.decorator';
+
 import { AnalyticsFacts, buildExecutiveReport, DAY, isoDay, metrics, prepareFacts } from './analytics-engine';
 import { AnalyticsPeriodDto, AnalyticsQueryDto, SchoolBenchmarkQueryDto } from './dto/analytics-query.dto';
 
@@ -19,7 +21,7 @@ export function analyticsPeriod(query: AnalyticsPeriodDto, now: Date) {
 
 async function pages<T extends { id: string }>(fetch: (cursor?: string) => Promise<T[]>): Promise<T[]> {
   const rows: T[] = []; let cursor: string | undefined;
-  while (true) {
+  for (;;) {
     const batch = await fetch(cursor); rows.push(...batch);
     if (batch.length < 1000) break;
     const next = batch[batch.length - 1].id;

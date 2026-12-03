@@ -1,10 +1,12 @@
+import { UserRole } from '@krypton/types';
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { UserRole } from '@krypton/types';
+
 import { CurrentUser, type CurrentUserData } from '../../common/decorators/current-user.decorator';
 import { PortalScope } from '../../common/decorators/portal-scope.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+
 import {
   CareerGuideDto,
   DoubtSolverDto,

@@ -1,6 +1,5 @@
-import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
-import { UseGuards as ScopedGuard } from '@nestjs/common';
-import {
+import { UserRole as Role } from '@krypton/types';
+import { UseGuards as ScopedGuard ,
   Controller,
   Get,
   Post,
@@ -17,24 +16,27 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
-import { TimetableService } from './timetable.service';
+
+import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { UserRole as Role } from '@krypton/types';
+
+
+import { AutoGenerateTimetableDto } from './dto/auto-generate-timetable.dto';
+import {
+  CreateSchoolEventDto,
+  UpdateSchoolEventDto,
+  QuerySchoolEventsDto,
+} from './dto/create-school-event.dto';
 import {
   CreateTimetableEntryDto,
   UpdateTimetableEntryDto,
   BulkCreateTimetableDto,
   QueryTimetableDto,
 } from './dto/create-timetable-entry.dto';
-import {
-  CreateSchoolEventDto,
-  UpdateSchoolEventDto,
-  QuerySchoolEventsDto,
-} from './dto/create-school-event.dto';
-import { AutoGenerateTimetableDto } from './dto/auto-generate-timetable.dto';
+import { TimetableService } from './timetable.service';
 
 @ApiTags('Timetable & Calendar')
 @ApiBearerAuth()

@@ -1,9 +1,10 @@
+import { StaffStatus, StaffDepartment, EmploymentType, Gender } from '@krypton/types';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { StaffService } from '../modules/staff/staff.service';
+
 import { PrismaService } from '../database/prisma.service';
 import { TenantService } from '../database/tenant.service';
-import { ConflictException, NotFoundException } from '@nestjs/common';
-import { StaffStatus, StaffDepartment, EmploymentType, Gender } from '@krypton/types';
+import { StaffService } from '../modules/staff/staff.service';
 
 describe('StaffService Multi-Tenant Suite', () => {
   let staffService: StaffService;

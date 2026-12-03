@@ -1,8 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+
+import { EmailService } from '../../../common/services/email.service';
 import { RedisService } from '../../../common/services/redis.service';
 import { PrismaService } from '../../../database/prisma.service';
-import { EmailService } from '../../../common/services/email.service';
 
 /**
  * Account Lockout Configuration
@@ -26,14 +27,14 @@ export interface LockoutStatus {
 
 /**
  * Account Lockout Service
- * 
+ *
  * Implements brute-force protection by:
  * - Tracking failed login attempts per email
  * - Locking accounts after maximum attempts
  * - Automatic unlock after lockout duration
  * - Admin manual unlock capability
  * - Email notifications on lockout
- * 
+ *
  * Security Features:
  * - Redis-based with TTL (automatic cleanup)
  * - Separate tracking per email (not user ID, to prevent enumeration)
@@ -265,7 +266,7 @@ export class AccountLockoutService {
     lockedAccounts: string[];
   }> {
     const lockoutKeys = await this.redis.keys(`${this.LOCKOUT_PREFIX}*`);
-    
+
     const lockedAccounts = lockoutKeys.map((key) =>
       key.replace(this.LOCKOUT_PREFIX, '')
     );

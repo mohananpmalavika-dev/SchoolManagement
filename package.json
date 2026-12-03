@@ -15,7 +15,7 @@
     "start": "turbo run start",
     "test": "turbo run test",
     "test:unit": "turbo run test:unit",
-    "test:integration": "turbo run test:integration",
+    "test:integration": "node scripts/test-integration.mjs",
     "test:e2e": "node scripts/test-current-e2e.mjs",
     "test:e2e:ui": "node scripts/test-current-e2e.mjs --ui",
     "test:e2e:headed": "node scripts/test-current-e2e.mjs --headed",
@@ -32,7 +32,7 @@
     "db:push": "pnpm --filter @krypton/database db:push",
     "db:studio": "pnpm --filter @krypton/database db:studio",
     "db:seed": "pnpm --filter @krypton/database db:seed",
-    "db:reset": "pnpm --filter database db:reset",
+    "db:reset": "pnpm --filter @krypton/database db:reset",
     "docker:up": "docker-compose up -d",
     "docker:down": "docker-compose down",
     "docker:logs": "docker-compose logs -f",
@@ -76,6 +76,7 @@
     "test:push:worker": "node scripts/test-push-service-worker.mjs",
     "test:pwa:updates": "node scripts/test-pwa-updates.mjs",
     "test:auth:refresh": "node scripts/test-auth-refresh.cjs",
+    "test:session:isolation": "node scripts/test-session-isolation.cjs",
     "test:offline": "node scripts/test-offline-queue.cjs",
     "test:ui:push": "node scripts/test-push-notifications-ui.mjs",
     "push:keys": "node scripts/generate-web-push-keys.mjs",
@@ -107,6 +108,7 @@
   "pnpm": {
     "overrides": {
       "bull>uuid": "11.1.1",
+      "exceljs>uuid": "11.1.1",
       "lodash": "^4.18.0",
       "js-yaml": "^4.3.2",
       "qs": "^6.16.1",

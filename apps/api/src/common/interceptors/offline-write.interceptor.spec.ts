@@ -1,6 +1,8 @@
-import { BadRequestException, ConflictException, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+
+import { BadRequestException, ConflictException, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { defer, lastValueFrom, of, throwError } from 'rxjs';
+
 import { OfflineWriteInterceptor } from './offline-write.interceptor';
 
 describe('Durable offline write receipts', () => {

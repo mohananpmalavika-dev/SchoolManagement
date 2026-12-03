@@ -1,8 +1,10 @@
 import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
+
 import { PrismaService } from '../../database/prisma.service';
+
 import { LoginDto } from './dto/login.dto';
 import { AccountLockoutService } from './services/account-lockout.service';
 import { MfaService } from './services/mfa.service';

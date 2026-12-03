@@ -1,5 +1,5 @@
-import { IsOptional, IsUUID, IsEnum, IsDateString, IsInt, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
+import { IsOptional, IsUUID, IsEnum, IsDateString, IsInt, Min, Max } from 'class-validator';
 
 export enum HomeworkStatus {
   NOT_SUBMITTED = 'NOT_SUBMITTED',

@@ -1,10 +1,13 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { ConfigService } from '@nestjs/config';
-import { Logger } from '@nestjs/common';
-import { BackupService } from './backup.service';
+import { createCipheriv, createHash, randomBytes } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import { createCipheriv, createHash, randomBytes } from 'crypto';
+
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Test, TestingModule } from '@nestjs/testing';
+
+import { BackupService } from './backup.service';
+
 
 describe('BackupService', () => {
   let service: BackupService;
@@ -279,7 +282,7 @@ describe('BackupService', () => {
 
       fs.writeFileSync(recentFile, Buffer.from('recent backup data'));
 
-      const deletedCount = await service.pruneOldBackups(14);
+      await service.pruneOldBackups(14);
 
       // Should not delete recent file
       expect(fs.existsSync(recentFile)).toBe(true);

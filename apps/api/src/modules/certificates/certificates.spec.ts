@@ -1,7 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
+
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
+
 import { TenantService } from '../../database/tenant.service';
 import { OperationsService } from '../operations/operations.service';
+
 import { CertificatesService } from './certificates.service';
 
 describe('Saved certificate issuance and verification', () => {

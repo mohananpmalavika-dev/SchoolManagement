@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 const output = new URL(process.env.UI_REPORT_DIR || '../qa/functionality/', import.meta.url);
 const baseUrl = process.env.UI_BASE_URL || 'http://localhost:3147';
+if (process.env.UI_STATIC_BUILD_DIR && !/^\.next[-\w]*$/.test(process.env.UI_STATIC_BUILD_DIR))
+  throw new Error('UI_STATIC_BUILD_DIR must name a local .next build directory');
 await mkdir(output, { recursive: true });
 const suites = [
   'ui-redesign', 'navigation-ui', 'single-sign-in', 'preschool-ui',
@@ -16,6 +18,8 @@ const suites = [
   'finance-ui', 'hrms-ui', 'compliance-ui', 'account-layout-ui',
   'multibrand-ui', 'public-design-ui', 'finance-flow-ui', 'hrms-flow-ui',
 ].filter(suite => !process.env.UI_SUITES || process.env.UI_SUITES.split(',').includes(suite));
+if (process.env.UI_STATIC_BUILD_DIR && suites.includes('api-proxy'))
+  throw new Error('api-proxy requires a running Next server. Select UI_SUITES explicitly when using static production fixtures.');
 if (!suites.length || process.env.UI_SUITES?.split(',').some(suite => !suites.includes(suite)))
   throw new Error('UI_SUITES must select at least one known browser suite');
 const results = [];
@@ -31,6 +35,7 @@ const save = async () => {
   await writeFile(new URL('run.json', output), JSON.stringify({
     startedAt, updatedAt: new Date().toISOString(), revision, workingTreeDirty,
     baseUrl,
+    staticProductionBuild: process.env.UI_STATIC_BUILD_DIR || null,
     evidence: 'Browser API fixtures; this run does not establish database persistence or provider delivery.',
     planned: suites, completed: results.length,
     status: results.length < suites.length ? 'running' : results.every(result => result.passed) ? 'passed' : 'failed',
@@ -44,7 +49,9 @@ for (const suite of suites) {
   const code = await new Promise(resolve => {
     const flowMode = suite === 'finance-flow-ui' || suite === 'hrms-flow-ui';
     const script = flowMode ? suite.replace('-flow-ui', '-ui') : suite;
-    const child = spawn(process.execPath, [fileURLToPath(new URL(`test-${script}.mjs`, import.meta.url))], {
+    const preload = process.env.UI_STATIC_BUILD_DIR
+      ? ['--require', fileURLToPath(new URL('static-web-preload.cjs', import.meta.url))] : [];
+    const child = spawn(process.execPath, [...preload, fileURLToPath(new URL(`test-${script}.mjs`, import.meta.url))], {
       env: { ...process.env, UI_BASE_URL: baseUrl, UI_FLOW_MODE: flowMode ? '1' : '0' }, stdio: ['ignore', 'pipe', 'pipe'],
     });
     child.stdout.on('data', chunk => { log += chunk; });

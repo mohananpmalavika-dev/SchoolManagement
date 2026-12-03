@@ -29,7 +29,7 @@ export function FamilyWorkspace({view='overview'}:{view?:'overview'|'fees'|'atte
     setLoading(true);setChildError('');
     try {const {data:linked}=await apiClient.get('/workspace/children');setChildren(linked);setStudent(current=>linked.some((child:any)=>child.id===current)?current:linked[0]?.id||'');}
     catch(err){setChildError(messageFor(err));} finally {setLoading(false);}
-  },[]);
+  },[setStudent]);
   useEffect(()=>{void loadChildren();},[loadChildren]);
   useEffect(()=>{
     if(!studentId)return;

@@ -1,5 +1,5 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@krypton/database';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 
 const stages: Record<string, string> = { PLAYGROUP: 'Playgroup', NURSERY: 'Nursery', LKG: 'LKG', UKG: 'UKG' };
 export async function prepareAcademicClass(db: Prisma.TransactionClient, tenantId: string, data: Record<string, any>, id?: string) {

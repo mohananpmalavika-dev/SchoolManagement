@@ -1,5 +1,5 @@
-import { Injectable, Logger, ForbiddenException, NotFoundException, OnModuleInit } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { createHash } from 'crypto';
+
 import {
   S3Client,
   PutObjectCommand,
@@ -8,10 +8,14 @@ import {
   HeadObjectCommand,
   HeadBucketCommand,
   CreateBucketCommand,
+  ListObjectsV2Command,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { Injectable, Logger, ForbiddenException, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+
 import { TenantService } from '../../database/tenant.service';
-import { createHash } from 'crypto';
+
 
 export interface UploadResult {
   key: string;
@@ -168,7 +172,7 @@ export class StorageService implements OnModuleInit {
     const now = new Date();
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
-    
+
     // CRITICAL: Always prefix with tenantId for tenant isolation
     const s3Key = `${tenantId}/${options.category}/${year}/${month}/${options.filename}`;
 
@@ -188,9 +192,11 @@ export class StorageService implements OnModuleInit {
       Body: fileBuffer,
       ContentType: options.mimeType,
       Metadata: {
+        ...Object.fromEntries(Object.entries(options.metadata || {}).filter(
+          ([name]) => !['tenantid', 'checksum'].includes(name.toLowerCase())
+        )),
         tenantId, // Store tenant ID in metadata for additional verification
         checksum,
-        ...options.metadata,
       },
     });
 
@@ -363,16 +369,31 @@ export class StorageService implements OnModuleInit {
     const fullPrefix = prefix ? `${tenantId}/${prefix}` : `${tenantId}/`;
 
     if (!this.s3Enabled) {
-      this.logger.log(`List files requested for tenant ${tenantId} with prefix: ${fullPrefix}`);
-      return [];
+      throw new Error('S3 storage not configured');
     }
 
-    // Note: ListObjectsV2 is used for listing, but implementation would require pagination
-    // For now, returning empty array as placeholder
-    // In production, implement with ListObjectsV2Command and pagination
-
-    this.logger.log(`List files requested for tenant ${tenantId} with prefix: ${fullPrefix}`);
-    return [];
+    const files: Array<{ key: string; size: number; lastModified: Date }> = [];
+    const seenTokens = new Set<string>();
+    let continuationToken: string | undefined;
+    do {
+      const page = await this.s3Client.send(new ListObjectsV2Command({
+        Bucket: this.s3Bucket,
+        Prefix: fullPrefix,
+        ContinuationToken: continuationToken,
+      }));
+      for (const object of page.Contents || []) {
+        // Do not trust an adapter to enforce the requested tenant prefix.
+        if (!object.Key?.startsWith(fullPrefix) || !object.LastModified) continue;
+        files.push({ key: object.Key, size: object.Size ?? 0, lastModified: object.LastModified });
+      }
+      if (!page.IsTruncated) break;
+      continuationToken = page.NextContinuationToken;
+      if (!continuationToken || seenTokens.has(continuationToken)) {
+        throw new Error('Storage listing returned an invalid continuation token');
+      }
+      seenTokens.add(continuationToken);
+    } while (continuationToken);
+    return files;
   }
 
   // ========== PRIVATE HELPER METHODS ==========
@@ -404,7 +425,7 @@ export class StorageService implements OnModuleInit {
       // Verify metadata tenant ID matches
       // Note: S3 metadata keys are lowercased
       const metadataTenantId = response.Metadata?.tenantid || response.Metadata?.tenantId;
-      
+
       if (metadataTenantId && metadataTenantId !== expectedTenantId) {
         throw new ForbiddenException('File metadata verification failed - tenant mismatch');
       }

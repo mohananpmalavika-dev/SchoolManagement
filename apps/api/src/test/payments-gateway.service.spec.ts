@@ -1,14 +1,16 @@
-import axios from 'axios';
 import { createHmac } from 'node:crypto';
-import { Test, TestingModule } from '@nestjs/testing';
+
+import { PaymentMethod } from '@krypton/types';
 import { BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { PaymentMethod } from '@krypton/types';
-import { PaymentsGatewayService } from '../modules/payments-gateway/payments-gateway.service';
-import { GatewayChoice } from '../modules/payments-gateway/dto/gateway-payment.dto';
+import { Test, TestingModule } from '@nestjs/testing';
+import axios from 'axios';
+
 import { PrismaService } from '../database/prisma.service';
 import { TenantService } from '../database/tenant.service';
 import { FeesService } from '../modules/fees/fees.service';
+import { GatewayChoice } from '../modules/payments-gateway/dto/gateway-payment.dto';
+import { PaymentsGatewayService } from '../modules/payments-gateway/payments-gateway.service';
 import { SchoolPaymentAccountsService } from '../modules/payments-gateway/school-payment-accounts.service';
 
 describe('Indian Payments Gateway Service & Idempotency Suite', () => {

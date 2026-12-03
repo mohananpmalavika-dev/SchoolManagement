@@ -1,4 +1,5 @@
 import axios from 'axios';
+
 import { AIProviderService } from './ai-provider.service';
 
 jest.mock('axios');

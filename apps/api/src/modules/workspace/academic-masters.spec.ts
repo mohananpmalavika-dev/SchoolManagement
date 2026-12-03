@@ -1,9 +1,11 @@
-import { prepareAcademicMaster, setCurrentAcademicMaster } from './academic-masters';
-import { recordSpecs } from './records';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Script } from 'node:vm';
+
 import { ModuleKind, transpileModule } from 'typescript';
+
+import { prepareAcademicMaster, setCurrentAcademicMaster } from './academic-masters';
+import { recordSpecs } from './records';
 
 // Inspect the actual form contract without pulling web JSX/aliases into the API build.
 const resourceExports: { schoolResources?: Record<string, { endpoint: string; fields?: { key: string }[] }> } = {};

@@ -1,13 +1,11 @@
-import {
-  Injectable,
-  NotFoundException,
-  ConflictException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
+
 import { CreateGuardianDto } from './dto/create-guardian.dto';
-import { UpdateGuardianDto } from './dto/update-guardian.dto';
 import { LinkStudentDto } from './dto/link-student.dto';
+import { UpdateGuardianDto } from './dto/update-guardian.dto';
 
 @Injectable()
 export class GuardiansService {
@@ -114,7 +112,7 @@ export class GuardiansService {
   }
 
   async update(id: string, updateGuardianDto: UpdateGuardianDto) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
 
     // Verify guardian exists
     await this.findOne(id);
@@ -128,7 +126,7 @@ export class GuardiansService {
   }
 
   async remove(id: string) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
 
     // Verify guardian exists
     await this.findOne(id);
@@ -219,7 +217,7 @@ export class GuardiansService {
   }
 
   async unlinkStudent(id: string, studentId: string) {
-    const tenantId = this.tenantService.requireTenantContext();
+    this.tenantService.requireTenantContext();
 
     // Verify guardian exists
     await this.findOne(id);

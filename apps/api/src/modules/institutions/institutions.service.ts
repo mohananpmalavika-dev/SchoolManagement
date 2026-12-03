@@ -1,11 +1,5 @@
-import {
-  Injectable,
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+
 import {
   defaultGradeBands,
   institutionManagers,
@@ -13,16 +7,25 @@ import {
   institutionResources,
   resourcesForInstitution,
 } from '@krypton/types';
+import {
+  Injectable,
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
+import { schoolEducationLevels } from '../preschool/school-programme';
+
+import { academicKinds, academicTranscripts, InstitutionAcademics, validateAcademicFields } from './institution-academics';
 import {
   validateProfile,
   validateInstitutionData,
   scoreInstitutionResult,
   institutionDay,
 } from './institution.rules';
-import { schoolEducationLevels } from '../preschool/school-programme';
-import { academicKinds, academicTranscripts, InstitutionAcademics, validateAcademicFields } from './institution-academics';
 type Actor = { userId: string; role: string; tenantId?: string };
 const masterKinds = [
   'departments',

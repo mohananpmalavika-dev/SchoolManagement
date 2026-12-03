@@ -1,21 +1,24 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { ConfigService } from '@nestjs/config';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
-import { MfaService } from './mfa.service';
-import { PrismaService } from '../../../database/prisma.service';
-import { RedisService } from '../../../common/services/redis.service';
+import { ConfigService } from '@nestjs/config';
+import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcryptjs';
+
+import { RedisService } from '../../../common/services/redis.service';
+import { PrismaService } from '../../../database/prisma.service';
+
+import { MfaService } from './mfa.service';
+
 
 // Mock otplib to avoid ESM issues with Jest
 jest.mock('otplib', () => ({
   authenticator: {
     generateSecret: jest.fn(() => 'JBSWY3DPEHPK3PXP'),
-    generate: jest.fn((secret: string) => '123456'),
-    verify: jest.fn(({ token, secret }: { token: string; secret: string }) => {
+    generate: jest.fn((_secret) => '123456'),
+    verify: jest.fn(({ token }: { token: string; secret: string }) => {
       // Valid token for testing
       return token === '123456';
     }),
-    keyuri: jest.fn((email: string, issuer: string, secret: string) => 
+    keyuri: jest.fn((email: string, issuer: string, secret: string) =>
       `otpauth://totp/${issuer}:${email}?secret=${secret}&issuer=${issuer}`
     ),
     options: {},
@@ -24,7 +27,7 @@ jest.mock('otplib', () => ({
 
 // Mock QRCode to avoid rendering issues
 jest.mock('qrcode', () => ({
-  toDataURL: jest.fn((text: string) => Promise.resolve('data:image/png;base64,mockQRCode')),
+  toDataURL: jest.fn((_text) => Promise.resolve('data:image/png;base64,mockQRCode')),
 }));
 
 describe('MfaService', () => {
@@ -349,7 +352,7 @@ describe('MfaService', () => {
   describe('disableMfa', () => {
     // Password hash for 'OldPassword123!' - generated with bcrypt.hash('OldPassword123!', 12)
     const passwordHash = '$2a$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi'; // Actually let's just use bcrypt.compare in the test
-    
+
     const mockUser = {
       id: 'user-123',
       email: 'test@example.com',
@@ -361,7 +364,7 @@ describe('MfaService', () => {
     it('should disable MFA with valid password', async () => {
       // Generate a fresh password hash for testing
       const passwordHash = await bcrypt.hash('OldPassword123!', 12);
-      
+
       mockPrismaService.user.findUnique.mockResolvedValue({
         ...mockUser,
         passwordHash,

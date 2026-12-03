@@ -1,5 +1,6 @@
-import { IsOptional, IsEnum, IsUUID, IsDateString, IsInt, Min } from 'class-validator';
 import { Type } from 'class-transformer';
+import { IsOptional, IsEnum, IsUUID, IsDateString, IsInt, Min } from 'class-validator';
+
 import { MediaType } from './upload-media.dto';
 
 export class QueryMediaDto {

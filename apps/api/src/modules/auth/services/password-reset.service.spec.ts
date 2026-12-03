@@ -1,18 +1,21 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { ConfigService } from '@nestjs/config';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { PasswordResetService } from './password-reset.service';
-import { PrismaService } from '../../../database/prisma.service';
-import { RedisService } from '../../../common/services/redis.service';
+import { ConfigService } from '@nestjs/config';
+import { Test, TestingModule } from '@nestjs/testing';
+
+
 import { EmailService } from '../../../common/services/email.service';
-import * as bcrypt from 'bcryptjs';
+import { RedisService } from '../../../common/services/redis.service';
+import { PrismaService } from '../../../database/prisma.service';
+
+import { PasswordResetService } from './password-reset.service';
+
 
 describe('PasswordResetService', () => {
   let service: PasswordResetService;
   let prisma: PrismaService;
-  let redis: RedisService;
+
   let email: EmailService;
-  let config: ConfigService;
+
 
   const mockPrismaService = {
     user: {
@@ -63,9 +66,9 @@ describe('PasswordResetService', () => {
 
     service = module.get<PasswordResetService>(PasswordResetService);
     prisma = module.get<PrismaService>(PrismaService);
-    redis = module.get<RedisService>(RedisService);
+    module.get<RedisService>(RedisService);
     email = module.get<EmailService>(EmailService);
-    config = module.get<ConfigService>(ConfigService);
+    module.get<ConfigService>(ConfigService);
 
     jest.clearAllMocks();
   });

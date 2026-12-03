@@ -1,5 +1,5 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@krypton/database';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 
 // Call after acquiring the tenant row lock so competing setup changes are serialized.
 export async function prepareAcademicMaster(db: Prisma.TransactionClient, tenantId: string, resource: string, data: Record<string, any>, id?: string) {

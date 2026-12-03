@@ -7,10 +7,13 @@
  * - Board Exam integration credentials (apiKey, apiSecret)
  */
 
-import { PrismaClient } from '@prisma/client';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { EncryptionUtil } from '../common/utils/encryption.util';
+import { PrismaClient } from '@prisma/client';
 import * as dotenv from 'dotenv';
+
+import { EncryptionUtil } from '../common/utils/encryption.util';
+
 
 dotenv.config();
 
@@ -26,6 +29,7 @@ interface MigrationStats {
 }
 
 class CredentialMigration {
+  private readonly logger = new Logger(CredentialMigration.name);
   private prisma: PrismaClient;
   private encryptionUtil: EncryptionUtil;
   private configService: ConfigService;
@@ -50,10 +54,7 @@ class CredentialMigration {
   }
 
   async run(): Promise<void> {
-    console.log('═══════════════════════════════════════════════════════════');
-    console.log('  Indian Govt Portal Credential Encryption Migration');
-    console.log('  Base64 -> AES-256-GCM');
-    console.log('═══════════════════════════════════════════════════════════');
+    this.logger.log('Indian Govt Portal Credential Encryption Migration: Base64 -> AES-256-GCM');
 
     try {
       await this.validateEnvironment();
@@ -143,8 +144,8 @@ class CredentialMigration {
   }
 
   private displaySummary(): void {
-    console.log('UDISE+ Integrations:', this.stats.udiseTotal, 'Migrated:', this.stats.udiseMigrated);
-    console.log('Board Integrations:', this.stats.boardTotal, 'Migrated:', this.stats.boardMigrated);
+    this.logger.log(`UDISE+ integrations: ${this.stats.udiseTotal}; migrated: ${this.stats.udiseMigrated}`);
+    this.logger.log(`Board integrations: ${this.stats.boardTotal}; migrated: ${this.stats.boardMigrated}`);
   }
 }
 

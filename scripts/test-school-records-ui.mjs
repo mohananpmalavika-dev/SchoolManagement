@@ -32,6 +32,13 @@ async function session(role){
     if(path==='/api/preschool/navigation')return ok({programme:'STANDARD'});
     if(path==='/api/auth/me')return ok({id:'user-'+role,firstName:'School',lastName:'Staff',role,tenantId:'tenant-1'});
     if(path==='/api/workspace/users')return route.fulfill({status:403,json:{message:'Administrator access required'}});
+    if(path==='/api/library/overview')return ok({
+      books:records.books,loans:records.borrowings.map(loan=>({...loan,book:records.books.find(book=>book.id===loan.bookId),finePayments:[],assessedFine:0,balance:0})),
+      reservations:[],students:records.students,policy:{dailyFine:0,graceDays:0,fineCap:0,loanDays:14,renewalDays:7,maxRenewals:1,holdDays:3},
+    });
+    if(path==='/api/library/loans/loan-1/return'&&method==='POST'){
+      writes.push({path,method});records.borrowings[0].status='RETURNED';return ok(records.borrowings[0]);
+    }
     if(path.startsWith('/api/workspace/')){
       const [,resource,id]=path.split('/workspace/')[1].match(/^([^/]+)(?:\/([^/]+))?/)||[];
       if(method==='GET')return ok(records[resource]||[]);
@@ -106,8 +113,9 @@ try{
   await admin.page.getByRole('button',{name:'Book loans',exact:true}).click();
   await admin.page.getByText('Anu Nair',{exact:true}).waitFor();
   await admin.page.getByRole('button',{name:'Return',exact:true}).click();
-  await admin.page.getByRole('status').filter({hasText:'Return completed'}).waitFor();
-  assert.equal(writes.at(-1).path,'/api/workspace/borrowings/loan-1/return');
+  await admin.page.getByRole('status').filter({hasText:'Library records updated.'}).waitFor();
+  await admin.page.getByRole('row').filter({hasText:'Reading time'}).getByText('returned',{exact:true}).waitFor();
+  assert.equal(writes.at(-1).path,'/api/library/loans/loan-1/return');
   checks.push('Library loans identify the borrower by name and save returns');
   await admin.page.goto(base+'/school/transport/setup',{timeout:120000});
   await admin.page.getByRole('heading',{name:'Vehicles',exact:true}).waitFor();

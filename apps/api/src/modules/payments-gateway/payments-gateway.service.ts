@@ -1,4 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+
 import { PaymentMethod } from '@krypton/types';
 import {
   Injectable,
@@ -11,10 +12,11 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
+
 import { PrismaService } from '../../database/prisma.service';
 import { TenantService } from '../../database/tenant.service';
 import { FeesService } from '../fees/fees.service';
-import { SchoolPaymentAccountsService } from './school-payment-accounts.service';
+
 import {
   GatewayChoice,
   InitiatePaymentDto,
@@ -25,6 +27,7 @@ import {
   QueryUnmatchedTransactionsDto,
   VerifyPaymentDto,
 } from './dto/gateway-payment.dto';
+import { SchoolPaymentAccountsService } from './school-payment-accounts.service';
 
 @Injectable()
 export class PaymentsGatewayService {

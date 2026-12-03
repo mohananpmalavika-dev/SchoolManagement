@@ -1,11 +1,13 @@
+import { UserRole } from '@krypton/types';
 import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { UserRole } from '@krypton/types';
-import { Roles } from '../../common/decorators/roles.decorator';
+
 import { CurrentUser, CurrentUserData } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { TenantGuard } from '../../common/guards/tenant.guard';
-import { PredictiveAnalyticsService } from './predictive-analytics.service';
+
 import { DispatchInterventionDto } from './dto/dispatch-intervention.dto';
+import { PredictiveAnalyticsService } from './predictive-analytics.service';
 
 @ApiTags('predictive-analytics')
 @ApiBearerAuth()

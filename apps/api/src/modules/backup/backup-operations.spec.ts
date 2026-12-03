@@ -1,10 +1,12 @@
 import { execFile } from 'child_process';
-import { promisify } from 'util';
-import { ConfigService } from '@nestjs/config';
+import { createHash } from 'crypto';
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync, unlinkSync, rmdirSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
-import { createHash } from 'crypto';
+import { promisify } from 'util';
+
+import { ConfigService } from '@nestjs/config';
+
 import { BackupService } from './backup.service';
 
 jest.mock('child_process',()=>{

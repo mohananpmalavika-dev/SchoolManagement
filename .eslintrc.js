@@ -14,7 +14,7 @@ module.exports = {
     'prettier',
   ],
   rules: {
-    '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+    '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }],
     '@typescript-eslint/no-explicit-any': 'warn',
     '@typescript-eslint/explicit-module-boundary-types': 'off',
     'import/order': [
@@ -34,6 +34,13 @@ module.exports = {
     ],
     'no-console': ['warn', { allow: ['warn', 'error'] }],
   },
+  overrides: [
+    {
+      files: ['**/*.spec.ts'],
+      // Tests sometimes load a module after installing its Jest mock.
+      rules: { '@typescript-eslint/no-var-requires': 'off' },
+    },
+  ],
   settings: {
     'import/resolver': {
       typescript: {

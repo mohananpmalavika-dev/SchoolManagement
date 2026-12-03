@@ -1,7 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
 import { inflateRawSync } from 'node:zlib';
-import { Workbook } from 'exceljs';
+
 import { directoryImportColumns } from '@krypton/types';
+import { BadRequestException } from '@nestjs/common';
+import { Workbook } from 'exceljs';
 
 export const csvCell = (value: unknown) => '"' + String(value ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"';
 export function csvRows(text: string): string[][] {
@@ -85,6 +86,6 @@ export async function readImportFile(kind: string, file: { originalname: string;
     if (row.slice(headers.length).some(value => value.trim())) throw new BadRequestException('Data without a column header on row ' + (index + 2));
     return { row: index + 2, values: Object.fromEntries(headers.map((header, col) => [header, (row[col] || '').trim()])) };
   }).filter(row => Object.values(row.values).some(Boolean));
-  if (!data.length || data.some(row => Object.values(row.values).some(value => value.length > 2000 || /^[=@]|^[+\-][A-Za-z(]/.test(value)))) throw new BadRequestException('Use nonempty data rows with plain cell values of at most 2000 characters');
+  if (!data.length || data.some(row => Object.values(row.values).some(value => value.length > 2000 || /^[=@]|^[+-][A-Za-z(]/.test(value)))) throw new BadRequestException('Use nonempty data rows with plain cell values of at most 2000 characters');
   return data;
 }

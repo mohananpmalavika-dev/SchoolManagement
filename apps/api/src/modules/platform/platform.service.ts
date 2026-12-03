@@ -1,8 +1,9 @@
 import {Injectable,NotFoundException,BadRequestException,ForbiddenException} from '@nestjs/common';
-import {PrismaService} from '../../database/prisma.service';
-import {RecordSpec,parseRecord} from '../workspace/records';
 import * as bcrypt from 'bcryptjs';
+
+import {PrismaService} from '../../database/prisma.service';
 import { schoolEducationLevels } from '../preschool/school-programme';
+import {RecordSpec,parseRecord} from '../workspace/records';
 const specs:Record<string,RecordSpec> = {
   "schools": {
     "model": "tenant",

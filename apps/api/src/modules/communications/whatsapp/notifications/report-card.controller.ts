@@ -1,3 +1,4 @@
+import { UserRole } from '@krypton/types';
 import {
   Controller,
   Post,
@@ -11,11 +12,12 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
-import { UserRole } from '@krypton/types';
-import { Roles } from '../../../../common/decorators/roles.decorator';
+
 import { PortalScope } from '../../../../common/decorators/portal-scope.decorator';
-import { ReportCardService } from './report-card.service';
+import { Roles } from '../../../../common/decorators/roles.decorator';
+
 import { SendReportCardsDto } from './dto/send-report-cards.dto';
+import { ReportCardService } from './report-card.service';
 
 @ApiTags('WhatsApp - Report Cards')
 @ApiBearerAuth()

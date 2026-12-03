@@ -1,8 +1,9 @@
 import 'reflect-metadata';
-import { prepareAcademicClass } from './academic-class';
 import { schoolEducationLevels } from '../preschool/school-programme';
-import { WorkspaceService } from './workspace.service';
+
+import { prepareAcademicClass } from './academic-class';
 import { parseRecord, recordSpecs } from './records';
+import { WorkspaceService } from './workspace.service';
 
 const tenantId = '11111111-1111-4111-8111-111111111111';
 const schoolId = '22222222-2222-4222-8222-222222222222';

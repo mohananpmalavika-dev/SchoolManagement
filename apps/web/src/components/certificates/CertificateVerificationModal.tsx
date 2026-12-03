@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ShieldCheck, X } from 'lucide-react';
 import { certificateApi, type CertificateVerification } from '@/lib/certificate-client';
 
@@ -16,15 +16,16 @@ export function CertificateVerificationModal({ isOpen, onClose, initialCode = ''
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const requestId = useRef(0);
+  const invalidateRequest = useCallback(() => { requestId.current++; }, []);
 
   useEffect(() => {
-    requestId.current++;
+    invalidateRequest();
     setQuery(initialCode);
     setResult(null);
     setError('');
     setBusy(false);
-    return () => { requestId.current++; };
-  }, [isOpen, initialCode]);
+    return invalidateRequest;
+  }, [isOpen, initialCode, invalidateRequest]);
 
   async function verify() {
     if (!query.trim() || busy) return;

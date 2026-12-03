@@ -1,3 +1,4 @@
+import { UserRole as Role } from '@krypton/types';
 import {
   Controller,
   Get,
@@ -12,19 +13,20 @@ import {
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
-import { CommunicationsService } from './communications.service';
+
+import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { UserRole as Role } from '@krypton/types';
+
+import { CommunicationsService } from './communications.service';
+import { CreateTemplateDto } from './dto/message-template.dto';
 import {
   SendMessageDto,
   SendBulkMessageDto,
   SendAbsentAlertDto,
   SendFeeReminderDto,
 } from './dto/send-message.dto';
-import { CreateTemplateDto } from './dto/message-template.dto';
 
 @ApiTags('Communications')
 @ApiBearerAuth()

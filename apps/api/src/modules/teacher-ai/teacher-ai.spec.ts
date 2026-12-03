@@ -1,13 +1,15 @@
 import 'reflect-metadata';
-import { validate } from 'class-validator';
-import { plainToInstance } from 'class-transformer';
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+
 import { RolesGuard } from '../../common/guards/roles.guard';
+
+import { questionPaper } from './ai-output';
+import { GenerateRemarksDto, GenerateQuizDto } from './dto/teacher-ai.dto';
 import { TeacherAIController } from './teacher-ai.controller';
 import { TeacherAIService } from './teacher-ai.service';
-import { GenerateRemarksDto, GenerateQuizDto } from './dto/teacher-ai.dto';
-import { questionPaper } from './ai-output';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const user = { userId: id(1), tenantId: id(2), email: 'teacher@example.test', role: 'TEACHER' };

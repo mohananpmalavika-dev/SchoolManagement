@@ -680,6 +680,7 @@ function Workspace() {
                           id="submission-time"
                           required
                           type="datetime-local"
+                          step="1"
                           value={submitted}
                           onChange={(e) => setSubmitted(e.target.value)}
                         />

@@ -1,3 +1,4 @@
+import { parseHrMaster } from './hrms-masters';
 import {
   hrDate,
   hrLeaveDays,
@@ -7,7 +8,6 @@ import {
   hrTimestamp,
   hrAttendanceRule,
 } from './hrms.engine';
-import { parseHrMaster } from './hrms-masters';
 const component = {
   code: 'BASIC',
   name: 'Basic',

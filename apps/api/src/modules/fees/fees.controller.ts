@@ -1,38 +1,22 @@
-import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
-import { UseGuards as ScopedGuard } from '@nestjs/common';
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  Query,
-  UseGuards,
-  HttpCode,
-  HttpStatus,
-} from '@nestjs/common';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiResponse,
-  ApiBearerAuth,
-  ApiParam,
-  ApiQuery,
-} from '@nestjs/swagger';
-import { FeesService } from './fees.service';
-import { CreateFeeStructureDto } from './dto/create-fee-structure.dto';
-import { CreateInvoiceDto } from './dto/create-invoice.dto';
-import { RecordPaymentDto, BouncePaymentDto, AssessOverdueInvoicesDto } from './dto/record-payment.dto';
-import { QueryInvoicesDto } from './dto/query-invoices.dto';
-import { GenerateInvoicesDto } from './dto/generate-invoices.dto';
+import { UserRole } from '@krypton/types';
+import { UseGuards as ScopedGuard, Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, HttpCode, HttpStatus } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery } from '@nestjs/swagger';
+
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { SchoolRecordAccessGuard } from '../../common/guards/school-record-access.guard';
 import { TenantGuard } from '../../common/guards/tenant.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { UserRole } from '@krypton/types';
+
+import { CreateFeeStructureDto } from './dto/create-fee-structure.dto';
+import { CreateInvoiceDto } from './dto/create-invoice.dto';
+import { GenerateInvoicesDto } from './dto/generate-invoices.dto';
+import { QueryInvoicesDto } from './dto/query-invoices.dto';
+import { RecordPaymentDto, BouncePaymentDto, AssessOverdueInvoicesDto } from './dto/record-payment.dto';
+import { FeesService } from './fees.service';
+
+
 
 @ApiTags('fees')
 @ApiBearerAuth()

@@ -1,5 +1,5 @@
-﻿import { ParentPortalService } from './parent-portal.service';
-import { ParentPortalController } from './parent-portal.controller';
+﻿import { ParentPortalController } from './parent-portal.controller';
+import { ParentPortalService } from './parent-portal.service';
 
 describe('Parent account links and booking ownership', () => {
   const request={user:{userId:'account-1',id:'account-1'}};

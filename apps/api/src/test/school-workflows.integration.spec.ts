@@ -1,89 +1,91 @@
 /// <reference lib="dom" />
-import { createHmac, randomUUID } from 'node:crypto';
+/// <reference lib="dom" />
 import { spawn } from 'node:child_process';
+import { createHmac, randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { resolve } from 'node:path';
+
 import { Controller, Get, Request, INestApplication, ValidationPipe } from '@nestjs/common';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { Test } from '@nestjs/testing';
-import { Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
+import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { Test } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
+import { Workbook } from 'exceljs';
+
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { PaymentCallbackGuard } from '../common/guards/payment-callback.guard';
+import { PortalScopeGuard } from '../common/guards/portal-scope.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { SchoolRecordAccessGuard } from '../common/guards/school-record-access.guard';
+import { EmailService } from '../common/services/email.service';
+import { RedisService } from '../common/services/redis.service';
+import { StorageService } from '../common/services/storage.service';
+import { EncryptionUtil } from '../common/utils/encryption.util';
 import { PrismaService } from '../database/prisma.service';
 import { TenantService } from '../database/tenant.service';
-import { JwtStrategy } from '../modules/auth/strategies/jwt.strategy';
-import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../common/guards/roles.guard';
-import { PortalScopeGuard } from '../common/guards/portal-scope.guard';
-import { SchoolRecordAccessGuard } from '../common/guards/school-record-access.guard';
-import { WorkspaceController } from '../modules/workspace/workspace.controller';
-import { WorkspaceService } from '../modules/workspace/workspace.service';
-import { AssignmentFilesController } from '../modules/workspace/assignment-files.controller';
-import { AssignmentFilesService } from '../modules/workspace/assignment-files.service';
-import { LibraryController } from '../modules/library/library.controller';
-import { LibraryService } from '../modules/library/library.service';
-import { schoolDay } from '../modules/library/library.service';
-import { MisService } from '../modules/workspace/mis.service';
-import { InstitutionsController } from '../modules/institutions/institutions.controller';
-import { InstitutionsService } from '../modules/institutions/institutions.service';
-import { CampusController } from '../modules/campus/campus.controller';
-import { CampusService } from '../modules/campus/campus.service';
-import { DirectoryImportService } from '../modules/campus/directory-import.service';
-import { Workbook } from 'exceljs';
-import { FeesController } from '../modules/fees/fees.controller';
-import { FeesService } from '../modules/fees/fees.service';
+import { ActivityFeedController } from '../modules/activity-feed/activity-feed.controller';
+import { ActivityFeedService } from '../modules/activity-feed/activity-feed.service';
 import { AttendanceController } from '../modules/attendance/attendance.controller';
 import { AttendanceService } from '../modules/attendance/attendance.service';
 import { QRAttendanceService } from '../modules/attendance/services/qr-attendance.service';
-import { RedisService } from '../common/services/redis.service';
-import { ExaminationsController } from '../modules/examinations/examinations.controller';
-import { ExaminationsService } from '../modules/examinations/examinations.service';
-import { TimetableService } from '../modules/timetable/timetable.service';
-import { TimetableController } from '../modules/timetable/timetable.controller';
-import { PaymentsGatewayService } from '../modules/payments-gateway/payments-gateway.service';
-import { SchoolPaymentAccountsService } from '../modules/payments-gateway/school-payment-accounts.service';
-import { EncryptionUtil } from '../common/utils/encryption.util';
-import { PaymentCallbackGuard } from '../common/guards/payment-callback.guard';
-import { PaymentsGatewayController } from '../modules/payments-gateway/payments-gateway.controller';
-import { StaffController } from '../modules/staff/staff.controller';
-import { StaffService } from '../modules/staff/staff.service';
-import { GuardiansController } from '../modules/guardians/guardians.controller';
-import { GuardiansService } from '../modules/guardians/guardians.service';
-import { StudentsController } from '../modules/students/students.controller';
-import { StudentsService } from '../modules/students/students.service';
-import { HomeworkService } from '../modules/homework/homework.service';
-import { HomeworkController } from '../modules/homework/homework.controller';
-import { ActivityFeedService } from '../modules/activity-feed/activity-feed.service';
-import { ActivityFeedController } from '../modules/activity-feed/activity-feed.controller';
-import { BehaviorService } from '../modules/behavior/behavior.service';
-import { BehaviorController } from '../modules/behavior/behavior.controller';
-import { ChatService } from '../modules/chat/chat.service';
-import { ChatController } from '../modules/chat/chat.controller';
-import { ParentEngagementNotificationsService } from '../modules/parent-engagement-notifications/parent-engagement-notifications.service';
-import { OperationsService } from '../modules/operations/operations.service';
-import { AcademicRolloverService } from '../modules/operations/academic-rollover.service';
-import { AcademicRolloverController } from '../modules/operations/academic-rollover.controller';
-import { AdmissionAccountsService } from '../modules/operations/admission-accounts.service';
 import { PasswordResetService } from '../modules/auth/services/password-reset.service';
-import { EmailService } from '../common/services/email.service';
-import { OperationsController } from '../modules/operations/operations.controller';
-import { StorageService } from '../common/services/storage.service';
-import { SavedTransportController } from '../modules/operations/transport.controller';
-import { SavedTransportService } from '../modules/operations/transport.service';
-import { CheckInController } from '../modules/operations/check-in.controller';
-import { CheckInService } from '../modules/operations/check-in.service';
+import { JwtStrategy } from '../modules/auth/strategies/jwt.strategy';
+import { BehaviorController } from '../modules/behavior/behavior.controller';
+import { BehaviorService } from '../modules/behavior/behavior.service';
 import { BookingsController } from '../modules/bookings/bookings.controller';
 import { BookingsService } from '../modules/bookings/bookings.service';
+import { CampusController } from '../modules/campus/campus.controller';
+import { CampusService } from '../modules/campus/campus.service';
+import { DirectoryImportService } from '../modules/campus/directory-import.service';
+import { ChatController } from '../modules/chat/chat.controller';
+import { ChatService } from '../modules/chat/chat.service';
+import { ExaminationsController } from '../modules/examinations/examinations.controller';
+import { ExaminationsService } from '../modules/examinations/examinations.service';
+import { FeesController } from '../modules/fees/fees.controller';
+import { FeesService } from '../modules/fees/fees.service';
+import { GuardiansController } from '../modules/guardians/guardians.controller';
+import { GuardiansService } from '../modules/guardians/guardians.service';
+import { HomeworkController } from '../modules/homework/homework.controller';
+import { HomeworkService } from '../modules/homework/homework.service';
+import { InstitutionsController } from '../modules/institutions/institutions.controller';
+import { InstitutionsService } from '../modules/institutions/institutions.service';
+import { LibraryController } from '../modules/library/library.controller';
+import { LibraryService , schoolDay } from '../modules/library/library.service';
+import { MediaService } from '../modules/media/media.service';
+import { AcademicRolloverController } from '../modules/operations/academic-rollover.controller';
+import { AcademicRolloverService } from '../modules/operations/academic-rollover.service';
+import { AdmissionAccountsService } from '../modules/operations/admission-accounts.service';
+import { CheckInController } from '../modules/operations/check-in.controller';
+import { CheckInService } from '../modules/operations/check-in.service';
+import { OperationsController } from '../modules/operations/operations.controller';
+import { OperationsService } from '../modules/operations/operations.service';
+import { SavedTransportController } from '../modules/operations/transport.controller';
+import { SavedTransportService } from '../modules/operations/transport.service';
+import { ParentEngagementNotificationsService } from '../modules/parent-engagement-notifications/parent-engagement-notifications.service';
 import { ParentPortalController } from '../modules/parent-portal/parent-portal.controller';
 import { ParentPortalService } from '../modules/parent-portal/parent-portal.service';
-import { MediaService } from '../modules/media/media.service';
+import { PaymentsGatewayController } from '../modules/payments-gateway/payments-gateway.controller';
+import { PaymentsGatewayService } from '../modules/payments-gateway/payments-gateway.service';
+import { SchoolPaymentAccountsService } from '../modules/payments-gateway/school-payment-accounts.service';
 import { PlatformController } from '../modules/platform/platform.controller';
 import { PlatformService } from '../modules/platform/platform.service';
+import { StaffController } from '../modules/staff/staff.controller';
+import { StaffService } from '../modules/staff/staff.service';
+import { StudentsController } from '../modules/students/students.controller';
+import { StudentsService } from '../modules/students/students.service';
+import { SubscriptionsScopeInterceptor } from '../modules/subscriptions/subscriptions-scope.interceptor';
 import { SubscriptionsController } from '../modules/subscriptions/subscriptions.controller';
 import { SubscriptionsService } from '../modules/subscriptions/subscriptions.service';
-import { SubscriptionsScopeInterceptor } from '../modules/subscriptions/subscriptions-scope.interceptor';
+import { TimetableController } from '../modules/timetable/timetable.controller';
+import { TimetableService } from '../modules/timetable/timetable.service';
+import { AssignmentFilesController } from '../modules/workspace/assignment-files.controller';
+import { AssignmentFilesService } from '../modules/workspace/assignment-files.service';
+import { MisService } from '../modules/workspace/mis.service';
+import { WorkspaceController } from '../modules/workspace/workspace.controller';
+import { WorkspaceService } from '../modules/workspace/workspace.service';
 
 @Controller()
 class SchoolBrowserSessionProbe {
@@ -1456,7 +1458,8 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
   it('restricts guardian directories to assigned classes and omits sensitive staff identity fields', async () => {
     const directory = await request('/guardians', teacher);
     expect(directory.status).toBe(200);
-    expect(directory.body.map((g: any) => g.id)).toEqual([guardian]);
+    const expected = await db.guardian.findMany({ where: { tenantId: tenant, studentLinks: { some: { student: { currentClassId: cls, deletedAt: null } } } }, select: { id: true } });
+    expect(directory.body.map((g: any) => g.id).sort()).toEqual(expected.map(g => g.id).sort());
     expect((await request('/guardians/' + otherGuardian, teacher)).status).toBe(404);
     const people = await request('/staff', teacher);
     expect(people.status).toBe(200);
@@ -1654,9 +1657,15 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     // The new enrollment from the previous test still belongs to this family;
     // revoke its link too before checking that stored channel membership grants nothing.
     const links = await db.guardianStudentLink.findMany({ where: { guardianId: guardian }, select: { studentId: true } });
-    for (const link of links) await db.student.update({ where: { id: link.studentId }, data: { currentClassId: otherClass } });
-    expect((await request('/chat/channels/' + channelId + '/messages', parent)).status).toBe(403);
-    expect((await request('/chat/channels', parent)).body.some((c: any) => c.id === channelId)).toBe(false);
+    const placements = await db.student.findMany({ where: { id: { in: links.map(link => link.studentId) } }, select: { id: true, currentClassId: true } });
+    // Restore shared fixtures even when a revocation assertion fails.
+    try {
+      for (const link of links) await db.student.update({ where: { id: link.studentId }, data: { currentClassId: otherClass } });
+      expect((await request('/chat/channels/' + channelId + '/messages', parent)).status).toBe(403);
+      expect((await request('/chat/channels', parent)).body.some((c: any) => c.id === channelId)).toBe(false);
+    } finally {
+      for (const placement of placements) await db.student.update({ where: { id: placement.id }, data: { currentClassId: placement.id === child ? cls : placement.currentClassId } });
+    }
   });
 
   it('preserves teacher access after a partial staff edit',async()=>{
@@ -1796,7 +1805,7 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     expect((await request('/library/policy',principal,'POST',policy)).status).toBe(201);
     expect((await request('/library/policy',studentUser,'POST',policy)).status).toBe(403);
     const title=await request('/workspace/books',principal,'POST',{data:{title:'Barcode library test',quantity:1}});expect(title.status).toBe(201);
-    let overview=(await request('/library/overview')).body;
+    const overview=(await request('/library/overview')).body;
     const book=overview.books.find((b:any)=>b.id===title.body.id),copy=book.copies[0];
     expect(book.copies).toHaveLength(1);expect(copy.accessionNumber).toBeTruthy();expect(copy.barcode).toBeTruthy();
     expect((await request('/library/copies/'+copy.id,principal,'PATCH',{bookId:book.id,accessionNumber:'ACC-'+id(),barcode:'SCAN-'+copy.id})).status).toBe(200);
@@ -2035,7 +2044,10 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     const messBill = await db.campusRecord.findFirstOrThrow({ where: { tenantId: tenant, code: 'UI-MESSBILL001' } });
     expect(messBill.data).toMatchObject({ amount: 3100, paidAmount: 3100 });
     expect(await db.campusRecord.count({ where: { tenantId: tenant, parentId: messBill.id, kind: 'receipts' } })).toBe(2);
-    expect(await db.financeJournal.count({ where: { tenantId: tenant, source: 'CAMPUS_RECEIPT' } })).toBe(3);
+    const donation = await db.campusRecord.findFirstOrThrow({ where: { tenantId: tenant, code: 'UI-DONATION001' } });
+    const browserReceipts = await db.campusRecord.findMany({ where: { tenantId: tenant, kind: 'receipts', parentId: { in: [messBill.id, donation.id] } } });
+    expect(browserReceipts).toHaveLength(3);
+    expect(await db.financeJournal.count({ where: { tenantId: tenant, source: 'CAMPUS_RECEIPT', sourceId: { in: browserReceipts.map(receipt => receipt.id) } } })).toBe(3);
   }, 600000);
 
   it('persists private notebook uploads through student submission, teacher review and published feedback', async () => {
