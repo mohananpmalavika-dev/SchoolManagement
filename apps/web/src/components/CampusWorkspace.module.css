@@ -1,0 +1,43 @@
+.workspace,
+.workspace :global(.content-stack) {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workspace :global(.form-grid) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.workspace :global(.table-scroll),
+.workspace :global(.field) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.workspace :global(.table-scroll) {
+  overflow-x: auto;
+}
+
+.workspace :global(.panel) > :global(.content-stack) {
+  padding: 24px;
+}
+
+.workspace :is(p, dt, dd, h1, h2, h3, label) {
+  overflow-wrap: anywhere;
+}
+
+.workspace :global(.ui-button) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .workspace :global(.panel) > :global(.content-stack) {
+    padding: 18px;
+  }
+
+  .workspace :global(.form-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

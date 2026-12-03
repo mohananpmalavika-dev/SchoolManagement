@@ -58,6 +58,18 @@ for (const [portal, role, path, expected] of [
   ...['whatsapp', 'smart-attendance', 'compliance', 'substitution'].map(page => ['parent', 'PARENT', '/dashboard/' + page, false]),
   ['school', 'UNKNOWN', '/account', false],
   ['school', 'ACCOUNTANT', '/school/fees/unknown', false],
+  ['school', 'PRINCIPAL', '/school/imports', true],
+  ['school', 'ACCOUNTANT', '/school/imports', false],
+  ['school', 'RECEPTIONIST', '/school/visitors', true],
+  ['school', 'RECEPTIONIST', '/school/health', false],
+  ['school', 'ACCOUNTANT', '/school/procurement', true],
+  ['school', 'ACCOUNTANT', '/school/mess', true],
+  ['school', 'ACCOUNTANT', '/school/alumni', false],
+  ['teacher', 'TEACHER', '/teacher/health', false],
+  ['student', 'STUDENT', '/student/mess', true],
+  ['parent', 'PARENT', '/dashboard/health', true],
+  ['parent', 'PARENT', '/dashboard/visitors', true],
+  ['parent', 'PARENT', '/school/alumni', false],
 ]) {
   assert.equal(canAccessWorkspacePage(portal, role, path), expected, `${role}: ${path}`);
   checks++;

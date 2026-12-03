@@ -249,6 +249,7 @@ describe('Reviewed university regulations, transfers and academic document regis
     const session = (start: string, end: string) => active('sessions', { offeringId: offering.id, sessionType: 'LESSON', startsAt: start, endsAt: end, room: 'Room A' });
     const first = await session('2025-01-01T10:00:00Z', '2025-01-01T11:00:00Z');
     const second = await session('2025-01-01T12:00:00Z', '2025-01-01T13:00:00Z');
+    await session('2024-12-31T10:00:00Z', '2024-12-31T11:00:00Z'); // Before this student's saved registration.
     await active('session-attendance', { studentId: 'student-a', offeringId: offering.id, sessionId: first.id, attendance: 'PRESENT' });
     const training = await active('internships', { studentId: 'student-a', batchId: batch.id, organisation: 'Training host', supervisor: 'Supervisor', startDate: '2025-01-01', endDate: '2025-01-02', requiredHours: 20, completedHours: 20 });
     await service.action(manager, training.kind, training.id, 'complete', training.version);
@@ -259,6 +260,9 @@ describe('Reviewed university regulations, transfers and academic document regis
     expect(missing.checks.filter(row => !row.passed).map(row => row.label)).toEqual(['Recorded session attendance']);
     await active('session-attendance', { studentId: 'student-a', offeringId: offering.id, sessionId: second.id, attendance: 'EXCUSED' });
     expect((await service.academicEligibility(manager, 'student-a', batch.id)).eligible).toBe(true);
+    const boundary = structuredClone(db.tables.institutionRecord);
+    boundary.find((row: any) => row.id === project.id).updatedAt = '2025-01-02T18:30:01Z';
+    expect(academicProgress(boundary, batch.id, boundary.find((row: any) => row.kind === 'academic-regulations'), '2025-01-02').checks.find(row => row.label === 'Accepted completed project')?.passed).toBe(false);
   });
   it('issues an immutable numbered document, rejects duplicate degrees and exposes only linked records', async () => {
     await reviewed(); await result(); const approved = await active('credit-transfers', transfer());

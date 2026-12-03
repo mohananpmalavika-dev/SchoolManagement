@@ -12,10 +12,21 @@ if (!['127.0.0.1', 'localhost', '[::1]'].includes(web.hostname))
   );
 try {
   const response = await fetch(new URL('/login', web), { signal: AbortSignal.timeout(15000), redirect: 'error' });
-  await response.body?.cancel();
   if (!response.ok) throw new Error();
+  const html = await response.text();
+  // A standalone server can return HTML while all browser bundles are absent.
+  // Check one script and stylesheet before starting database-backed scenarios.
+  const assets = [...html.matchAll(/(?:src|href)="([^" ]*\/_next\/static\/[^" ]+)"/g)]
+    .map(match => new URL(match[1].replaceAll('&amp;', '&'), web));
+  for (const extension of ['.js', '.css']) {
+    const asset = assets.find(url => url.origin === web.origin && url.pathname.endsWith(extension));
+    if (!asset) throw new Error('Missing ' + extension + ' asset');
+    const bundle = await fetch(asset, { signal: AbortSignal.timeout(15000), redirect: 'error' });
+    await bundle.body?.cancel();
+    if (!bundle.ok || !(bundle.headers.get('content-type') || '').includes(extension === '.js' ? 'javascript' : 'text/css')) throw new Error('Unavailable ' + extension + ' asset');
+  }
 } catch {
-  throw new Error('Start the local Next web server with API_URL=http://127.0.0.1:15439 before running test:e2e. See tests/e2e/README.md.');
+  throw new Error('Start the local Next web server with API_URL=http://127.0.0.1:15439 before running test:e2e. For standalone builds, copy public/static assets before starting the server. See tests/e2e/README.md.');
 }
 const child = spawn(
   process.execPath,

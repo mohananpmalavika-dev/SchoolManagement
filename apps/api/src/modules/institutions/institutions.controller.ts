@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Request } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Patch, Post, Query, Request } from '@nestjs/common';
 import { IsObject, IsInt, Min, IsString, IsOptional, MaxLength } from 'class-validator';
 import { PortalScope } from '../../common/decorators/portal-scope.decorator';
 import { InstitutionsService } from './institutions.service';
@@ -39,10 +39,10 @@ export class InstitutionsController {
   @Get('personal') personal(@Request() req: any, @Query('studentId') studentId?: string) {
     return this.service.personal(req.user, studentId);
   }
-  @Get('eligibility') eligibility(@Request() req: any, @Query('studentId') studentId: string, @Query('batchId') batchId: string, @Query('completedOn') completedOn?: string) {
+  @Get('eligibility') @Header('Cache-Control', 'private, no-store') eligibility(@Request() req: any, @Query('studentId') studentId: string, @Query('batchId') batchId: string, @Query('completedOn') completedOn?: string) {
     return this.service.academicEligibility(req.user, studentId, batchId, completedOn);
   }
-  @Get('credentials/:id') credential(@Request() req: any, @Param('id') id: string) {
+  @Get('credentials/:id') @Header('Cache-Control', 'private, no-store') credential(@Request() req: any, @Param('id') id: string) {
     return this.service.credential(req.user, id);
   }
   @Post('apply') apply(@Request() req: any, @Body() body: PlacementApplication) {

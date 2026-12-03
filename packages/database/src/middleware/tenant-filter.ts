@@ -4,6 +4,7 @@ const compoundSelectors = new Map(Prisma.dmmf.datamodel.models.map(model => [mod
   ...(model.primaryKey ? [{ name: model.primaryKey.name || model.primaryKey.fields.join('_'), fields: model.primaryKey.fields }] : []),
 ]]));
 const directModels = new Set([
+  'CampusRecord', 'DirectoryImportBatch',
   'BookCopy', 'LibraryPolicy', 'LibraryReservation', 'LibraryFinePayment',
   'InstitutionProfile', 'InstitutionRecord',
   'GovernmentPortalMapping',

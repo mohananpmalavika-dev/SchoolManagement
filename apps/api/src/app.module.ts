@@ -55,6 +55,7 @@ import { CertificatesModule } from './modules/certificates/certificates.module';
 import { PreschoolModule } from './modules/preschool/preschool.module';
 import { PushModule } from './modules/push/push.module';
 import { InstitutionsModule } from './modules/institutions/institutions.module';
+import { CampusModule } from './modules/campus/campus.module';
 
 @Module({
   imports: [
@@ -107,6 +108,7 @@ import { InstitutionsModule } from './modules/institutions/institutions.module';
     PreschoolModule,
     PushModule,
     InstitutionsModule,
+    CampusModule,
     PlatformModule,
     StudentsModule,
     GuardiansModule,

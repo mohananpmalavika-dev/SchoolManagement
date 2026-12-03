@@ -29,3 +29,4 @@ export * from './finance';
 export * from './compliance-engine';
 export * from './portfolio';
 export * from './institution';
+export * from './campus';

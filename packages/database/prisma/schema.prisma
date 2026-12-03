@@ -16,6 +16,8 @@ datasource db {
 // ===================================
 
 model Tenant {
+  campusRecords CampusRecord[]
+  importBatches DirectoryImportBatch[]
   institutionProfile InstitutionProfile?
   institutionRecords InstitutionRecord[]
   portalMappings GovernmentPortalMapping[]
@@ -488,6 +490,7 @@ enum UserRole {
 // ===================================
 
 model Student {
+  campusRecords CampusRecord[]
   institutionRecords InstitutionRecord[]
   @@unique([id, tenantId])
   preschoolDays         PreschoolDayRecord[]
@@ -577,6 +580,53 @@ model Student {
 
 // Institution extensions reuse the existing tenant and student identities.
 // Validated record definitions live in @krypton/types; version guards all updates.
+model DirectoryImportBatch {
+  id String @id @default(uuid())
+  tenantId String
+  kind String
+  filename String
+  duplicateMode String
+  status String @default("PREVIEW")
+  version Int @default(1)
+  rows Json
+  summary Json
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  @@index([tenantId, createdAt])
+  @@map("directory_import_batches")
+}
+
+// Campus services have explicit state machines and validated definitions in @krypton/types.
+model CampusRecord {
+  id String @id @default(uuid())
+  tenantId String
+  kind String
+  code String
+  name String
+  status String @default("DRAFT")
+  version Int @default(1)
+  studentId String?
+  parentId String?
+  dedupeKey String?
+  data Json
+  createdBy String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  student Student? @relation(fields: [studentId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  parent CampusRecord? @relation("CampusChildren", fields: [parentId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  children CampusRecord[] @relation("CampusChildren")
+  @@unique([id, tenantId])
+  @@unique([tenantId, kind, code])
+  @@unique([tenantId, kind, dedupeKey])
+  @@index([tenantId, kind, status])
+  @@index([tenantId, studentId])
+  @@index([tenantId, parentId])
+  @@map("campus_records")
+}
+
 model InstitutionProfile {
   tenantId String @id
   types String[] @default(["SCHOOL"])

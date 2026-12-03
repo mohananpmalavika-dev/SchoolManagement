@@ -65,7 +65,14 @@ export class InstitutionsService {
   }
   private async transaction<T>(operation: (tx: any) => Promise<T>): Promise<T> {
     try {
-      return await this.db.$transaction(operation, { isolationLevel: 'Serializable' });
+      // Academic saves validate several linked records and write an audit entry.
+      // Keep the transaction bounded without the five-second Prisma default
+      // expiring a valid save on a busy database.
+      return await this.db.$transaction(operation, {
+        isolationLevel: 'Serializable',
+        timeout: 30000,
+        maxWait: 10000,
+      });
     } catch (error: any) {
       if (error.code === 'P2002')
         throw new ConflictException(

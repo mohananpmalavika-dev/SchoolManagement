@@ -269,9 +269,9 @@ try {
   await page.getByRole('status').filter({ hasText: 'Institution settings saved.' }).waitFor();
   assert.equal(profile.types.length, 6);
   assert(profile.gradingConfirmed);
-  assert.equal(await page.getByLabel('Facility', { exact: true }).locator('option').count(), 25);
+  assert.equal(await page.getByLabel('Facility', { exact: true }).locator('option').count(), 28);
   checks.push(
-    'All six institution types enable their 25 facilities within the connected school flow; grading settings save with a version'
+    'All six institution types enable their 28 facilities within the connected school flow; grading settings save with a version'
   );
   await create('departments', {});
   await create('programmes', {

@@ -286,7 +286,7 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
         params: {
           search: choiceSearch[field.key] || '',
           offeringId:
-            field.key === 'studentId' && kind !== 'registrations'
+            field.key === 'studentId' && !['registrations', 'credit-transfers'].includes(kind)
               ? values.offeringId || undefined
               : undefined,
         },
@@ -1067,9 +1067,9 @@ function InstitutionPersonal({
                 <tbody>
                   {row.courses.map((course: any) => (
                     <tr key={course.resultId}>
-                      <td>{course.courseName}</td>
-                      <td>{course.attempt}</td>
-                      <td>{course.percentage}%</td>
+                      <td>{course.courseName}{course.source === 'TRANSFER' && <p className="muted text-sm">Transferred · {course.sourceInstitution}</p>}</td>
+                      <td>{course.attempt ?? '—'}</td>
+                      <td>{course.percentage == null ? '—' : course.percentage + '%'}</td>
                       <td>{course.grade}</td>
                       <td>
                         {course.earnedCredits} / {course.credits}

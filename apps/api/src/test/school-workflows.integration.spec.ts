@@ -28,6 +28,10 @@ import { schoolDay } from '../modules/library/library.service';
 import { MisService } from '../modules/workspace/mis.service';
 import { InstitutionsController } from '../modules/institutions/institutions.controller';
 import { InstitutionsService } from '../modules/institutions/institutions.service';
+import { CampusController } from '../modules/campus/campus.controller';
+import { CampusService } from '../modules/campus/campus.service';
+import { DirectoryImportService } from '../modules/campus/directory-import.service';
+import { Workbook } from 'exceljs';
 import { FeesController } from '../modules/fees/fees.controller';
 import { FeesService } from '../modules/fees/fees.service';
 import { AttendanceController } from '../modules/attendance/attendance.controller';
@@ -106,6 +110,8 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     term = id(),
     subject = id();
   const principal = id(),
+    campusApprover = id(),
+    receptionist = id(),
     librarian = id(),
     platformAdmin = id(),
     teacher = id(),
@@ -199,6 +205,8 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     await db.user.createMany({
       data: [
         [principal, 'PRINCIPAL'],
+        [campusApprover, 'SCHOOL_ADMIN'],
+        [receptionist, 'RECEPTIONIST'],
         [librarian, 'LIBRARIAN'],
         [platformAdmin, 'SUPER_ADMIN'],
         [teacher, 'TEACHER'],
@@ -370,6 +378,7 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
         LibraryController,
         WorkspaceController,
         InstitutionsController,
+        CampusController,
         FeesController,
         AttendanceController,
         ExaminationsController,
@@ -419,6 +428,8 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
         LibraryService,
         MisService,
         InstitutionsService,
+        CampusService,
+        DirectoryImportService,
         SavedTransportService,
         CheckInService,
         BookingsService,
@@ -448,7 +459,7 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
         StudentsService,
       ],
     }).compile();
-    app = module.createNestApplication({ logger: false, rawBody: true });
+    app = module.createNestApplication({ logger: process.env.SCHOOL_TEST_LOG_ERRORS === 'true' ? ['error'] : false, rawBody: true });
     app.use((_req: any, _res: any, next: () => void) => tenants.run(next));
     app.useGlobalGuards(
       new JwtAuthGuard(module.get(Reflector)),
@@ -476,6 +487,8 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
         // an explicitly selected disposable database; retain its source fixtures.
         if (await db.financeJournal.count({ where: { tenantId: { in: [tenant, foreignTenant] } } })) return;
         for (const model of [
+          'campusRecord',
+          'directoryImportBatch',
           'institutionRecord',
           'institutionProfile',
           'issuedCertificate',
@@ -523,6 +536,196 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     }
   });
 
+  const campusDraft = async (kind: string, data: any, user = principal, code?: string) => {
+    const response = await request('/campus/records/' + kind, user, 'POST', { name: 'Campus test ' + kind, ...(code ? { code } : {}), data });
+    expect(response).toMatchObject({ status: 201 }); return response.body;
+  };
+  const campusAction = async (row: any, action: string, data: any = {}, user = principal, key?: string) => {
+    const response = await request(`/campus/records/${row.kind}/${row.id}/${action}`, user, 'POST', { version: row.version, data, ...(key ? { idempotencyKey: key } : {}) });
+    expect(response).toMatchObject({ status: 201 }); return response.body;
+  };
+  const uploadDirectory = async (kind: string, filename: string, bytes: Buffer, duplicateMode = 'ERROR', user = principal) => {
+    const form = new FormData(); form.set('duplicateMode', duplicateMode); form.set('file', new Blob([bytes as any]), filename);
+    const response = await fetch(base + '/campus/imports/' + kind + '/preview', { method: 'POST', headers: { Authorization: 'Bearer ' + jwt.sign({ sub: user, ver: 0, type: 'access' }, { expiresIn: '5m' }) }, body: form });
+    return { status: response.status, body: await response.json() };
+  };
+  it('campus imports preserve preview validation, duplicate decisions, linked guardians and enrollment through CSV and XLSX', async () => {
+    const number = 'CI' + id().replace(/-/g, '').slice(0, 12).toUpperCase();
+    const header = 'admissionNumber,firstName,lastName,dateOfBirth,gender,admissionDate,className,guardianPhone,guardianFirstName,guardianLastName,relationship';
+    const valid = [number, 'Nora', 'Thomas', '2018-01-01', 'FEMALE', '2026-01-01', cls, '9876500011', 'Anna', 'Thomas', 'MOTHER'].join(',');
+    const invalid = await uploadDirectory('students', 'invalid.csv', Buffer.from(header + '\n' + valid + '\nBAD,Bad,Row,2026-02-30,FEMALE,2026-01-01,,,,,'));
+    expect(invalid).toMatchObject({ status: 201, body: { status: 'PREVIEW', summary: { ready: 1, errors: 1 } } });
+    const blocked = await request(`/campus/imports/${invalid.body.id}/commit`, principal, 'POST', { version: invalid.body.version });
+    expect(blocked.body.status).toBe('PREVIEW'); expect(await db.student.count({ where: { tenantId: tenant, admissionNumber: number } })).toBe(0);
+    const preview = await uploadDirectory('students', 'students.csv', Buffer.from(header + '\n' + valid + '\n' + valid), 'SKIP');
+    expect(preview).toMatchObject({ status: 201, body: { summary: { ready: 1, skipped: 1, errors: 0 } } });
+    const committed = await request(`/campus/imports/${preview.body.id}/commit`, principal, 'POST', { version: preview.body.version });
+    expect(committed).toMatchObject({ status: 201, body: { status: 'COMMITTED', summary: { imported: 1, skipped: 1 } } });
+    const saved = await db.student.findFirstOrThrow({ where: { tenantId: tenant, admissionNumber: number }, include: { guardianLinks: { include: { guardian: true } }, enrollments: true } });
+    expect(saved.currentClassId).toBe(cls); expect(saved.enrollments).toHaveLength(1); expect(saved.guardianLinks[0].guardian.phone).toBe('+919876500011');
+    expect((await request(`/campus/imports/${preview.body.id}/commit`, principal, 'POST', { version: preview.body.version })).status).toBe(409);
+    expect((await request('/campus/imports/' + preview.body.id, outsider)).status).toBe(404);
+    expect((await request('/campus/imports/' + preview.body.id, parent)).status).toBe(403);
+    const report = await fetch(base + '/campus/imports/' + preview.body.id + '/report', { headers: { Authorization: 'Bearer ' + jwt.sign({ sub: principal, ver: 0, type: 'access' }, { expiresIn: '5m' }) } });
+    expect(report.headers.get('content-type')).toContain('text/csv'); expect(await report.text()).toContain('IMPORTED');
+    const book = new Workbook(), sheet = book.addWorksheet('Staff'); const staffNumber = 'CS' + id().replace(/-/g, '').slice(0, 20).toUpperCase();
+    sheet.addRow(['staffNumber', 'firstName', 'lastName', 'gender', 'email', 'phone', 'department', 'position', 'employmentType', 'hireDate', 'isTeacher']);
+    sheet.addRow([staffNumber, 'Ravi', 'Kumar', 'MALE', staffNumber + '@example.test', '9876500022', 'TEACHING', 'Teacher', 'PERMANENT', new Date('2026-01-01'), true]);
+    const staffPreview = await uploadDirectory('staff', 'staff.xlsx', Buffer.from(await book.xlsx.writeBuffer()));
+    expect(staffPreview).toMatchObject({ status: 201, body: { summary: { ready: 1, errors: 0 } } });
+    expect((await request(`/campus/imports/${staffPreview.body.id}/commit`, principal, 'POST', { version: staffPreview.body.version })).body.status).toBe('COMMITTED');
+    expect(await db.staff.count({ where: { tenantId: tenant, staffNumber } })).toBe(1);
+    const guardianPreview = await uploadDirectory('guardians', 'guardian.csv', Buffer.from('firstName,lastName,phone,studentAdmissionNumber,relationship\nMary,Thomas,9876500033,' + number + ',GUARDIAN'));
+    expect(guardianPreview).toMatchObject({ status: 201, body: { summary: { errors: 0, ready: 1 } } });
+    await request(`/campus/imports/${guardianPreview.body.id}/commit`, principal, 'POST', { version: guardianPreview.body.version });
+    expect(await db.guardianStudentLink.count({ where: { studentId: saved.id } })).toBe(2);
+  });
+  it('campus visitor entry and student gate passes enforce approval, pickup authority, dates and single use', async () => {
+    const today = schoolDay();
+    const familyStudents = await request('/campus/choices/gate-passes/students', parent);
+    expect(familyStudents.status).toBe(200);
+    expect(familyStudents.body.map((row: any) => row.id)).toEqual([child]);
+    expect((await request('/campus/choices/gate-passes/guardians?studentId=' + child, otherParent)).status).toBe(403);
+    const visit = await campusDraft('visitors', { visitorName: 'Visitor Test', phone: '9876500044', hostStaffId: staff, visitOn: today, purpose: 'Office appointment' }, receptionist);
+    expect((await request(`/campus/records/visitors/${visit.id}/enter`, receptionist, 'POST', { version: visit.version, data: {} })).status).toBe(409);
+    expect((await request(`/campus/records/visitors/${visit.id}/approve`, receptionist, 'POST', { version: visit.version, data: {} })).status).toBe(403);
+    const approved = await campusAction(visit, 'approve'), entered = await campusAction(approved, 'enter', {}, receptionist), exited = await campusAction(entered, 'exit', {}, receptionist);
+    expect(exited.status).toBe('COMPLETED'); expect(exited.data.enteredAt).toBeTruthy(); expect(exited.data.exitedAt).toBeTruthy();
+    expect((await request('/campus/records/visitors', parent)).status).toBe(403);
+    const pass = await campusDraft('gate-passes', { studentId: child, guardianId: guardian, visitOn: today, purpose: 'Early appointment', consentReference: 'CALL-001' }, parent);
+    const approvedPass = await campusAction(pass, 'approve');
+    await db.guardianStudentLink.update({ where: { guardianId_studentId: { guardianId: guardian, studentId: child } }, data: { canPickup: false } });
+    try { expect((await request(`/campus/records/gate-passes/${pass.id}/release`, receptionist, 'POST', { version: approvedPass.version, data: { identityLast4: '1234', verificationReference: 'CHECK-1' } })).status).toBe(400); }
+    finally { await db.guardianStudentLink.update({ where: { guardianId_studentId: { guardianId: guardian, studentId: child } }, data: { canPickup: true } }); }
+    const care = await db.preschoolDayRecord.create({ data: { tenantId: tenant, studentId: child, date: new Date(today), checkInAt: new Date(Date.now() - 60000) } });
+    expect((await request(`/campus/records/gate-passes/${pass.id}/release`, receptionist, 'POST', { version: approvedPass.version, data: { identityLast4: '1234', verificationReference: 'CHECK-1' } })).status).toBe(400);
+    await db.preschoolDayRecord.update({ where: { id: care.id }, data: { checkOutAt: new Date(), pickupGuardianId: guardian, pickupVerificationMethod: 'OTP' } });
+    const released = await campusAction(approvedPass, 'release', { identityLast4: '1234', verificationReference: 'CHECK-1' }, receptionist);
+    expect(released.data.preschoolCheckoutId).toBe(care.id);
+    await db.preschoolDayRecord.delete({ where: { id: care.id } });
+    expect(released.status).toBe('OUT');
+    expect((await request(`/campus/records/gate-passes/${pass.id}/release`, receptionist, 'POST', { version: approvedPass.version, data: { identityLast4: '1234', verificationReference: 'CHECK-1' } })).status).toBe(409);
+    expect((await request('/campus/records/gate-passes/' + pass.id, otherParent)).status).toBe(404);
+    expect((await request('/campus/records/gate-passes/' + pass.id, parent)).status).toBe(200);
+    expect((await campusAction(released, 'returned', {}, receptionist)).status).toBe('COMPLETED');
+  });
+  it('campus health records preserve medication authority, vaccination evidence and incident follow-up with family isolation', async () => {
+    const visit = await campusAction(await campusDraft('clinic-visits', { studentId: child, occurredAt: new Date(Date.now() - 60000).toISOString(), complaint: 'Recorded complaint', clinician: 'Attending professional', observations: 'Recorded observation' }), 'open');
+    expect((await request('/campus/choices/medicines/clinic-visits', otherParent)).status).toBe(403);
+    expect((await request('/campus/choices/medicines/clinic-visits', studentUser)).status).toBe(403);
+    expect((await request('/campus/choices/medicines/clinic-visits?studentId=' + child, principal)).body).toEqual(expect.arrayContaining([expect.objectContaining({ id: visit.id })]));
+    const medication = await campusDraft('medicines', { studentId: child, visitId: visit.id, medicine: 'Recorded prescribed medicine', dose: 'As recorded on prescription', route: 'As prescribed', prescriptionReference: 'RX-001', consentReference: 'CONSENT-001', administeredAt: new Date(Date.now() - 1000).toISOString(), administeredBy: 'Attending professional' });
+    expect((await request('/campus/records/medicines/' + medication.id, parent)).status).toBe(404);
+    const administered = await campusAction(medication, 'administer');
+    const { labels: _labels, history: _history, ...medicineFields } = medication.data;
+    expect((await request(`/campus/records/medicines/${medication.id}`, principal, 'PATCH', { name: 'Changed', version: administered.version, data: medicineFields })).status).toBe(409);
+    expect((await request('/campus/records/medicines/' + medication.id, parent)).status).toBe(200);
+    expect((await request('/campus/records/medicines/' + medication.id, otherParent)).status).toBe(404);
+    expect((await request('/campus/records/clinic-visits', receptionist)).status).toBe(403);
+    await campusAction(visit, 'close', { disposition: 'RETURNED_TO_CLASS', outcome: 'Visit outcome recorded', guardianNotification: 'Phone contact recorded' });
+    const vaccine = await campusAction(await campusDraft('vaccinations', { studentId: child, vaccine: 'Documented vaccine', dose: 'Series record 1', administeredOn: '2026-01-01', provider: 'Recorded healthcare provider', evidenceReference: 'CARD-001', nextDueOn: '2027-01-01' }), 'verify');
+    expect(vaccine.status).toBe('COMPLETED');
+    const incident = await campusAction(await campusDraft('health-incidents', { studentId: child, occurredAt: new Date(Date.now() - 1000).toISOString(), severity: 'MINOR', description: 'Recorded school incident', responsiblePerson: 'School administrator', followUpOn: schoolDay(), guardianNotification: 'Guardian contacted' }), 'open');
+    const followup = await campusAction(incident, 'followup', { followUpNotes: 'Guardian follow-up recorded' });
+    const resolved = await campusAction(followup, 'resolve', { resolution: 'Follow-up completed and recorded' });
+    expect(resolved.data.history.map((r: any) => r.action)).toEqual(['open', 'followup', 'resolve']);
+    expect((await request('/campus/records/health-incidents?studentId=' + child, otherParent)).status).toBe(403);
+  });
+  it('campus procurement requires independent approval and commits partial goods receipts with stock exactly once', async () => {
+    const item = await db.inventoryItem.create({ data: { tenantId: tenant, name: 'Procurement test item', quantity: 0 } });
+    const draft = await campusDraft('purchases', { inventoryItemId: item.id, quantity: 5, unitPrice: 1550, supplier: 'Saved supplier', supplierReference: 'QUOTE-1', purpose: 'School stock', requiredOn: schoolDay() });
+    const submitted = await campusAction(draft, 'submit');
+    expect((await request(`/campus/records/purchases/${draft.id}/approve`, principal, 'POST', { version: submitted.version, data: {} })).status).toBe(403);
+    const approved = await campusAction(submitted, 'approve', {}, campusApprover), ordered = await campusAction(approved, 'order', { orderReference: 'PO-' + id() }, campusApprover);
+    const key = id(), body = { version: ordered.version, data: { receivedQuantity: 2, deliveryReference: 'DEL-1' }, idempotencyKey: key };
+    expect((await request(`/campus/records/purchases/${draft.id}/receive`, principal, 'POST', body)).status).toBe(201);
+    expect((await request(`/campus/records/purchases/${draft.id}/receive`, principal, 'POST', body)).status).toBe(201);
+    expect((await db.inventoryItem.findUniqueOrThrow({ where: { id: item.id } })).quantity).toBe(2);
+    const partial = await db.campusRecord.findUniqueOrThrow({ where: { id: draft.id } });
+    expect(partial.status).toBe('PART_RECEIVED');
+    expect((await request(`/campus/records/purchases/${draft.id}/receive`, principal, 'POST', { version: partial.version, data: { receivedQuantity: 4, deliveryReference: 'DEL-2' }, idempotencyKey: id() })).status).toBe(400);
+    const final = await campusAction(partial, 'receive', { receivedQuantity: 3, deliveryReference: 'DEL-2' }, principal, id());
+    expect(final.status).toBe('COMPLETED'); expect(final.data.orderTotal).toBe(7750);
+    expect((await db.inventoryItem.findUniqueOrThrow({ where: { id: item.id } })).quantity).toBe(5);
+    expect(await db.campusRecord.count({ where: { parentId: draft.id, kind: 'goods-receipts' } })).toBe(2);
+    expect((await request('/campus/records/purchases/' + draft.id, outsider)).status).toBe(404);
+  });
+  it('campus alumni consent, reunion capacity and confirmed donation receipts persist with balanced finance entries', async () => {
+    const graduate = await db.student.create({ data: { tenantId: tenant, admissionNumber: id(), firstName: 'Alumni', lastName: 'Graduate', gender: 'OTHER', dateOfBirth: new Date('2000-01-01'), admissionDate: new Date('2020-01-01'), status: 'GRADUATED', graduationDate: new Date('2025-01-01') } });
+    const alumni = await campusAction(await campusDraft('alumni', { studentId: graduate.id, graduationYear: 2025, email: 'alumni@example.test', phone: '9876500055', occupation: 'Recorded occupation', contactConsent: 'YES', consentReference: 'ALUMNI-CONSENT' }), 'activate');
+    const event = await campusAction(await campusDraft('alumni-events', { eventOn: schoolDay(), venue: 'School auditorium', description: 'Annual reunion', capacity: 1 }), 'open');
+    const engagement = await campusAction(await campusDraft('alumni-engagement', { alumniId: alumni.id, eventId: event.id, engagementType: 'REUNION', activityOn: schoolDay(), notes: 'Registration received' }), 'register');
+    expect((await campusAction(engagement, 'attend')).status).toBe('COMPLETED');
+    const donation = await campusDraft('donations', { alumniId: alumni.id, purpose: 'Library fund', amount: 12345, paymentMethod: 'BANK_TRANSFER', paymentReference: 'ALUMNI-' + id() });
+    const key = id(), paid = await campusAction(donation, 'collect', {}, principal, key);
+    expect(paid.status).toBe('COMPLETED'); expect(paid.data.paidAmount).toBe(12345);
+    const journal = await db.financeJournal.findFirstOrThrow({ where: { tenantId: tenant, source: 'CAMPUS_RECEIPT', reference: paid.data.lastReceiptNumber }, include: { lines: true } });
+    expect(journal.lines.reduce((sum: number, line: any) => sum + line.debit - line.credit, 0)).toBe(0);
+    expect((await request('/campus/records/donations/' + donation.id, parent)).status).toBe(403);
+    const withdrawn = await campusAction(alumni, 'withdraw', { reason: 'Contact consent withdrawn by alumni' });
+    expect(withdrawn.data.contactConsent).toBe('NO');
+    expect((await request('/campus/records/alumni-engagement', principal, 'POST', { name: 'New contact', data: { alumniId: alumni.id, engagementType: 'CONTACT', activityOn: schoolDay(), notes: 'Contact attempt' } })).status).toBe(400);
+  });
+  it('campus mess attendance produces immutable consumption bills and idempotent partial collections without rebilling meals', async () => {
+    const plan = await campusAction(await campusDraft('meal-plans', { mealSlot: 'LUNCH', unitPrice: 1550, startsOn: '2026-01-01', endsOn: '2027-12-31', menu: 'Saved lunch plan' }), 'activate');
+    expect((await request('/campus/choices/meal-enrolments/meal-plans?studentId=' + child)).body.some((row: any) => row.id === plan.id)).toBe(true);
+    const enrolment = await campusAction(await campusDraft('meal-enrolments', { studentId: child, planId: plan.id, startsOn: '2026-01-01', endsOn: '2027-12-31' }), 'activate');
+    const mealData = { studentId: child, enrolmentId: enrolment.id, servedOn: schoolDay(), attendance: 'PRESENT', servings: 2 };
+    const meal = await campusAction(await campusDraft('meal-consumption', mealData), 'confirm');
+    expect(meal.data.amount).toBe(3100);
+    const duplicate = await campusDraft('meal-consumption', mealData);
+    expect((await request(`/campus/records/meal-consumption/${duplicate.id}/confirm`, principal, 'POST', { version: duplicate.version, data: {} })).status).toBe(409);
+    const bill = await campusAction(await campusDraft('mess-bills', { studentId: child, startsOn: schoolDay(), endsOn: schoolDay() }), 'issue');
+    expect(bill.data.amount).toBe(3100); expect(bill.data.lines).toHaveLength(1);
+    const repeated = await campusDraft('mess-bills', { studentId: child, startsOn: schoolDay(), endsOn: schoolDay() });
+    expect((await request(`/campus/records/mess-bills/${repeated.id}/issue`, principal, 'POST', { version: repeated.version, data: {} })).status).toBe(400);
+    const key = id(), payment = { amount: 1100, paymentMethod: 'CASH' };
+    const partial = await campusAction(bill, 'collect', payment, principal, key);
+    expect(partial.status).toBe('PART_PAID');
+    expect((await request(`/campus/records/mess-bills/${bill.id}/collect`, principal, 'POST', { version: bill.version, data: payment, idempotencyKey: key })).status).toBe(201);
+    expect((await db.campusRecord.findUniqueOrThrow({ where: { id: bill.id } })).data).toMatchObject({ paidAmount: 1100 });
+    const paid = await campusAction(partial, 'collect', { amount: 2000, paymentMethod: 'UPI', paymentReference: 'MESS-' + id() }, principal, id());
+    expect(paid.status).toBe('PAID');
+    const family = await request('/campus/records/mess-bills/' + bill.id, parent);
+    expect(family).toMatchObject({ status: 200, body: { record: { status: 'PAID', data: { amount: 3100, paidAmount: 3100 } } } }); expect(family.body.children).toHaveLength(2);
+    expect((await request('/campus/records/mess-bills/' + bill.id, otherParent)).status).toBe(404);
+    const fresh = new PrismaClient({ datasources: { db: { url: url! } } });
+    try { expect((await fresh.campusRecord.findUniqueOrThrow({ where: { id: bill.id } })).data).toMatchObject({ amount: 3100, paidAmount: 3100 }); }
+    finally { await fresh.$disconnect(); }
+  });
+
+  it('campus concurrent receipts, supplementary bills and bank-period rejection preserve stock and finance exactly once', async () => {
+    const item = await db.inventoryItem.create({ data: { tenantId: tenant, name: 'Concurrent procurement item', quantity: 0 } });
+    const submitted = await campusAction(await campusDraft('purchases', { inventoryItemId: item.id, quantity: 3, unitPrice: 1000, supplier: 'Saved supplier', supplierReference: 'QUOTE-RACE', purpose: 'Concurrent receipt test', requiredOn: schoolDay() }), 'submit');
+    const approved = await campusAction(submitted, 'approve', {}, campusApprover), ordered = await campusAction(approved, 'order', { orderReference: 'PO-' + id() });
+    const receipts = await Promise.all(['A', 'B'].map(suffix => request(`/campus/records/purchases/${ordered.id}/receive`, principal, 'POST', { version: ordered.version, data: { receivedQuantity: 2, deliveryReference: 'RACE-' + suffix }, idempotencyKey: id() })));
+    expect(receipts.map(r => r.status).sort()).toEqual([201, 409]); expect((await db.inventoryItem.findUniqueOrThrow({ where: { id: item.id } })).quantity).toBe(2);
+    const createMeal = async (slot: string) => {
+      const plan = await campusAction(await campusDraft('meal-plans', { mealSlot: slot, unitPrice: 2500, startsOn: '2026-01-01', endsOn: '2027-12-31', menu: 'Concurrent bill plan' }), 'activate');
+      const enrolment = await campusAction(await campusDraft('meal-enrolments', { studentId: otherChild, planId: plan.id, startsOn: '2026-01-01', endsOn: '2027-12-31' }), 'activate');
+      return campusAction(await campusDraft('meal-consumption', { studentId: otherChild, enrolmentId: enrolment.id, servedOn: schoolDay(), attendance: 'PRESENT', servings: 1 }), 'confirm');
+    };
+    await createMeal('BREAKFAST');
+    const billData = { studentId: otherChild, startsOn: schoolDay(), endsOn: schoolDay() };
+    const first = await campusDraft('mess-bills', billData), second = await campusDraft('mess-bills', billData);
+    const issued = await Promise.all([first, second].map(row => request(`/campus/records/mess-bills/${row.id}/issue`, principal, 'POST', { version: row.version, data: {} })));
+    expect(issued.filter(r => r.status === 201)).toHaveLength(1); expect([400, 409]).toContain(issued.find(r => r.status !== 201)!.status);
+    const bill = issued.find(r => r.status === 201)!.body;
+    const payments = await Promise.all([1, 2].map(() => request(`/campus/records/mess-bills/${bill.id}/collect`, principal, 'POST', { version: bill.version, data: { amount: 2500, paymentMethod: 'CASH' }, idempotencyKey: id() })));
+    expect(payments.map(r => r.status).sort()).toEqual([201, 409]);
+    expect(await db.campusRecord.count({ where: { tenantId: tenant, parentId: bill.id, kind: 'receipts' } })).toBe(1);
+    await createMeal('DINNER');
+    const supplement = await campusAction(await campusDraft('mess-bills', billData), 'issue');
+    expect(supplement.data.amount).toBe(2500); expect(supplement.data.lines).toHaveLength(1);
+    const bank = await db.financeAccount.findFirstOrThrow({ where: { tenantId: tenant, code: '1010' } });
+    const closed = await db.financeBankStatement.create({ data: { tenantId: tenant, accountId: bank.id, reference: 'Campus closed period ' + id(), startDate: new Date('2020-01-01'), endDate: new Date(Date.now() + 86400000), openingBalance: 0, closingBalance: 0, status: 'CLOSED', createdBy: principal } });
+    try {
+      expect((await request(`/campus/records/mess-bills/${supplement.id}/collect`, principal, 'POST', { version: supplement.version, data: { amount: 2500, paymentMethod: 'BANK_TRANSFER', paymentReference: 'CLOSED-' + id() }, idempotencyKey: id() })).status).toBe(409);
+      expect((await db.campusRecord.findUniqueOrThrow({ where: { id: supplement.id } })).data).toMatchObject({ paidAmount: 0 });
+      expect(await db.campusRecord.count({ where: { parentId: supplement.id, kind: 'receipts' } })).toBe(0);
+    } finally { await db.financeBankStatement.delete({ where: { id: closed.id } }); }
+  });
+
   it('enforces reviewed university transfer, degree eligibility and immutable document issuance through authenticated PostgreSQL workflows', async () => {
     const current = (await request('/institutions/profile')).body;
     expect((await request('/institutions/profile', principal, 'POST', { data: { types: ['SCHOOL', 'PROFESSIONAL'], gradeBands: current.gradeBands, gradingConfirmed: true, version: current.version } })).status).toBe(201);
@@ -549,7 +752,9 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     const failedDegree = await draft('credentials', awardData);
     expect((await action(failedDegree, 'publish')).status).toBe(400);
     const transfer = { studentId: child, offeringId: target.id, sourceInstitution: 'External University', sourceCourseCode: 'EXT-101', sourceCourseTitle: 'Recognised course', sourceCredits: 2, sourceGrade: 'A', gradePoints: 6, completedOn: '2025-01-01', evidenceUrl: 'https://example.test/external-transcript', approvalReference: 'EQUIVALENCE-101' };
-    const transfers = await Promise.all([draft('credit-transfers', transfer), draft('credit-transfers', transfer)]);
+    // Prepare both drafts before racing approvals. Draft creation also reads
+    // duplicate predicates, so racing setup can legitimately return a 409.
+    const transfers = [await draft('credit-transfers', transfer), await draft('credit-transfers', transfer)];
     const approvalResults = await Promise.all(transfers.map(row => action(row)));
     expect(approvalResults.map(response => response.status).sort()).toEqual([201, 409]);
     const approved = approvalResults.find(response => response.status === 201)!.body;
@@ -1782,7 +1987,8 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     });
     const monday = new Date();
     monday.setUTCDate(monday.getUTCDate() + ((8 - monday.getUTCDay()) % 7 || 7));
-    const actors = { principal, teacher, parent, student: studentUser, outsider };
+    const actors = { principal, teacher, parent, student: studentUser, outsider, campusApprover, receptionist };
+    const campusGraduate = await db.student.create({ data: { tenantId: tenant, admissionNumber: 'CAMPUS-GRAD-' + id(), firstName: 'Browser', lastName: 'Graduate', gender: 'OTHER', dateOfBirth: new Date('2000-01-01'), admissionDate: new Date('2020-01-01'), status: 'GRADUATED', graduationDate: new Date('2025-01-01') } });
     const notebookTask=await db.assignment.create({data:{tenantId:tenant,classId:cls,subjectId:subject,title:'Browser notebook review',description:'Upload your notebook work',dueDate:new Date('2026-12-20'),maxMarks:20,createdBy:teacher}});
     const fineBook=await request('/workspace/books',principal,'POST',{data:{title:'Browser overdue library fixture',quantity:1}});
     expect(fineBook.status).toBe(201);
@@ -1790,7 +1996,7 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     const fineLoan=await request('/library/loans',principal,'POST',{copyId:fineCopy.id,borrowerId:child});expect(fineLoan.status).toBe(201);
     await db.bookBorrowing.update({where:{id:fineLoan.body.id},data:{dailyFine:100,graceDays:0,fineCap:500,dueDate:new Date(Date.parse(schoolDay())-5*86400000)}});
     const tokens = Object.fromEntries(Object.entries(actors).map(([role, sub]) => [role, jwt.sign({ sub, ver: 0, type: 'access' }, { expiresIn: '15m' })]));
-    const fixture = { tokens, school, classId: cls, child, staff, coverStaff: otherStaff, entry: entry.id,
+    const fixture = { tokens, school, classId: cls, child, staff, guardian, graduate: campusGraduate.id, coverStaff: otherStaff, entry: entry.id,
       routeName: route.name, monday: monday.toISOString().slice(0, 10), notebookTask: notebookTask.id, otherChild, fineLoan:fineLoan.body.id };
     const root = resolve(process.cwd(), '../..');
     const browserEnv: NodeJS.ProcessEnv = { ...process.env, SCHOOL_E2E_FIXTURE: JSON.stringify(fixture) };
@@ -1819,6 +2025,17 @@ integration('School PostgreSQL and authenticated HTTP workflows', () => {
     expect(degree.data).toMatchObject({ snapshot: { progress: { eligible: true, earnedCredits: 6, transferCredits: 2, cgpa: 9 } }, revocation: { reason: 'University approval withdrawn in browser' } });
     expect((await db.institutionRecord.findFirstOrThrow({ where: { tenantId: tenant, kind: 'credentials', code: 'UNI-TRANSCRIPT-001' } })).status).toBe('ACTIVE');
     expect(await db.institutionRecord.count({ where: { tenantId: tenant, kind: 'credit-transfers', status: 'ACTIVE', name: 'Browser credit transfer' } })).toBe(1);
+    const imported = await db.student.findFirstOrThrow({ where: { tenantId: tenant, admissionNumber: 'BULKUI001' }, include: { guardianLinks: true, enrollments: true } });
+    expect(imported.userId).toBeNull(); expect(imported.guardianLinks).toHaveLength(2); expect(imported.enrollments).toHaveLength(1);
+    expect(await db.staff.count({ where: { tenantId: tenant, staffNumber: 'BULKSTAFF001' } })).toBe(1);
+    for (const [code, status] of [['UI-GATE001', 'COMPLETED'], ['UI-MED001', 'COMPLETED'], ['UI-INCIDENT001', 'COMPLETED'], ['UI-PURCHASE001', 'COMPLETED'], ['UI-ALUMNI001', 'ACTIVE'], ['UI-ENGAGEMENT001', 'COMPLETED'], ['UI-DONATION001', 'COMPLETED'], ['UI-MESSBILL001', 'PAID']]) expect((await db.campusRecord.findFirstOrThrow({ where: { tenantId: tenant, code } })).status).toBe(status);
+    const purchase = await db.campusRecord.findFirstOrThrow({ where: { tenantId: tenant, code: 'UI-PURCHASE001' } });
+    expect(purchase.data).toMatchObject({ quantity: 5, receivedQuantity: 5, orderTotal: 7750 });
+    expect((await db.inventoryItem.findUniqueOrThrow({ where: { id: (purchase.data as any).inventoryItemId } })).quantity).toBe(5);
+    const messBill = await db.campusRecord.findFirstOrThrow({ where: { tenantId: tenant, code: 'UI-MESSBILL001' } });
+    expect(messBill.data).toMatchObject({ amount: 3100, paidAmount: 3100 });
+    expect(await db.campusRecord.count({ where: { tenantId: tenant, parentId: messBill.id, kind: 'receipts' } })).toBe(2);
+    expect(await db.financeJournal.count({ where: { tenantId: tenant, source: 'CAMPUS_RECEIPT' } })).toBe(3);
   }, 600000);
 
   it('persists private notebook uploads through student submission, teacher review and published feedback', async () => {

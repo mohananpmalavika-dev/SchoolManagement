@@ -61,15 +61,14 @@ export function academicProgress(records: any[], batchId: string, policy: any, c
   const transferCredits = round(courses.filter(row => row.source === 'TRANSFER').reduce((sum, row) => sum + row.earnedCredits, 0));
   const registrations = records.filter(row => row.kind === 'registrations' && live(row) && byId.get(row.data.offeringId)?.data.batchId === batchId);
   const pendingCourses = [...new Set(registrations.map(row => byId.get(row.data.offeringId)!.data.courseId))].filter(id => !courses.some(course => course.courseId === id && course.passed));
-  const registrationIds = new Set(registrations.map(row => row.data.offeringId));
-  const expectedSessions = records.filter(row => row.kind === 'sessions' && live(row) && registrationIds.has(row.data.offeringId) && institutionDay(new Date(row.data.startsAt)) <= cutoff);
+  const expectedSessions = records.filter(row => row.kind === 'sessions' && live(row) && institutionDay(new Date(row.data.startsAt)) <= cutoff && registrations.some(registration => registration.data.offeringId === row.data.offeringId && registration.data.joinedOn <= institutionDay(new Date(row.data.startsAt))));
   const attendance = records.filter(row => row.kind === 'session-attendance' && live(row) && expectedSessions.some(session => session.id === row.data.sessionId));
   const missingAttendance = expectedSessions.filter(session => !attendance.some(row => row.data.sessionId === session.id)).length;
   const recorded = expectedSessions.length - attendance.filter(row => row.data.attendance === 'EXCUSED').length;
   const present = attendance.filter(row => ['PRESENT', 'LATE'].includes(row.data.attendance)).length;
   const attendancePercent = recorded ? present * 100 / recorded : null;
   const internshipHours = records.filter(row => row.kind === 'internships' && row.status === 'COMPLETED' && row.data.batchId === batchId && row.data.endDate <= cutoff).reduce((sum, row) => sum + row.data.completedHours, 0);
-  const acceptedProject = records.some(row => row.kind === 'projects' && row.status === 'COMPLETED' && row.data.milestone === 'ACCEPTED' && byId.get(row.data.offeringId)?.data.batchId === batchId && new Date(row.updatedAt).toISOString().slice(0, 10) <= cutoff);
+  const acceptedProject = records.some(row => row.kind === 'projects' && row.status === 'COMPLETED' && row.data.milestone === 'ACCEPTED' && byId.get(row.data.offeringId)?.data.batchId === batchId && institutionDay(new Date(row.updatedAt)) <= cutoff);
   const studyDays = enrolment ? Math.floor((Date.parse(cutoff) - Date.parse(enrolment.data.joinedOn)) / 86400000) : null;
   const checks: { label: string; passed: boolean; detail: string }[] = [];
   const check = (label: string, passed: boolean, detail: string) => checks.push({ label, passed, detail });

@@ -50,7 +50,7 @@ function renderPrint(popup: Window, saved: any) {
   for (const cells of value.rows) { const row = doc.createElement('tr'); table.append(row); for (const cell of cells) append('td', String(cell), row); }
   for (const semester of value.semesters) append('p', semester);
   const button = append('button', 'Print / save PDF'); button.onclick = () => popup.print();
-  const style = doc.createElement('style'); style.textContent = 'body{font:14px Arial;color:#111;padding:24px}p{margin:8px 0}table{width:100%;border-collapse:collapse;margin-top:24px}td,th{border:1px solid #777;padding:6px;text-align:left}tr{break-inside:avoid}@media print{button{display:none}@page{size:A4 landscape;margin:16mm}}'; doc.head.append(style);
+  const style = doc.createElement('style'); style.textContent = 'body{font:14px Arial;color:#111;padding:24px}p{margin:8px 0;overflow-wrap:anywhere}table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:24px}td,th{border:1px solid #777;padding:6px;text-align:left;overflow-wrap:anywhere}tr{break-inside:avoid}@media print{button{display:none}@page{size:A4 landscape;margin:16mm}}'; doc.head.append(style);
   doc.close();
 }
 

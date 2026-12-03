@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import { schoolResources } from '@/lib/resources';
 import type { WorkflowPortal, WorkflowTask as Task } from '@/lib/school-workflow';
+import type { CampusArea } from '@krypton/types';
 
 const loading = () => (
   <p className="state-box" role="status">
@@ -13,6 +14,8 @@ const Institution = dynamic(
   () => import('./InstitutionWorkspace').then((m) => m.InstitutionWorkspace),
   { loading }
 );
+const Campus = dynamic(() => import('./CampusWorkspace').then(m => m.CampusWorkspace), { loading });
+const Imports = dynamic(() => import('./DirectoryImportWorkspace').then(m => m.DirectoryImportWorkspace), { loading });
 const Daily = dynamic(() => import('./SchoolFlow').then((m) => m.SchoolFlow), { loading });
 const Resource = dynamic(() => import('./ResourcePage').then((m) => m.ResourcePage), { loading });
 const Library = dynamic(() => import('./LibraryWorkspace').then(m => m.LibraryWorkspace), { loading });
@@ -143,6 +146,10 @@ export function WorkflowTask({
   onDirtyChange: (dirty: boolean) => void;
 }) {
   switch (task.module) {
+    case 'campus':
+      return <Campus area={task.section as CampusArea} onDirtyChange={onDirtyChange}/>;
+    case 'imports':
+      return <Imports onDirtyChange={onDirtyChange}/>;
     case 'institution':
       return <Institution personal={portal === 'parent' || portal === 'student'} />;
     case 'daily':

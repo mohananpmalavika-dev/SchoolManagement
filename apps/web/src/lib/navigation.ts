@@ -1,7 +1,7 @@
 import { BarChart3, Bell, BookOpen, Bot, Briefcase, Bus, CalendarDays, Camera, ClipboardCheck, CreditCard, FileCheck, GraduationCap, Image as ImageIcon, LayoutDashboard, Library, LifeBuoy, MessageSquare, Radar, School, ShieldCheck, Sparkles, Users, Zap, type LucideIcon } from 'lucide-react';
 import { predictiveAnalyticsRoles, schoolRoles, teacherRoles } from './session';
 import { preschoolManagers } from './preschool';
-import { institutionManagers } from '@krypton/types';
+import { institutionManagers, campusManagers, campusAreas, campusDefinitions, type CampusArea } from '@krypton/types';
 export type Portal = 'admin' | 'school' | 'teacher' | 'parent' | 'student';
 export interface NavigationItem { href: string; label: string; icon: LucideIcon }
 export interface NavigationGroup { label: string; items: NavigationItem[] }
@@ -53,6 +53,15 @@ export function navigationFor(portal: Portal, role: string, programme: string = 
   const allowed = portal === 'admin' ? role === 'SUPER_ADMIN' : portal === 'school' ? schoolRoles.includes(role) : portal === 'teacher' ? teacherRoles.includes(role) : role === (portal === 'parent' ? 'PARENT' : 'STUDENT');
   if (!allowed) return [];
   const groups = baseNavigation(portal, role);
+  if (portal === 'school') {
+    const operations = groups.find(group => group.label === 'OPERATIONS');
+    if (campusManagers.includes(role)) operations?.items.push({ href: '/school/imports', label: 'Bulk Excel / CSV import', icon: Users });
+    for (const area of Object.keys(campusAreas) as CampusArea[]) if (Object.values(campusDefinitions).some(config => config.area === area && config.readers.includes(role))) operations?.items.push({ href: '/school/' + area, label: campusAreas[area], icon: area === 'health' || area === 'visitors' ? ShieldCheck : area === 'alumni' ? GraduationCap : ClipboardCheck });
+  }
+  if (portal === 'parent' || portal === 'student') {
+    const services = groups.find(group => group.label === 'SCHOOL SERVICES') || groups[0];
+    for (const [area, label] of [['visitors', 'Student gate passes'], ['health', 'Health records'], ['mess', 'Meal plans & mess bills']]) services.items.push({ href: (portal === 'parent' ? '/dashboard/' : '/student/') + area, label, icon: area === 'mess' ? ClipboardCheck : ShieldCheck });
+  }
   if (portal === 'school' && institutionManagers.includes(role) || ['teacher','parent','student'].includes(portal)) groups[0].items.push({ href: (portal === 'parent' ? '/dashboard' : '/' + portal) + '/institution', label: portal === 'parent' || portal === 'student' ? 'Institution journey' : 'Institution workspace', icon: GraduationCap });
   if (portal === 'school' && ['SCHOOL_OWNER', 'PRINCIPAL', 'SCHOOL_ADMIN', 'ACCOUNTANT', 'AUDITOR'].includes(role)) {
     const operations = groups.find(group => group.label === 'OPERATIONS');

@@ -3,6 +3,8 @@ import { navigationFor, type NavigationItem, type Portal } from './navigation';
 export type WorkflowPortal = Exclude<Portal, 'admin'>;
 export type WorkflowModule =
   | 'institution'
+  | 'campus'
+  | 'imports'
   | 'daily'
   | 'resource'
   | 'tabs'
@@ -140,6 +142,9 @@ export function workflowStagesFor(portal: WorkflowPortal): WorkflowStage[] {
 }
 
 function schoolStage(slug: string) {
+  if (slug === 'imports') return 1;
+  if (['procurement', 'mess'].includes(slug)) return 2;
+  if (['visitors', 'health'].includes(slug)) return 3;
   if (slug === 'institution') return 0;
   if (['academics/promotion', 'compliance', 'report-cards'].includes(slug)) return 5;
   if (['academics', 'staff', 'setup', 'calendar'].includes(slug)) return 0;
@@ -213,6 +218,8 @@ export function workflowModuleFor(
   const slug = path === '/notifications' ? 'notifications' : path.split('/').slice(2).join('/');
   const family = portal === 'parent';
   if (slug === 'institution') return { module: 'institution', family };
+  if (slug === 'imports') return { module: 'imports' };
+  if (['visitors', 'health', 'procurement', 'alumni', 'mess'].includes(slug)) return { module: 'campus', section: slug, family };
   if (path.startsWith('/admissions/'))
     return { module: 'public-admission', view: path.endsWith('/track') ? 'track' : 'apply' };
   if (slug === 'preschool')

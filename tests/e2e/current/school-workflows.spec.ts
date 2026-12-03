@@ -381,7 +381,9 @@ test('configured university rules connect reviewed credit transfers to eligibili
       if (field.ref || field.options) await input.selectOption(String(data[field.key]));
       else await input.fill(String(data[field.key]));
     }
-    await form.getByRole('button', { name: 'Save record', exact: true }).click(); await expect(form).not.toBeVisible();
+    const savedResponse = staff.page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/v1/institutions/records/' + kind);
+    await form.getByRole('button', { name: 'Save record', exact: true }).click();
+    const saved = await savedResponse; expect(saved.status(), await saved.text()).toBe(201); await expect(form).not.toBeVisible({ timeout: 15000 });
     return staff.page.getByRole('article').filter({ has: staff.page.getByRole('heading', { name, exact: true }) });
   };
   try {
@@ -427,7 +429,7 @@ test('configured university rules connect reviewed credit transfers to eligibili
     await expect(document.getByText('CGPA: 9 · GPA credits: 4 · Backlogs: 0', { exact: true })).toBeVisible();
     expect(await document.getByRole('button', { name: 'Revoke issued document', exact: true }).count()).toBe(0);
     const printPromise = student.context.waitForEvent('page'); await document.getByRole('button', { name: 'Print / save PDF', exact: true }).click();
-    const print = await printPromise; await print.waitForLoadState('load'); await expect(print.getByText('Document number: UNI-DEGREE-001', { exact: true })).toBeVisible(); await expect(print.getByText('External University', { exact: false })).toBeVisible(); await print.close();
+    const print = await printPromise; await print.waitForLoadState('load'); await expect(print.getByText('Document number: UNI-DEGREE-001', { exact: true })).toBeVisible(); await expect(print.getByText('External University', { exact: false })).toBeVisible(); await print.screenshot({ path: 'qa/e2e-current/college-degree-print.png', fullPage: true }); await print.close();
     await document.screenshot({ path: 'qa/e2e-current/college-degree.png' });
     await document.getByRole('button', { name: 'Close document', exact: true }).click();
     await degree.getByRole('button', { name: 'Open issued document', exact: true }).click();
