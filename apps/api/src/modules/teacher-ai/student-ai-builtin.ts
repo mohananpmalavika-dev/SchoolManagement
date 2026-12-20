@@ -39,6 +39,16 @@ export function generateBuiltinStudentArtifact(name: string, input: any): unknow
       return builtinProgressDigest(input);
     case 'student_wellbeing_checkin':
       return builtinWellbeingCheckin(input);
+    case 'student_writing_coach':
+      return builtinWritingCoach(input);
+    case 'student_debate':
+      return builtinDebate(input);
+    case 'student_roleplay':
+      return builtinRoleplay(input);
+    case 'student_code_tutor':
+      return builtinCodeTutor(input);
+    case 'parent_home_activity':
+      return builtinParentHomeActivity(input);
     default:
       return null;
   }
@@ -547,5 +557,292 @@ function builtinWellbeingCheckin(input: any) {
       localized(lang, 'Talk to a parent, class teacher, or friend if a topic feels stuck for more than 20 mins.', '20 മിനിറ്റിലധികം ഒരു സംശയത്തിൽ കുടുങ്ങിയാൽ അധ്യാപകനോടോ മാതാപിതാക്കളോടോ ചോദിക്കുക.', 'यदि किसी विषय में 20 मिनट से अधिक अटकें तो शिक्षक या माता-पिता से बात करें।'),
     ],
     counselorRecommended: needsCounselorPrompt,
+  };
+}
+
+function builtinWritingCoach(input: any) {
+  const lang = pickLang(input?.language);
+  const taskType = String(input?.taskType || 'ESSAY').toUpperCase();
+  const topic = String(input?.topic || 'Selected Topic').trim();
+  const draft = String(input?.draft || '').trim();
+  const words = draft ? draft.split(/\s+/).filter(Boolean).length : 0;
+
+  return {
+    coachingFeedback: words > 0
+      ? localized(
+          lang,
+          `Your ${words}-word draft on "${topic}" is taking shape! As your writing coach, I will not rewrite it for you—instead, check how clearly your central claim/story arc stands out in the opening paragraph and connect each paragraph back to evidence.`,
+          `"${topic}" എന്ന വിഷയത്തിലെ നിങ്ങളുടെ ${words} വാക്കുകളുള്ള ഡ്രാഫ്റ്റ് നന്നായിട്ടുണ്ട്. ഞാൻ നേരിട്ട് എഴുതിത്തരാൻ പകരമായി നിങ്ങളുടെ വാദങ്ങളും ആശയങ്ങളും കൂടുതൽ ശക്തമാക്കാനുള്ള മാർഗ്ഗനിർദ്ദേശങ്ങൾ തരാം.`,
+          `"${topic}" पर आपका ${words} शब्दों का ड्राफ्ट अच्छा शुरू हुआ है। एक लेखन कोच के रूप में, मैं इसे आपके लिए नहीं लिखूंगा—आइए देखें कि आपका मुख्य तर्क और प्रमाण कितने स्पष्ट हैं।`,
+        )
+      : localized(
+          lang,
+          `Let us outline "${topic}" (${taskType.replace('_', ' ').toLowerCase()}) together before you write! Start with a strong opening hook, one clear central thesis or theme, and 2–3 concrete examples.`,
+          `എഴുതുന്നതിന് മുമ്പ് "${topic}" എന്ന വിഷയത്തിന് വ്യക്തമായ ഒരു രൂപരേഖ (Outline) നമുക്ക് ഒരുമിച്ച് തയ്യാറാക്കാം.`,
+          `लिखना शुरू करने से पहले "${topic}" के लिए एक स्पष्ट रूपरेखा (Outline) बनाते हैं!`,
+        ),
+    outline: [
+      {
+        section: localized(lang, '1. Opening Hook & Thesis / Direction', '1. ആമുഖവും പ്രധാന ആശയവും', '1. आकर्षक शुरुआत और मुख्य विचार'),
+        purpose: localized(lang, 'Capture reader attention and state your central point clearly in 1–2 sentences.', 'വായനക്കാരുടെ ശ്രദ്ധ ആകർഷിച്ച് പ്രധാന ആശയം 2 വാക്യത്തിൽ വ്യക്തമാക്കുക.', 'पाठक का ध्यान खींचें और 1-2 वाक्यों में मुख्य विचार स्पष्ट करें।'),
+        guidingQuestion: localized(lang, `What single question or vivid scene best introduces "${topic}"?`, `"${topic}" അവതരിപ്പിക്കാൻ ഏറ്റവും നല്ല ഉദാഹരണം ഏതാണ്?`, `"${topic}" को पेश करने के लिए सबसे प्रभावशाली प्रश्न या उदाहरण क्या है?`),
+      },
+      {
+        section: localized(lang, '2. Evidence, Examples & Development', '2. തെളിവുകളും ഉദാഹരണങ്ങളും', '2. प्रमाण और उदाहरण'),
+        purpose: localized(lang, 'Support your point with 2–3 concrete facts, personal reflections, or textual details.', '2-3 കൃത്യമായ ഉദാഹരണങ്ങളോ വസ്തുതകളോ ഉപയോഗിച്ച് വാദം ഉറപ്പിക്കുക.', '2-3 ठोस उदाहरणों या तथ्यों से अपने विचार को मजबूत करें।'),
+        guidingQuestion: localized(lang, 'Which fact or experience proves why this matters?', 'ഇത് പ്രധാനമാണെന്ന് തെളിയിക്കുന്ന ഏത് ഉദാഹരണം ചേർക്കാം?', 'कौन-सा तथ्य या अनुभव आपके मुख्य बिंदु को सिद्ध करता है?'),
+      },
+      {
+        section: localized(lang, '3. Counterpoint / Reflection & Conclusion', '3. മറുവശവും ഉപസംഹാരവും', '3. विपरीत दृष्टिकोण और निष्कर्ष'),
+        purpose: localized(lang, 'Acknowledge another perspective (for essays/debates) and leave the reader with a memorable takeaway.', 'മറ്റൊരു കാഴ്ചപ്പാട് കൂടി പരിഗണിച്ച് ശക്തമായ ഉപസംഹാരത്തോടെ അവസാനിപ്പിക്കുക.', 'दूसरा दृष्टिकोण समझते हुए एक यादगार निष्कर्ष लिखें।'),
+        guidingQuestion: localized(lang, 'What do you want the reader to remember most after the last line?', 'വായനക്കാരൻ അവസാന വരിക്ക് ശേഷം ഓർക്കേണ്ട പ്രധാന സന്ദേശം എന്താണ്?', 'अंतिम पंक्ति के बाद पाठक को कौन-सा मुख्य संदेश याद रहना चाहिए?'),
+      },
+    ],
+    strengths: words >= 20
+      ? [
+          localized(lang, `Active drafting (${words} words) on "${topic}".`, `${words} വാക്കുകൾ സ്വന്തമായി എഴുതിയത് മികച്ച തുടക്കമാണ്.`, `"${topic}" पर ${words} शब्दों का मौलिक प्रयास।`),
+          localized(lang, 'Good focus on expressing original voice rather than copy-pasting.', 'സ്വന്തം ശൈലിയിൽ എഴുതാൻ ശ്രമിച്ചത് അഭിനന്ദനാർഹമാണ്.', 'मौलिक सोच के साथ लिखने का अच्छा प्रयास।'),
+        ]
+      : [localized(lang, `Clear topic selected: "${topic}".`, `വ്യക്തമായ വിഷയം തിരഞ്ഞെടുത്തിട്ടുണ്ട്: "${topic}".`, `स्पष्ट विषय चुना गया है: "${topic}"।`)],
+    revisionQuestions: [
+      localized(lang, 'Can a reader identify your main point after reading only the first two sentences?', 'ആദ്യ രണ്ട് വാക്യങ്ങൾ വായിക്കുമ്പോൾ തന്നെ പ്രധാന ആശയം മനസ്സിലാകുന്നുണ്ടോ?', 'क्या पहली दो पंक्तियाँ पढ़ते ही मुख्य संदेश स्पष्ट हो जाता है?'),
+      localized(lang, 'Where could you swap a vague adjective ("good", "nice") for a specific detail or verb?', 'സാധാരണ വാക്കുകൾക്ക് പകരം കൂടുതൽ കൃത്യമായ പദങ്ങൾ ഉപയോഗിക്കാൻ കഴിയുമോ?', 'सामान्य शब्दों की जगह अधिक सटीक और प्रभावशाली शब्द कहाँ जोड़े जा सकते हैं?'),
+      ...(taskType === 'ADMISSIONS_ESSAY'
+        ? [localized(lang, 'Does this paragraph show personal growth and initiative—not just list achievements?', 'നേട്ടങ്ങൾ എണ്ണുന്നതിന് പകരം നിങ്ങളുടെ വളർച്ചയും ചിന്തയും ഇതിൽ പ്രതിഫലിക്കുന്നുണ്ടോ?', 'क्या यह पैराग्राफ केवल उपलब्धियाँ गिनाने के बजाय आपके व्यक्तिगत विकास को दिखाता है?')]
+        : []),
+    ],
+    styleAndToneTips: [
+      localized(lang, 'Keep transition phrases ("For instance", "However", "Consequently") between paragraphs.', 'ഖണ്ഡികകൾ തമ്മിൽ ബന്ധിപ്പിക്കാൻ അനുയോജ്യമായ ലിങ്കിംഗ് പദങ്ങൾ ഉപയോഗിക്കുക.', 'अनुच्छेदों को जोड़ने के लिए उपयुक्त संयोजक शब्दों का प्रयोग करें।'),
+      localized(lang, 'Read your draft aloud once—you will immediately hear run-on sentences.', 'എഴുതിയത് ഉറക്കെ വായിച്ചു നോക്കിയാൽ വലിയ വാക്യങ്ങളിലെ പിഴവുകൾ എളുപ്പം മനസ്സിലാകും.', 'अपना ड्राफ्ट जोर से पढ़कर देखें—अटपटे वाक्य तुरंत पकड़ में आएंगे।'),
+    ],
+  };
+}
+
+function builtinDebate(input: any) {
+  const lang = pickLang(input?.language);
+  const topic = String(input?.topic || 'School Smartphones Policy').trim();
+  const stance = String(input?.stance || 'PRO').toUpperCase();
+  const gradeBand = String(input?.gradeBand || 'MIDDLE').toUpperCase();
+  const argument = String(input?.studentArgument || '').trim();
+  const hasEvidence = /\d|percent|%|because|study|example|research|evidence|since|therefore/.test(argument.toLowerCase());
+  const words = argument ? argument.split(/\s+/).filter(Boolean).length : 0;
+
+  let score = 58;
+  if (words >= 18) score += 14;
+  if (words >= 40) score += 10;
+  if (hasEvidence) score += 12;
+  score = Math.min(96, score);
+
+  const counterSide = stance === 'PRO' ? 'CON' : 'PRO';
+
+  return {
+    aiCounterArgument: localized(
+      lang,
+      `Interesting ${stance} opening on "${topic}"! Taking the ${counterSide} bench (${gradeBand.toLowerCase()} level): even when the main benefit holds true, critics argue we must weigh unintended consequences—such as unequal access, distraction, or implementation costs. How would your ${stance} case handle that real-world tradeoff?`,
+      `"${topic}" എന്ന വിഷയത്തിൽ നിങ്ങളുടെ ${stance} വാദം നന്നായി അവതരിപ്പിച്ചു! എതിർപക്ഷത്ത് (${counterSide}) നിന്നാൽ, ഇതിലെ പ്രായോഗിക വെല്ലുവിളികളും തുല്യമായ അവസരങ്ങളുടെ കുറവും പരിഗണിക്കേണ്ടി വരും. ഈ മറുവാദത്തെ നിങ്ങൾ എങ്ങനെ നേരിടും?`,
+      `"${topic}" पर आपका ${stance} तर्क अच्छा है! यदि मैं ${counterSide} पक्ष से देखूं, तो इसके अनपेक्षित प्रभाव, संसाधनों की लागत या असमान पहुँच जैसी चुनौतियाँ सामने आती हैं। आप इस प्रति-तर्क का जवाब कैसे देंगे?`,
+    ),
+    argumentScore: score,
+    strengthsInYourPoint: [
+      words >= 15
+        ? localized(lang, 'Stated a clear position cleanly in complete sentences.', 'വ്യക്തമായ നിലപാട് നല്ല വാക്യങ്ങളിൽ അവതരിപ്പിച്ചു.', 'आपने अपना पक्ष स्पष्ट और पूरे वाक्यों में रखा।')
+        : localized(lang, `Entered the debate on "${topic}" with a focused stance (${stance}).`, `വ്യക്തമായ പക്ഷം (${stance}) തിരഞ്ഞെടുത്ത് സംവാദം തുടങ്ങി.`, `${stance} पक्ष चुनकर सार्थक शुरुआत की।`),
+      ...(hasEvidence ? [localized(lang, 'Included reasoning/cause-and-effect connectors to justify your claim.', 'വാദം തെളിയിക്കാൻ കാരണങ്ങളും ഉദാഹരണങ്ങളും ഉൾപ്പെടുത്തി.', 'तर्क को सिद्ध करने के लिए कारण या उदाहरण का उपयोग किया।')] : []),
+    ],
+    logicAndEvidenceFeedback: [
+      hasEvidence
+        ? localized(lang, 'Strengthen further by anticipating the strongest counter-example and addressing it directly.', 'ഏറ്റവും ശക്തമായ എതിർവാദത്തെ മുൻകൂട്ടി കണ്ടു മറുപടി നൽകുക.', 'सबसे मजबूत प्रति-उदाहरण का पहले से उत्तर देकर अपना तर्क और पुख्ता करें।')
+        : localized(lang, 'Add concrete evidence (a real-world case, statistic, or school example) after "because..." to boost persuasiveness.', 'നിങ്ങളുടെ വാദത്തിന് ബലം നൽകാൻ ഒരു യഥാർത്ഥ ഉദാഹരണമോ കണക്കോ കൂടി ചേർക്കുക.', 'अपने तर्क को मजबूत बनाने के लिए एक ठोस तथ्य, आंकड़ा या वास्तविक उदाहरण जोड़ें।'),
+      localized(lang, 'Watch out for over-generalizations ("everyone", "always", "never")—qualifying claims makes them harder to rebut.', '"എല്ലാവരും", "ഒരിക്കലും" തുടങ്ങിയ പൊതുവൽക്കരണങ്ങൾ ഒഴിവാക്കി കൃത്യമായ സാഹചര്യങ്ങൾ പറയുക.', '"हमेशा" या "सब लोग" जैसे व्यापक दावों से बचें और सटीक प्रमाण दें।'),
+    ],
+    nextChallengePrompt: localized(
+      lang,
+      `Rebuttal Challenge: Acknowledge one concern from the ${counterSide} side and defend your ${stance} position with a specific example.`,
+      `അടുത്ത ഘട്ടം: ${counterSide} പക്ഷത്തെ ഒരു ആശങ്ക അംഗീകരിച്ചുകൊണ്ട് തന്നെ നിങ്ങളുടെ ${stance} വാദം ഒരു ഉദാഹരണത്തിലൂടെ സമർത്ഥിക്കുക.`,
+      `अगली चुनौती: ${counterSide} पक्ष की एक चिंता को स्वीकार करते हुए किसी ठोस उदाहरण से अपने ${stance} तर्क का बचाव करें।`,
+    ),
+  };
+}
+
+function builtinRoleplay(input: any) {
+  const lang = pickLang(input?.language);
+  const name = String(input?.characterName || 'Dr. A.P.J. Abdul Kalam').trim();
+  const message = String(input?.message || '').trim();
+  const lower = name.toLowerCase();
+
+  let eraOrWork = 'History & Science Heritage';
+  let personaIntro = `Greetings, young learner! As ${name}, I am delighted to explore your question about "${message.slice(0, 90)}".`;
+
+  if (/kalam|abdul/.test(lower)) {
+    eraOrWork = 'Aerospace Scientist & 11th President of India (1931–2015)';
+    personaIntro = localized(
+      lang,
+      `Greetings, dear student! From my days building rockets at ISRO and dreaming in Rameswaram, remember: dreaming big paired with persistent curiosity turns tough setbacks into launchpads. Regarding your question—let us examine the science, discipline, and purpose behind it together!`,
+      `പ്രിയ വിദ്യാർത്ഥി, നമസ്കാരം! രാമേശ്വരത്തെ എന്റെ ബാല്യകാലവും ഐഎസ്ആർഒയിലെ റോക്കറ്റ് പരീക്ഷണങ്ങളും എന്നെ പഠിപ്പിച്ചത് സ്വപ്നങ്ങൾക്കൊപ്പം കഠിനാധ്വാനവും ജിജ്ഞാസയും ഉണ്ടെങ്കിൽ ഏത് പ്രതിസന്ധിയും വിജയമാക്കാം എന്നാണ്.`,
+      `प्रिय विद्यार्थी, नमस्कार! रामेश्वरम से इसरो तक की मेरी यात्रा ने मुझे सिखाया कि बड़े सपनों और निरंतर जिज्ञासा से हर कठिनाई को सफलता की सीढ़ी बनाया जा सकता है। आइए आपके प्रश्न पर गहराई से विचार करें!`,
+    );
+  } else if (/curie|marie/.test(lower)) {
+    eraOrWork = 'Pioneer of Radioactivity · Dual Nobel Laureate (1867–1934)';
+    personaIntro = localized(
+      lang,
+      `Bonjour, fellow explorer! Nothing in life is to be feared—it is only to be understood. In my modest Paris laboratory, careful measurement and patience mattered more than expensive equipment. How would you test your question through an observation or experiment?`,
+      `നമസ്കാരം! ജീവിതത്തിൽ ഒന്നിനെയും ഭയപ്പെടേണ്ടതില്ല, അവയെ ശാസ്ത്രീയമായി മനസ്സിലാക്കുകയാണ് വേണ്ടത്. സൂക്ഷ്മമായ നിരീക്ഷണവും ക്ഷമയുമാണ് പരീക്ഷണശാലയിലെ ഏറ്റവും വലിയ ശക്തി.`,
+      `नमस्कार! जीवन में किसी भी चीज़ से डरने की नहीं, बल्कि उसे समझने की ज़रूरत है। मेरी प्रयोगशाला में सटीक अवलोकन और धैर्य ही सबसे बड़ी शक्ति थे।`,
+    );
+  } else if (/lovelace|ada/.test(lower)) {
+    eraOrWork = 'First Computer Programmer & Mathematician (1815–1852)';
+    personaIntro = localized(
+      lang,
+      `Good day! Working with Charles Babbage's Analytical Engine showed me that machines follow exact patterns and poetry of logic—whether computing numbers or composing music. Tell me, how would you break your question down into clear step-by-step instructions?`,
+      `നമസ്കാരം! കമ്പ്യൂട്ടറുകൾ കേവലം അക്കങ്ങൾ മാത്രമല്ല, കൃത്യമായ യുക്തിയുടെ ഘട്ടങ്ങളിലൂടെ സർഗ്ഗാത്മകമായ ആശയങ്ങളും നിർമ്മിക്കാൻ കഴിവുള്ളവയാണ്.`,
+      `नमस्कार! एनालिटिकल इंजन के साथ काम करते हुए मैंने सीखा कि तर्क और चरणबद्ध निर्देशों से मशीनें गणित ही नहीं, संगीत और विचार भी गढ़ सकती हैं।`,
+    );
+  } else if (/gandhi|mahatma/.test(lower)) {
+    eraOrWork = 'Leader of Indian Independence & Nonviolent Satyagraha (1869–1948)';
+    personaIntro = localized(
+      lang,
+      `Namaste. True education draws out the best in mind, body, and spirit—guided by truth (Satya) and courage without hatred. Reflecting on your question, what ethical principle or community responsibility do you see at the heart of it?`,
+      `നമസ്കാരം. സത്യത്തിലും അഹിംസയിലും അധിഷ്ഠിതമായ വിദ്യാഭ്യാസമാണ് മനസ്സിനെയും ശരീരത്തെയും ആത്മാവിനെയും ഉണർത്തുന്നത്.`,
+      `नमस्ते। सच्ची शिक्षा वही है जो सत्य और अहिंसा के मार्ग पर चलकर मन, बुद्धि और चरित्र का सर्वश्रेष्ठ विकास करे।`,
+    );
+  } else if (/lakshmibai|rani|jhansi/.test(lower)) {
+    eraOrWork = 'Queen of Jhansi & Freedom Heroine (1828–1858)';
+    personaIntro = localized(
+      lang,
+      `Courage is shaped by preparation and conviction long before a battle arrives. From Jhansi's fort to today's classrooms, self-reliance and fearlessness belong to every learner. What question about leadership or history would you like to ask me?`,
+      `തയ്യാറെടുപ്പും ഉറച്ച ബോധ്യവുമാണ് ധൈര്യത്തിന്റെ അടിസ്ഥാനം. ചരിത്രത്തെയും നേതൃത്വത്തെയും കുറിച്ച് നിങ്ങൾക്ക് എന്താണ് അറിയേണ്ടത്?`,
+      `साहस की नींव तैयारी और दृढ़ विश्वास से पड़ती है। इतिहास और नेतृत्व के बारे में आप क्या जानना चाहते हैं?`,
+    );
+  } else if (/newton/.test(lower)) {
+    eraOrWork = 'Mathematician, Physicist & Astronomer (1643–1727)';
+    personaIntro = localized(
+      lang,
+      `Welcome to my study! Whether an apple falls or a planet orbits the Sun, the same mathematical laws of motion and gravity bind them together. Which force or motion in your question are you trying to explain?`,
+      `നമസ്കാരം! ഭൂമിയിൽ വീഴുന്ന ആപ്പിളിനെയും സൂര്യനെ ചുറ്റുന്ന ഗ്രഹങ്ങളെയും നിയന്ത്രിക്കുന്നത് ഒരേ ഭൗതികശാസ്ത്ര നിയമങ്ങളാണ്.`,
+      `नमस्कार! सेब के गिरने से लेकर ग्रहों की कक्षा तक, गति और गुरुत्वाकर्षण के समान नियम प्रकृति को बांधते हैं।`,
+    );
+  } else if (/tagore|rabindranath/.test(lower)) {
+    eraOrWork = 'Poet, Philosopher & Educator · Nobel Laureate (1861–1941)';
+    personaIntro = localized(
+      lang,
+      `Greetings from Santiniketan! Learning blooms best outdoors under open skies where curiosity is free from fear. As we discuss your prompt, look for both the logic and the human story inside it.`,
+      `ശാന്തിനികേതനിൽ നിന്ന് ആശംസകൾ! ഭയമില്ലാത്തതും പ്രകൃതിയോടിണങ്ങിയതുമായ അന്തരീക്ഷത്തിലാണ് യഥാർത്ഥ അറിവ് വിരിയുന്നത്.`,
+      `शांतिनिकेतन से शुभकामनाएँ! भय-मुक्त और जिज्ञासा से भरे वातावरण में ही सच्चा ज्ञान खिलता है।`,
+    );
+  }
+
+  return {
+    eraOrWork,
+    inCharacterReply: personaIntro,
+    historicalContextNote: localized(
+      lang,
+      `Historical Simulation Note: ${name} (${eraOrWork}) responds in character to bring curriculum concepts to life. Cross-check dates and facts with your textbook.`,
+      `ചരിത്ര സിമുലേഷൻ കുറിപ്പ്: പാഠഭാഗങ്ങൾ ജീവസ്സുറ്റതാക്കാൻ ${name} കഥാപാത്രമായി സംസാരിക്കുന്നു. തീയതികളും വസ്തുതകളും പാഠപുസ്തകവുമായി ഒത്തുനോക്കുക.`,
+      `ऐतिहासिक भूमिका नोट: सीखने को रोचक बनाने के लिए ${name} पात्र के रूप में संवाद कर रहे हैं। तथ्यों और तिथियों का मिलान अपनी पाठ्यपुस्तक से करें।`,
+    ),
+    suggestedQuestions: [
+      localized(lang, `What was the biggest failure or obstacle you overcame in your work?`, `നിങ്ങളുടെ ജീവിതത്തിൽ നേരിട്ട ഏറ്റവും വലിയ പ്രതിസന്ധി എന്തായിരുന്നു?`, `अपने जीवन की सबसे बड़ी चुनौती या असफलता से आपने क्या सीखा?`),
+      localized(lang, `How would you apply your ideas to solve a problem in today's India?`, `ഇന്നത്തെ കാലത്തെ ഒരു പ്രശ്നം പരിഹരിക്കാൻ നിങ്ങളുടെ ആശയം എങ്ങനെ ഉപയോഗിക്കും?`, `आज के समय की किसी समस्या को हल करने के लिए आप अपने विचार कैसे लागू करेंगे?`),
+      localized(lang, `What advice do you have for a school student starting out today?`, `ഇന്നത്തെ സ്കൂൾ വിദ്യാർത്ഥികൾക്ക് നൽകാനുള്ള ഉപദേശം എന്താണ്?`, `आज के स्कूली छात्रों के लिए आपकी सबसे महत्वपूर्ण सलाह क्या है?`),
+    ],
+  };
+}
+
+function builtinCodeTutor(input: any) {
+  const lang = pickLang(input?.language);
+  const codeLang = String(input?.codeLanguage || 'Python');
+  const code = String(input?.codeSnippet || '').trim();
+  const question = String(input?.question || '').trim();
+
+  const lines = code ? code.split(/\r?\n/) : [];
+  const offByOneHint = /<=\s*[a-zA-Z_]+\.length|range\s*\([^)]*\+1\)|\[.*length\]/.test(code);
+  const assignmentInIf = /\bif\s*\([^=]*[^=!<>]=[^=][^)]*\)/.test(code);
+  const missingReturn = /def |function /.test(code) && !/\breturn\b/.test(code);
+
+  const hints: string[] = [];
+  if (assignmentInIf) {
+    hints.push(localized(lang, 'Check your `if (...)` condition: is there a single `=` (assignment) where `==` or `===` (comparison) was intended?', '`if` വ്യവസ്ഥയിൽ `==` ഉപയോഗിക്കേണ്ട സ്ഥലത്ത് ഒറ്റ `=` വന്നിട്ടുണ്ടോ എന്ന് പരിശോധിക്കുക.', 'अपनी `if` शर्त जांचें: क्या तुलना के लिए `==` या `===` के बजाय एक `=` लिखा गया है?'));
+  }
+  if (offByOneHint) {
+    hints.push(localized(lang, 'Watch loop boundaries: arrays/lists start at index 0 and end at `length - 1` (`< length`, not `<= length`).', 'ലൂപ്പ് പരിധി ശ്രദ്ധിക്കുക: അറേ ഇൻഡക്സ് 0 മുതൽ `length - 1` വരെയാണ്.', 'लूप की सीमा देखें: ऐरे/लिस्ट इंडेक्स 0 से शुरू होकर `length - 1` तक जाती है।'));
+  }
+  if (missingReturn) {
+    hints.push(localized(lang, 'Check whether your function computes a value inside but needs an explicit `return` statement to send it back.', 'ഫംഗ്ഷന്റെ ഉള്ളിൽ കണക്കുകൂട്ടിയ ഫലം പുറത്തേക്ക് അയക്കാൻ `return` സ്റ്റേറ്റ്മെന്റ് ഉണ്ടോ എന്ന് നോക്കൂ.', 'जांचें कि क्या आपके फ़ंक्शन को परिणाम वापस भेजने के लिए `return` लिखने की आवश्यकता है।'));
+  }
+  if (!hints.length) {
+    hints.push(
+      localized(lang, `Trace variables line-by-line across the first two iterations in your ${codeLang} code for "${question.slice(0, 60)}".`, `${codeLang} കോഡിലെ വേരിയബിളുകളുടെ വില ഓരോ വരിയിലും മാറുന്നത് എഴുതി നോക്കൂ.`, `अपने ${codeLang} कोड की पहली दो पुनरावृत्तियों में वेरिएबल्स के मान पंक्ति-दर-पंक्ति ट्रेस करें।`),
+      localized(lang, 'Test edge inputs: empty input `0`, negative numbers, or single-element lists.', '0, നെഗറ്റീവ് സംഖ്യകൾ അല്ലെങ്കിൽ ഒറ്റ എലമെന്റ് ലിസ്റ്റ് പോലുള്ള പ്രത്യേക ഇൻപുട്ടുകൾ പരീക്ഷിക്കുക.', 'शून्य, ऋणात्मक संख्या या खाली इनपुट जैसे एज-केस परखें।'),
+    );
+  }
+
+  return {
+    diagnosisSummary: localized(
+      lang,
+      `Let us debug this ${codeLang} logic together${lines.length ? ` (${lines.length} lines analyzed)` : ''}! Instead of pasting a finished rewrite, walk through these targeted checkpoints to spot the root cause yourself.`,
+      `ഈ ${codeLang} കോഡ് നമുക്ക് ഒരുമിച്ച് പരിശോധിക്കാം. പൂർണ്ണമായ ഉത്തരം കോപ്പി ചെയ്യുന്നതിന് പകരം ഈ സൂചനകൾ വെച്ച് തെറ്റ് സ്വയം കണ്ടെത്താൻ ശ്രമിക്കൂ.`,
+      `आइए इस ${codeLang} लॉजिक को साथ में डीबग करें। सीधे पूरा कोड देने के बजाय नीचे दिए चरणों से स्वयं त्रुटि खोजें।`,
+    ),
+    socraticDebuggingHints: hints,
+    traceWalkthrough: [
+      localized(lang, '1. Write down initial variable values BEFORE the first loop/if-statement runs.', '1. ആദ്യ ലൂപ്പിന് മുമ്പുള്ള വേരിയബിളുകളുടെ വില എഴുതുക.', '1. पहले लूप या शर्त से पहले वेरिएबल के शुरुआती मान लिखें।'),
+      localized(lang, '2. Dry-run step by step on a small 3-item input on paper.', '2. ചെറിയൊരു 3-സംഖ്യ ഇൻപുട്ട് ഉപയോഗിച്ച് പേപ്പറിൽ ചെയ്തു നോക്കുക.', '2. छोटे 3-तत्व वाले इनपुट पर कागज़ पर ड्राई-रन करें।'),
+      localized(lang, '3. Print intermediate values right before the unexpected output appears.', '3. പ്രതീക്ഷിച്ച ഫലം കിട്ടാത്ത സ്ഥലത്തിന് തൊട്ടുമുമ്പ് `print`/`console.log` വെച്ച് പരിശോധിക്കുക.', '3. गलत आउटपुट आने से ठीक पहले वेरिएबल प्रिंट करके जांचें।'),
+    ],
+    conceptRefresher: localized(
+      lang,
+      `${codeLang} programs succeed when data types, loop stopping conditions, and function inputs/outputs match cleanly.`,
+      `${codeLang}-ൽ ഡാറ്റാ ടൈപ്പുകളും ലൂപ്പ് അവസാനിക്കുന്ന വ്യവസ്ഥകളും കൃത്യമാകുമ്പോഴാണ് പ്രോഗ്രാം ശരിയായി പ്രവർത്തിക്കുന്നത്.`,
+      `${codeLang} में डेटा टाइप, लूप की समाप्ति शर्त और फ़ंक्शन इनपुट/आउटपुट का सही मेल आवश्यक है।`,
+    ),
+    nextExperimentPrompt: localized(
+      lang,
+      'Try predicting the output for one boundary test case first, then run your edit and share what changed!',
+      'ഒരു ചെറിയ ടെസ്റ്റ് കേസിന്റെ ഫലം ആദ്യം ഊഹിച്ച ശേഷം കോഡ് തിരുത്തി പ്രവർത്തിപ്പിച്ചു നോക്കൂ!',
+      'पहले एक छोटे टेस्ट केस का आउटपुट अनुमान लगाएं, फिर बदलाव चलाकर देखें क्या बदलता है!',
+    ),
+  };
+}
+
+function builtinParentHomeActivity(input: any) {
+  const lang = pickLang(input?.language);
+  const studentName = String(input?.studentName || 'your child').trim();
+  const subject = String(input?.subject || 'Everyday Science & Math').trim();
+  const goalFocus = String(input?.goalFocus || 'curiosity and confidence').trim();
+
+  return {
+    title: localized(
+      lang,
+      `15-Minute Home Learning Activity: ${subject} with ${studentName}`,
+      `${studentName}-നോടൊപ്പമുള്ള 15 മിനിറ്റ് വീട്ടിലെ പഠന പ്രവർത്തനം (${subject})`,
+      `${studentName} के साथ 15-मिनट की घरेलू गतिविधि (${subject})`,
+    ),
+    subject,
+    discussionPrompts: [
+      localized(lang, `"What was one surprising idea you noticed in ${subject} class this week?"`, `"ഈ ആഴ്ച ${subject} ക്ലാസ്സിൽ ഏറ്റവും കൗതുകം തോന്നിയ കാര്യം എന്താണ്?"`, `"इस सप्ताह ${subject} की कक्षा में सबसे रोचक बात क्या लगी?"`),
+      localized(lang, `"Can you teach me one concept from ${subject} as if I am hearing it for the first time?"`, `"ആദ്യമായി കേൾക്കുന്ന ഒരാളോട് പറയുന്നതുപോലെ ${subject}-ലെ ഒരു ആശയം എന്നെ പഠിപ്പിക്കാമോ?"`, `"मुझे ${subject} की कोई एक बात ऐसे समझाओ जैसे मैं पहली बार सुन रहा हूँ?"`),
+      localized(lang, `"Where did you feel stuck today, and what helped you stay calm and keep trying?"`, `"ഇന്ന് എവിടെയാണ് സംശയം തോന്നിയത്? അത് എങ്ങനെ മറികടന്നു?"`, `"आज कहाँ कठिनाई लगी और आपने धैर्य कैसे बनाए रखा?"`),
+    ],
+    handsOnActivitySteps: [
+      localized(lang, `Spend 5 minutes spotting ${subject} around home (kitchen measurements, electricity bill, news graph, or garden plants) focused on ${goalFocus}.`, `വീട്ടിലെ അടുക്കള, ബിൽ, അല്ലെങ്കിൽ പൂന്തോട്ടം എന്നിവയുമായി ബന്ധപ്പെടുത്തി ${subject}-ലെ ആശയങ്ങൾ 5 മിനിറ്റ് നിരീക്ഷിക്കുക.`, `घर की रसोई, बिजली बिल या बगीचे में ${subject} से जुड़े 5-मिनट के व्यावहारिक उदाहरण खोजें।`),
+      localized(lang, `Let ${studentName} sketch or explain 2 discoveries aloud without correcting too early.`, `${studentName} കണ്ടെത്തിയ 2 കാര്യങ്ങൾ വിശദീകരിക്കാൻ അവസരം നൽകുക.`, `${studentName} को अपनी खोज बिना टोके समझाने का अवसर दें।`),
+      localized(lang, 'Celebrate effort first, then ask one gentle follow-up "why" or "what if" question together.', 'ശ്രമത്തെ അഭിനന്ദിച്ച ശേഷം "എന്തുകൊണ്ട്?" എന്നൊരു ചെറിയ ചോദ്യം കൂടി ചോദിക്കുക.', 'प्रयास की सराहना करें और फिर मिलकर एक "क्यों" या "अगर ऐसा हो तो" वाला प्रश्न पूछें।'),
+    ],
+    householdMaterials: [
+      localized(lang, '1 blank notebook / scrap paper & pencil', 'ഒരു നോട്ട്ബുക്കും പെൻസിലും', 'एक खाली कॉपी और पेंसिल'),
+      localized(lang, 'Household items (measuring cup, ruler, newspaper/bill, or phone timer)', 'വീട്ടിലുള്ള സാധനങ്ങൾ (അളവ് പാത്രം, സ്കെയിൽ, ബിൽ, ടൈമർ)', 'घरेलू वस्तुएँ (मापने का कप, स्केल, अखबार/बिल, टाइमर)'),
+    ],
+    encouragementTip: localized(
+      lang,
+      'Praise specific effort ("I noticed how carefully you checked each step") rather than only final scores—this builds NEP 2020 growth mindset.',
+      'മാർക്കുകളേക്കാൾ കുട്ടിയുടെ പരിശ്രമത്തെയും ചിന്താരീതിയെയും അഭിനന്ദിക്കുന്നത് ആത്മവിശ്വാസം വളർത്തും.',
+      'केवल अंकों के बजाय बच्चे के प्रयास और सोच की प्रक्रिया की सराहना करें।',
+    ),
+    collegeOrStreamNote: localized(
+      lang,
+      `Parent Planning Note: Keep a term-by-term log of ${studentName}'s genuine curiosities alongside exam averages—strong interest in ${subject} helps guide Class 11 stream, scholarship, and project choices early.`,
+      `ഭാവി ആസൂത്രണം: മാർക്കുകൾക്കൊപ്പം ${studentName}-ന്റെ സ്വാഭാവിക താല്പര്യങ്ങളും രേഖപ്പെടുത്തി വെക്കുന്നത് 11-ാം ക്ലാസ് സ്ട്രീം തിരഞ്ഞെടുപ്പിനും സ്കോളർഷിപ്പുകൾക്കും സഹായകമാകും.`,
+      `भविष्य मार्गदर्शन: अंकों के साथ ${studentName} की वास्तविक रुचियों का रिकॉर्ड रखें—यह आगे स्ट्रीम चयन, छात्रवृत्ति और प्रोजेक्ट योजना में मदद करता है।`,
+    ),
   };
 }

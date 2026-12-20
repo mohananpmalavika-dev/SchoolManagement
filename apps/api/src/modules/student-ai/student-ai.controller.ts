@@ -1,5 +1,5 @@
 import { UserRole } from '@krypton/types';
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 
@@ -9,13 +9,19 @@ import { Roles } from '../../common/decorators/roles.decorator';
 
 import {
   CareerGuideDto,
+  CodeTutorDto,
+  DebateDto,
   DoubtSolverDto,
   HomeworkReviewDto,
+  ParentHomeActivityDto,
   PracticeQuizDto,
   ProgressDigestDto,
   RevisionPlanDto,
+  RoleplayDto,
   StudentScopeQueryDto,
+  UpdateParentAIControlsDto,
   WellbeingCheckinDto,
+  WritingCoachDto,
 } from './dto/student-ai.dto';
 import { StudentAIService } from './student-ai.service';
 
@@ -91,5 +97,80 @@ export class StudentAIController {
   @ApiOperation({ summary: 'Student study wellbeing check-in and optional teacher/counselor support ticket' })
   wellbeingCheckin(@CurrentUser() user: CurrentUserData, @Body() dto: WellbeingCheckinDto) {
     return this.service.submitWellbeingCheckin(user, dto);
+  }
+
+  @Post('writing-coach')
+  @Throttle({ default: { limit: 12, ttl: 60000 } })
+  @ApiOperation({ summary: 'Khanmigo-style Socratic essay, story & admissions writing coach (no ghostwriting)' })
+  writingCoach(@CurrentUser() user: CurrentUserData, @Body() dto: WritingCoachDto) {
+    return this.service.writingCoach(user, dto);
+  }
+
+  @Post('debate')
+  @Throttle({ default: { limit: 12, ttl: 60000 } })
+  @ApiOperation({ summary: 'Guided academic debate partner with rebuttal & evidence feedback' })
+  debate(@CurrentUser() user: CurrentUserData, @Body() dto: DebateDto) {
+    return this.service.debateArena(user, dto);
+  }
+
+  @Post('roleplay')
+  @Throttle({ default: { limit: 12, ttl: 60000 } })
+  @ApiOperation({ summary: 'Interactive historical & literary character conversation simulator' })
+  roleplay(@CurrentUser() user: CurrentUserData, @Body() dto: RoleplayDto) {
+    return this.service.roleplayChat(user, dto);
+  }
+
+  @Post('code-tutor')
+  @Throttle({ default: { limit: 12, ttl: 60000 } })
+  @ApiOperation({ summary: 'Socratic coding & STEM logic debugger without copy-paste spoilers' })
+  codeTutor(@CurrentUser() user: CurrentUserData, @Body() dto: CodeTutorDto) {
+    return this.service.codeTutor(user, dto);
+  }
+
+  @Get('parent/oversight')
+  @Roles(
+    UserRole.PARENT,
+    UserRole.TEACHER,
+    UserRole.CLASS_TEACHER,
+    UserRole.SCHOOL_OWNER,
+    UserRole.PRINCIPAL,
+    UserRole.DEPUTY_PRINCIPAL,
+    UserRole.SCHOOL_ADMIN,
+    UserRole.SUPER_ADMIN,
+  )
+  @ApiOperation({ summary: 'Parent child AI transcript history, safety moderation alerts, and guardrail status' })
+  parentOversight(@CurrentUser() user: CurrentUserData, @Query() query: StudentScopeQueryDto) {
+    return this.service.getParentOversight(user, query.studentId);
+  }
+
+  @Patch('parent/controls')
+  @Roles(
+    UserRole.PARENT,
+    UserRole.SCHOOL_OWNER,
+    UserRole.PRINCIPAL,
+    UserRole.DEPUTY_PRINCIPAL,
+    UserRole.SCHOOL_ADMIN,
+    UserRole.SUPER_ADMIN,
+  )
+  @ApiOperation({ summary: 'Update parent safety controls & daily AI usage guardrails for linked child' })
+  updateParentControls(@CurrentUser() user: CurrentUserData, @Body() dto: UpdateParentAIControlsDto) {
+    return this.service.updateParentControls(user, dto);
+  }
+
+  @Post('parent/home-activity')
+  @Roles(
+    UserRole.PARENT,
+    UserRole.TEACHER,
+    UserRole.CLASS_TEACHER,
+    UserRole.SCHOOL_OWNER,
+    UserRole.PRINCIPAL,
+    UserRole.DEPUTY_PRINCIPAL,
+    UserRole.SCHOOL_ADMIN,
+    UserRole.SUPER_ADMIN,
+  )
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @ApiOperation({ summary: 'Generate parent-child home discussion prompts, activities & college/stream notes' })
+  parentHomeActivity(@CurrentUser() user: CurrentUserData, @Body() dto: ParentHomeActivityDto) {
+    return this.service.generateParentHomeActivity(user, dto);
   }
 }

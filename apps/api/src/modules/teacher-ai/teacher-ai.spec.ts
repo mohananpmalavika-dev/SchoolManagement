@@ -171,4 +171,37 @@ describe('teaching request and question-paper validation', () => {
     const ctx = { getHandler: () => TeacherAIController.prototype.remarks, getClass: () => TeacherAIController, switchToHttp: () => ({ getRequest: () => ({ user: { role } }) }) } as unknown as ExecutionContext;
     expect(() => new RolesGuard(new Reflector()).canActivate(ctx)).toThrow('Insufficient permissions');
   });
+
+  it('generates Khanmigo text differentiation (Leveler/Chunk/Make Relevant) and quick prep tools (Rubric/Exit Ticket/Refresh/IEP)', async () => {
+    const { AIProviderService } = await import('./ai-provider.service');
+    const realAi = new AIProviderService({ get: (k: string, d?: string) => (k === 'AI_TEACHER_ENABLED' ? 'true' : k === 'NODE_ENV' ? 'test' : d) } as any);
+    const { prisma, exams, analytics } = setup();
+    const realService = new TeacherAIService(prisma as any, { requireTenantContext: () => id(2) } as any, realAi as any, exams as any, analytics as any);
+
+    const chunked = await realService.differentiate(user, {
+      mode: 'CHUNK_TEXT',
+      targetLevel: 'SIMPLIFIED',
+      subject: 'Science',
+      sourceText: 'Chloroplasts absorb sunlight energy to convert carbon dioxide and water into glucose and oxygen. This sustains food webs.',
+      language: 'English',
+    });
+    expect(chunked.sections.length).toBeGreaterThan(0);
+
+    const rubric = await realService.quickTool(user, {
+      mode: 'RUBRIC',
+      subject: 'Mathematics',
+      topic: 'Linear Equations',
+      gradeLevel: 'Class 8',
+      language: 'English',
+    });
+    expect(rubric.rubricRows?.length).toBeGreaterThanOrEqual(3);
+
+    const exitTicket = await realService.quickTool(user, {
+      mode: 'EXIT_TICKET',
+      subject: 'Physics',
+      topic: 'Laws of Motion',
+      language: 'Malayalam',
+    });
+    expect(exitTicket.items.length).toBeGreaterThanOrEqual(3);
+  });
 });

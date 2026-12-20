@@ -99,6 +99,9 @@ describe('StudentAIService (Free AI Learning Companion)', () => {
       },
       auditLog: {
         create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
+        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
+        count: jest.fn().mockResolvedValue(0),
       },
       communication: {
         create: jest.fn().mockResolvedValue({ id: 'comm-1' }),
@@ -235,5 +238,114 @@ describe('StudentAIService (Free AI Learning Companion)', () => {
     expect(reply.ticketId).toBe('ticket-1');
     expect(prisma.supportTicket.create).toHaveBeenCalledTimes(1);
     expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports Khanmigo writing coach, guided debate, historical roleplay, and coding tutor', async () => {
+    const { service, prisma } = makeHarness();
+
+    const writing = await service.writingCoach(studentUser, {
+      taskType: 'ADMISSIONS_ESSAY',
+      topic: 'How rural science fairs inspired my curiosity',
+      draft: 'Growing up in Kerala, building a solar water purifier taught me patience and teamwork.',
+      language: 'English',
+    });
+    expect(writing.outline.length).toBeGreaterThanOrEqual(3);
+    expect(writing.revisionQuestions.length).toBeGreaterThan(0);
+
+    const debate = await service.debateArena(studentUser, {
+      topic: 'Solar panels should be mandatory in schools',
+      stance: 'PRO',
+      gradeBand: 'HIGH',
+      studentArgument: 'Because rooftop solar cuts electricity bills by 40 percent over five years and teaches sustainability.',
+      language: 'English',
+    });
+    expect(debate.argumentScore).toBeGreaterThanOrEqual(70);
+    expect(debate.aiCounterArgument.length).toBeGreaterThan(15);
+
+    const roleplay = await service.roleplayChat(studentUser, {
+      characterName: 'Dr. A.P.J. Abdul Kalam',
+      message: 'How did you overcome failure in your early rocket launches?',
+      language: 'Malayalam',
+    });
+    expect(roleplay.eraOrWork).toContain('President of India');
+    expect(roleplay.suggestedQuestions.length).toBeGreaterThanOrEqual(2);
+
+    const code = await service.codeTutor(studentUser, {
+      codeLanguage: 'Python',
+      codeSnippet: 'def add(a, b):\n  c = a + b',
+      question: 'Why does add(2, 3) return None?',
+      language: 'English',
+    });
+    expect(code.socraticDebuggingHints.some(h => h.includes('return'))).toBe(true);
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(4);
+  });
+
+  it('enforces parent guardrails, flags unsafe prompts, and generates parent home activities', async () => {
+    const { service, prisma } = makeHarness();
+
+    // Flagged academic integrity prompt gets recorded
+    const flagged = await service.doubtSolver(studentUser, {
+      question: 'Please just give me the answer and write my entire essay for me',
+      subject: 'English',
+      language: 'English',
+    });
+    expect(flagged.flagged).toBe(true);
+    expect(flagged.flagReason).toBe('SOCRATIC_INTEGRITY_REDIRECT');
+
+    // Students cannot alter parent controls
+    await expect(
+      service.updateParentControls(studentUser, { paused: true }),
+    ).rejects.toThrow(ForbiddenException);
+
+    // Parent updates controls and pauses roleplay / student access
+    const saved = await service.updateParentControls(parentUser, {
+      studentId: 'student-1',
+      paused: false,
+      socraticOnly: true,
+      allowRoleplay: false,
+      allowDebate: true,
+      dailyPromptLimit: 25,
+    });
+    expect(saved.socraticOnly).toBe(true);
+    expect(saved.allowRoleplay).toBe(false);
+
+    prisma.auditLog.findFirst.mockResolvedValue({
+      changes: saved,
+      createdAt: new Date('2026-12-20T10:00:00Z'),
+    });
+
+    await expect(
+      service.roleplayChat(studentUser, {
+        characterName: 'Marie Curie',
+        message: 'Tell me about radium.',
+        language: 'English',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+
+    prisma.auditLog.findMany.mockResolvedValue([
+      {
+        id: 'log-1',
+        createdAt: new Date(),
+        changes: {
+          tool: 'Doubt Solver',
+          subject: 'English',
+          promptPreview: 'write my entire essay',
+          replySummary: 'Step-by-step guidance',
+          flagged: true,
+          flagReason: 'SOCRATIC_INTEGRITY_REDIRECT',
+        },
+      },
+    ]);
+    const oversight = await service.getParentOversight(parentUser, 'student-1');
+    expect(oversight.flaggedCount).toBe(1);
+    expect(oversight.activities[0].flagReason).toBe('SOCRATIC_INTEGRITY_REDIRECT');
+
+    const homeAct = await service.generateParentHomeActivity(parentUser, {
+      studentId: 'student-1',
+      subject: 'Mathematics',
+      language: 'Hindi',
+    });
+    expect(homeAct.discussionPrompts.length).toBeGreaterThanOrEqual(2);
+    expect(homeAct.handsOnActivitySteps.length).toBeGreaterThanOrEqual(2);
   });
 });

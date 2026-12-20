@@ -7,7 +7,7 @@ import { CurrentUser, CurrentUserData } from '../../common/decorators/current-us
 import { Roles } from '../../common/decorators/roles.decorator';
 import { TenantGuard } from '../../common/guards/tenant.guard';
 
-import { ClassTermDto, CopilotQueryDto, GenerateLessonPlanDto, GenerateQuizDto, GenerateRemarksDto, GenerateSchemeOfWorkDto, RiskReviewDto, SaveRemarkDto, ShareLessonToChatDto } from './dto/teacher-ai.dto';
+import { ClassTermDto, CopilotQueryDto, DifferentiateTextDto, GenerateLessonPlanDto, GenerateQuizDto, GenerateRemarksDto, GenerateSchemeOfWorkDto, RiskReviewDto, SaveRemarkDto, ShareLessonToChatDto, TeacherQuickToolDto } from './dto/teacher-ai.dto';
 import { TeacherAIService } from './teacher-ai.service';
 
 @ApiTags('teacher-ai')
@@ -30,4 +30,6 @@ export class TeacherAIController {
   @Post('copilot-query') @Roles(UserRole.TEACHER, UserRole.CLASS_TEACHER, UserRole.EXAM_OFFICER, UserRole.SCHOOL_OWNER, UserRole.PRINCIPAL, UserRole.DEPUTY_PRINCIPAL, UserRole.SCHOOL_ADMIN, UserRole.SUPER_ADMIN) @Throttle({ default: { limit: 20, ttl: 60000 } }) copilotQuery(@CurrentUser() user: CurrentUserData, @Body() dto: CopilotQueryDto) { return this.service.copilotQuery(user, dto); }
   @Post('risk-review') @Roles(UserRole.SCHOOL_OWNER, UserRole.PRINCIPAL, UserRole.DEPUTY_PRINCIPAL, UserRole.SCHOOL_ADMIN)
   @Throttle({ default: { limit: 8, ttl: 60000 } }) risk(@CurrentUser() user: CurrentUserData, @Body() dto: RiskReviewDto) { return this.service.riskReview(user, dto); }
+  @Post('differentiate') @Throttle({ default: { limit: 12, ttl: 60000 } }) differentiate(@CurrentUser() user: CurrentUserData, @Body() dto: DifferentiateTextDto) { return this.service.differentiate(user, dto); }
+  @Post('quick-tool') @Throttle({ default: { limit: 12, ttl: 60000 } }) quickTool(@CurrentUser() user: CurrentUserData, @Body() dto: TeacherQuickToolDto) { return this.service.quickTool(user, dto); }
 }

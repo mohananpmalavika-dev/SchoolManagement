@@ -7,31 +7,43 @@ import {
   CalendarDays,
   Camera,
   CheckCircle2,
+  Code2,
   Compass,
   Copy,
   FileCheck,
   HeartHandshake,
   HelpCircle,
   Lightbulb,
+  MessageSquare,
+  PenTool,
   RefreshCw,
+  Scale,
   Send,
   Sparkles,
   Target,
   Zap,
 } from 'lucide-react';
 import type {
+  CodeLanguage,
+  DebateGradeBand,
+  DebateStance,
   DoubtSolverMode,
   PracticeQuizDifficulty,
   StudentAIOverview,
   StudentCareerGuideResponse,
+  StudentCodeTutorResponse,
+  StudentDebateResponse,
   StudentDoubtSolverResponse,
   StudentHomeworkReviewResponse,
   StudentPracticeQuizResponse,
   StudentProgressDigestResponse,
   StudentRevisionPlanResponse,
+  StudentRoleplayResponse,
   StudentWellbeingCheckinResponse,
+  StudentWritingCoachResponse,
   TeachingLanguage,
   WellbeingMood,
+  WritingCoachTask,
 } from '@krypton/types';
 import {
   askDoubtSolver,
@@ -41,22 +53,40 @@ import {
   fetchStudentAIOverview,
   generatePracticeQuiz,
   reviewHomeworkDraft,
+  runCodeTutor,
+  runDebateTurn,
+  runRoleplayChat,
+  runWritingCoach,
   sendWellbeingCheckin,
 } from '@/lib/student-ai-client';
 import { dateLabel, messageFor } from '@/lib/workspace';
 import { EmptyState, PageHeading, Panel, StatCard, StatusPill } from './WorkspaceUI';
 import { Button } from './ui';
 
-type TabKey = 'doubt' | 'practice' | 'homework' | 'revision' | 'career' | 'digest' | 'wellbeing';
+type TabKey = 'doubt' | 'practice' | 'homework' | 'writing' | 'debate' | 'roleplay' | 'code' | 'revision' | 'career' | 'digest' | 'wellbeing';
 
 const TABS: { key: TabKey; label: string; icon: typeof Sparkles }[] = [
   { key: 'doubt', label: 'Doubt Solver', icon: Bot },
+  { key: 'writing', label: 'Writing Coach', icon: PenTool },
+  { key: 'debate', label: 'Debate Arena', icon: Scale },
+  { key: 'roleplay', label: 'Historical Chat', icon: MessageSquare },
+  { key: 'code', label: 'Coding Tutor', icon: Code2 },
   { key: 'practice', label: 'Practice Quiz', icon: Zap },
   { key: 'homework', label: 'Homework Check', icon: FileCheck },
   { key: 'revision', label: 'Revision & Flashcards', icon: CalendarDays },
   { key: 'career', label: 'Career & NEP Guide', icon: Compass },
   { key: 'digest', label: 'Progress Digest', icon: BookOpen },
   { key: 'wellbeing', label: 'Study Support', icon: HeartHandshake },
+];
+
+const ROLEPLAY_PRESETS = [
+  'Dr. A.P.J. Abdul Kalam',
+  'Marie Curie',
+  'Ada Lovelace',
+  'Mahatma Gandhi',
+  'Rani Lakshmibai',
+  'Isaac Newton',
+  'Rabindranath Tagore',
 ];
 
 export function StudentAIWorkspace({ studentId }: { studentId?: string }) {
@@ -117,6 +147,31 @@ export function StudentAIWorkspace({ studentId }: { studentId?: string }) {
   const [requestCounselorFollowup, setRequestCounselorFollowup] = useState(false);
   const [mentorTeacherId, setMentorTeacherId] = useState('');
   const [wellbeingReply, setWellbeingReply] = useState<StudentWellbeingCheckinResponse | null>(null);
+
+  // 8. Writing Coach state
+  const [writingTask, setWritingTask] = useState<WritingCoachTask>('ESSAY');
+  const [writingTopic, setWritingTopic] = useState('');
+  const [writingDraft, setWritingDraft] = useState('');
+  const [writingReply, setWritingReply] = useState<StudentWritingCoachResponse | null>(null);
+
+  // 9. Debate Arena state
+  const [debateTopic, setDebateTopic] = useState('Should solar rooftops be mandatory for all Indian schools?');
+  const [debateStance, setDebateStance] = useState<DebateStance>('PRO');
+  const [debateGradeBand, setDebateGradeBand] = useState<DebateGradeBand>('MIDDLE');
+  const [debateArg, setDebateArg] = useState('');
+  const [debateReply, setDebateReply] = useState<StudentDebateResponse | null>(null);
+
+  // 10. Roleplay Chat state
+  const [roleplayCharacter, setRoleplayCharacter] = useState('Dr. A.P.J. Abdul Kalam');
+  const [roleplayCustom, setRoleplayCustom] = useState('');
+  const [roleplayMessage, setRoleplayMessage] = useState('');
+  const [roleplayReply, setRoleplayReply] = useState<StudentRoleplayResponse | null>(null);
+
+  // 11. Coding Tutor state
+  const [codeLang, setCodeLang] = useState<CodeLanguage>('Python');
+  const [codeSnippet, setCodeSnippet] = useState('');
+  const [codeQuestion, setCodeQuestion] = useState('');
+  const [codeReply, setCodeReply] = useState<StudentCodeTutorResponse | null>(null);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -319,6 +374,93 @@ export function StudentAIWorkspace({ studentId }: { studentId?: string }) {
       if (res.ticketId) {
         setNotice('Support check-in sent to your school mentor / counselor.');
       }
+    } catch (err) {
+      setError(messageFor(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleWritingCoach(e: FormEvent) {
+    e.preventDefault();
+    if (!writingTopic.trim() || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await runWritingCoach({
+        studentId,
+        taskType: writingTask,
+        topic: writingTopic.trim(),
+        draft: writingDraft.trim() || undefined,
+        language,
+      });
+      setWritingReply(res);
+    } catch (err) {
+      setError(messageFor(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDebateSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!debateTopic.trim() || !debateArg.trim() || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await runDebateTurn({
+        studentId,
+        topic: debateTopic.trim(),
+        stance: debateStance,
+        gradeBand: debateGradeBand,
+        studentArgument: debateArg.trim(),
+        language,
+      });
+      setDebateReply(res);
+    } catch (err) {
+      setError(messageFor(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRoleplaySubmit(e: FormEvent, promptOverride?: string) {
+    e.preventDefault();
+    const characterName = (roleplayCustom.trim() || roleplayCharacter).trim();
+    const msg = (promptOverride ?? roleplayMessage).trim();
+    if (!characterName || !msg || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await runRoleplayChat({
+        studentId,
+        characterName,
+        message: msg,
+        language,
+      });
+      setRoleplayReply(res);
+      if (!promptOverride) setRoleplayMessage('');
+    } catch (err) {
+      setError(messageFor(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCodeTutor(e: FormEvent) {
+    e.preventDefault();
+    if (!codeQuestion.trim() || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const res = await runCodeTutor({
+        studentId,
+        codeLanguage: codeLang,
+        codeSnippet: codeSnippet.trim() || undefined,
+        question: codeQuestion.trim(),
+        language,
+      });
+      setCodeReply(res);
     } catch (err) {
       setError(messageFor(err));
     } finally {
@@ -894,9 +1036,211 @@ export function StudentAIWorkspace({ studentId }: { studentId?: string }) {
                 <Panel title="Supportive Study Plan" subtitle={wellbeingReply.counselorRecommended ? 'Talking with a trusted teacher is encouraged' : 'Keep up your balanced routine'}>
                   <div className="panel-body space-y-3 text-sm">
                     <p>{wellbeingReply.supportiveMessage}</p>
-                    <ul className="list-disc pl-5 space-y-1">
+            <ul className="list-disc pl-5 space-y-1">
                       {wellbeingReply.recommendedBreakPlan.map((tip, i) => <li key={i}>{tip}</li>)}
                     </ul>
+                  </div>
+                </Panel>
+              )}
+            </div>
+          )}
+
+          {tab === 'writing' && (
+            <div className="content-stack">
+              <Panel title="AI Writing & Essay Coach" subtitle="Build outlines and strengthen thesis, structure & clarity without ghostwriting">
+                <form className="panel-body space-y-4" onSubmit={e => void handleWritingCoach(e)}>
+                  <div className="form-grid">
+                    <div className="field">
+                      <label htmlFor="wc-task">Writing Format</label>
+                      <select id="wc-task" value={writingTask} onChange={e => setWritingTask(e.target.value as WritingCoachTask)}>
+                        <option value="ESSAY">Academic Essay</option>
+                        <option value="STORY">Creative Story</option>
+                        <option value="DEBATE_BRIEF">Speech / Debate Brief</option>
+                        <option value="ADMISSIONS_ESSAY">College / Scholarship Essay (SOP)</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="wc-topic">Essay Prompt or Topic</label>
+                      <input id="wc-topic" required value={writingTopic} onChange={e => setWritingTopic(e.target.value)} placeholder="e.g. Role of Youth in Renewable Energy" />
+                    </div>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="wc-draft">Your Draft (optional — leave blank for an outline first)</label>
+                    <textarea id="wc-draft" rows={5} maxLength={10000} value={writingDraft} onChange={e => setWritingDraft(e.target.value)} placeholder="Paste your opening paragraph or rough draft to receive coach critique..." />
+                  </div>
+                  <Button type="submit" isLoading={busy} disabled={!writingTopic.trim()} leftIcon={<PenTool size={15} />}>Coach My Writing</Button>
+                </form>
+              </Panel>
+
+              {writingReply && (
+                <Panel title={`Writing Coach · ${writingReply.topic}`} subtitle={`Generated via ${writingReply.provider}`}>
+                  <div className="panel-body space-y-4 text-sm">
+                    <p>{writingReply.coachingFeedback}</p>
+                    <div>
+                      <h3 className="font-semibold mb-2">Structured Outline Builder</h3>
+                      <div className="space-y-2">
+                        {writingReply.outline.map((sec, idx) => (
+                          <div key={idx} className="panel p-3">
+                            <strong>{sec.section}</strong>
+                            <p className="mt-1">{sec.purpose}</p>
+                            <p className="muted mt-1">Reflect: {sec.guidingQuestion}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <h3 className="font-semibold mb-1">Revision Questions</h3>
+                      <ol className="list-decimal pl-5 space-y-1">{writingReply.revisionQuestions.map((q, i) => <li key={i}>{q}</li>)}</ol>
+                    </div>
+                    <div>
+                      <h3 className="font-semibold mb-1">Style & Tone Tips</h3>
+                      <ul className="list-disc pl-5 space-y-1">{writingReply.styleAndToneTips.map((t, i) => <li key={i}>{t}</li>)}</ul>
+                    </div>
+                  </div>
+                </Panel>
+              )}
+            </div>
+          )}
+
+          {tab === 'debate' && (
+            <div className="content-stack">
+              <Panel title="Guided Debate Arena" subtitle="Sharpen persuasion, evidence & logic across Foundation, Middle, or High School levels">
+                <form className="panel-body space-y-4" onSubmit={e => void handleDebateSubmit(e)}>
+                  <div className="form-grid">
+                    <div className="field">
+                      <label htmlFor="deb-topic">Debate Resolution</label>
+                      <input id="deb-topic" required value={debateTopic} onChange={e => setDebateTopic(e.target.value)} />
+                    </div>
+                    <div className="field">
+                      <label htmlFor="deb-stance">Your Side</label>
+                      <select id="deb-stance" value={debateStance} onChange={e => setDebateStance(e.target.value as DebateStance)}>
+                        <option value="PRO">PRO (In favor)</option>
+                        <option value="CON">CON (Opposing)</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="deb-band">Level</label>
+                      <select id="deb-band" value={debateGradeBand} onChange={e => setDebateGradeBand(e.target.value as DebateGradeBand)}>
+                        <option value="FOUNDATION">Elementary / Primary</option>
+                        <option value="MIDDLE">Middle School</option>
+                        <option value="HIGH">High School</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="deb-arg">Your Opening Argument or Rebuttal</label>
+                    <textarea id="deb-arg" rows={4} required maxLength={2500} value={debateArg} onChange={e => setDebateArg(e.target.value)} placeholder="State your claim, supporting reasoning, and an example..." />
+                  </div>
+                  <Button type="submit" isLoading={busy} disabled={!debateArg.trim()} leftIcon={<Scale size={15} />}>Present Argument</Button>
+                </form>
+              </Panel>
+
+              {debateReply && (
+                <Panel title={`Debate Judge & Opponent · Argument Score ${debateReply.argumentScore}%`} subtitle={`You argued ${debateReply.studentStance} (${debateReply.gradeBand})`}>
+                  <div className="panel-body space-y-4 text-sm">
+                    <div className="panel p-4">
+                      <strong>Opponent Counter-Argument:</strong>
+                      <p className="mt-1">{debateReply.aiCounterArgument}</p>
+                    </div>
+                    <div>
+                      <h3 className="font-semibold mb-1">Strengths in Your Point</h3>
+                      <ul className="list-disc pl-5 space-y-1">{debateReply.strengthsInYourPoint.map((s, i) => <li key={i}>{s}</li>)}</ul>
+                    </div>
+                    <div>
+                      <h3 className="font-semibold mb-1">Logic & Evidence Feedback</h3>
+                      <ul className="list-disc pl-5 space-y-1">{debateReply.logicAndEvidenceFeedback.map((f, i) => <li key={i}>{f}</li>)}</ul>
+                    </div>
+                    <div className="state-box"><strong>Next Round:</strong> {debateReply.nextChallengePrompt}</div>
+                  </div>
+                </Panel>
+              )}
+            </div>
+          )}
+
+          {tab === 'roleplay' && (
+            <div className="content-stack">
+              <Panel title="Chat with Historical & Literary Figures" subtitle="Interview scientists, poets, and leaders in character to bring lessons alive">
+                <form className="panel-body space-y-4" onSubmit={e => void handleRoleplaySubmit(e)}>
+                  <div className="form-grid">
+                    <div className="field">
+                      <label htmlFor="rp-char">Choose Historical / Literary Figure</label>
+                      <select id="rp-char" value={roleplayCharacter} onChange={e => setRoleplayCharacter(e.target.value)}>
+                        {ROLEPLAY_PRESETS.map(name => <option key={name} value={name}>{name}</option>)}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="rp-custom">Or Enter Any Figure / Literary Character</label>
+                      <input id="rp-custom" value={roleplayCustom} onChange={e => setRoleplayCustom(e.target.value)} placeholder="e.g. Srinivasa Ramanujan, Atticus Finch" />
+                    </div>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="rp-msg">Your Question</label>
+                    <textarea id="rp-msg" rows={3} required maxLength={1500} value={roleplayMessage} onChange={e => setRoleplayMessage(e.target.value)} placeholder="Ask about their discoveries, challenges, or advice for students..." />
+                  </div>
+                  <Button type="submit" isLoading={busy} disabled={!roleplayMessage.trim()} leftIcon={<MessageSquare size={15} />}>Start Conversation</Button>
+                </form>
+              </Panel>
+
+              {roleplayReply && (
+                <Panel title={roleplayReply.characterName} subtitle={roleplayReply.eraOrWork}>
+                  <div className="panel-body space-y-4 text-sm">
+                    <p className="leading-relaxed">{roleplayReply.inCharacterReply}</p>
+                    <p className="muted text-xs">{roleplayReply.historicalContextNote}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {roleplayReply.suggestedQuestions.map((q, idx) => (
+                        <Button key={idx} size="sm" variant="outline" disabled={busy} onClick={() => void handleRoleplaySubmit({ preventDefault() {} } as FormEvent, q)}>
+                          {q}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                </Panel>
+              )}
+            </div>
+          )}
+
+          {tab === 'code' && (
+            <div className="content-stack">
+              <Panel title="Socratic Coding & STEM Logic Tutor" subtitle="Debug loops, functions, and SQL logic with trace hints instead of copy-paste answers">
+                <form className="panel-body space-y-4" onSubmit={e => void handleCodeTutor(e)}>
+                  <div className="form-grid">
+                    <div className="field">
+                      <label htmlFor="code-lang">Language / Track</label>
+                      <select id="code-lang" value={codeLang} onChange={e => setCodeLang(e.target.value as CodeLanguage)}>
+                        <option value="Python">Python</option>
+                        <option value="JavaScript">JavaScript</option>
+                        <option value="HTML/CSS">HTML / CSS</option>
+                        <option value="SQL">SQL</option>
+                        <option value="Pseudocode">Pseudocode / Flowcharts</option>
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="code-q">What is going wrong or what are you building?</label>
+                      <input id="code-q" required value={codeQuestion} onChange={e => setCodeQuestion(e.target.value)} placeholder="e.g. Why is my loop skipping the last item?" />
+                    </div>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="code-snippet">Paste Code Snippet (optional)</label>
+                    <textarea id="code-snippet" rows={6} className="font-mono text-xs" maxLength={6000} value={codeSnippet} onChange={e => setCodeSnippet(e.target.value)} placeholder="Paste your Python, JS, HTML, or SQL code here..." />
+                  </div>
+                  <Button type="submit" isLoading={busy} disabled={!codeQuestion.trim()} leftIcon={<Code2 size={15} />}>Guide My Debugging</Button>
+                </form>
+              </Panel>
+
+              {codeReply && (
+                <Panel title={`${codeReply.codeLanguage} Logic Tutor`} subtitle={`Generated via ${codeReply.provider}`}>
+                  <div className="panel-body space-y-4 text-sm">
+                    <p>{codeReply.diagnosisSummary}</p>
+                    <div>
+                      <h3 className="font-semibold mb-1">Socratic Debugging Hints</h3>
+                      <ol className="list-decimal pl-5 space-y-1">{codeReply.socraticDebuggingHints.map((h, i) => <li key={i}>{h}</li>)}</ol>
+                    </div>
+                    <div>
+                      <h3 className="font-semibold mb-1">Dry-Run Trace Walkthrough</h3>
+                      <ul className="list-disc pl-5 space-y-1">{codeReply.traceWalkthrough.map((t, i) => <li key={i}>{t}</li>)}</ul>
+                    </div>
+                    <p><strong>Concept Refresher:</strong> {codeReply.conceptRefresher}</p>
+                    <div className="state-box"><strong>Next Experiment:</strong> {codeReply.nextExperimentPrompt}</div>
                   </div>
                 </Panel>
               )}

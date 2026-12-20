@@ -13,3 +13,30 @@ export interface AIRemarkResult { remarks: GeneratedRemark[]; model: string; gen
 export interface AIQuestion { type: 'MCQ' | 'SHORT_ANSWER'; question: string; options: string[]; answer: string; explanation: string; marks: number }
 export interface AIQuestionPaper { title: string; instructions: string; questions: AIQuestion[]; warnings: string[]; model: string; generatedAt: string }
 export interface AIRiskReview { students: { studentId: string; priority: 'HIGH' | 'MODERATE' | 'LOW' | 'INSUFFICIENT_DATA'; reasons: string[]; supportPlan: string[] }[]; model: string; generatedAt: string }
+export type DifferentiateMode = 'LEVELER' | 'CHUNK_TEXT' | 'MAKE_RELEVANT';
+export type ReadingLevelBand = 'PRIMARY' | 'MIDDLE' | 'HIGH' | 'SIMPLIFIED';
+export type TeacherQuickToolMode = 'RUBRIC' | 'EXIT_TICKET' | 'REFRESH_KNOWLEDGE' | 'IEP_SMART_GOALS';
+
+export interface TeacherDifferentiateResponse {
+  mode: DifferentiateMode;
+  targetLevel: ReadingLevelBand;
+  title: string;
+  adaptedText: string;
+  sections: { heading: string; content: string; checkQuestion: string }[];
+  vocabularySupport: { term: string; simpleMeaning: string }[];
+  teacherTip: string;
+  language: TeachingLanguage;
+  model: string;
+  generatedAt: string;
+}
+
+export interface TeacherQuickToolResponse {
+  mode: TeacherQuickToolMode;
+  title: string;
+  summary: string;
+  rubricRows?: { criterion: string; exceeding: string; meeting: string; approaching: string; developing: string }[];
+  items: { label: string; detail: string; answerOrMetric?: string }[];
+  language: TeachingLanguage;
+  model: string;
+  generatedAt: string;
+}

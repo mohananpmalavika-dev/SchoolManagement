@@ -8,6 +8,11 @@ import type {
   PredictiveAnalyticsReport,
   ShareLessonToChatRequest,
   ShareLessonToChatResponse,
+  TeacherDifferentiateResponse,
+  TeacherQuickToolResponse,
+  DifferentiateMode,
+  ReadingLevelBand,
+  TeacherQuickToolMode,
   TeachingLanguage,
 } from '@krypton/types';
 
@@ -33,6 +38,29 @@ export async function shareLessonToChat(params: ShareLessonToChatRequest, signal
 
 export async function fetchAtRiskStudents(signal?: AbortSignal): Promise<PredictiveAnalyticsReport> {
   const { data } = await apiClient.get<PredictiveAnalyticsReport>('/teacher-ai/at-risk', {signal});
+  return data;
+}
+
+export async function differentiateClassroomText(params: {
+  mode: DifferentiateMode;
+  targetLevel?: ReadingLevelBand;
+  subject: string;
+  sourceText: string;
+  studentInterest?: string;
+  language: TeachingLanguage;
+}): Promise<TeacherDifferentiateResponse> {
+  const { data } = await apiClient.post<TeacherDifferentiateResponse>('/teacher-ai/differentiate', params, { timeout: 45000 });
+  return data;
+}
+
+export async function runTeacherQuickTool(params: {
+  mode: TeacherQuickToolMode;
+  subject: string;
+  topic: string;
+  gradeLevel?: string;
+  language: TeachingLanguage;
+}): Promise<TeacherQuickToolResponse> {
+  const { data } = await apiClient.post<TeacherQuickToolResponse>('/teacher-ai/quick-tool', params, { timeout: 45000 });
   return data;
 }
 

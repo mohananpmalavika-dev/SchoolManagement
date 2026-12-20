@@ -40,6 +40,7 @@ import { predictiveAnalyticsRoles, teacherRoles } from '@/lib/session';
 import { useAuth } from '@/contexts/AuthContext';
 import { ProtectedRoute } from './ProtectedRoute';
 import { EmptyState, PageHeading, Panel } from './WorkspaceUI';
+import { TeacherDifferentiatePanel } from './TeacherDifferentiatePanel';
 import { Button } from './ui';
 
 function downloadText(filename: string, text: string) {
@@ -644,7 +645,7 @@ function TeachingTools() {
   const [termId, setTermId] = useState('');
   const [language, setLanguage] = useState<TeachingLanguage>('English');
   const [tone, setTone] = useState<RemarksTone>('NEP_HOLISTIC');
-  const [tab, setTab] = useState<'scheme-of-work' | 'lesson-plan' | 'remarks' | 'quiz'>('scheme-of-work');
+  const [tab, setTab] = useState<'scheme-of-work' | 'lesson-plan' | 'remarks' | 'quiz' | 'differentiate'>('scheme-of-work');
   const [selected, setSelected] = useState<string[]>([]);
   const [observations, setObservations] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<Record<string, GeneratedRemark>>({});
@@ -1185,7 +1186,18 @@ function TeachingTools() {
                     <HelpCircle size={16} className="inline mr-2 text-amber-600" />
                     Quiz & Worksheet Maker (PDF)
                   </button>
+                  <button
+                    className={tab === 'differentiate' ? 'selected' : ''}
+                    aria-pressed={tab === 'differentiate'}
+                    disabled={busy}
+                    onClick={() => setTab('differentiate')}
+                  >
+                    <Sparkles size={16} className="inline mr-2 text-purple-600" />
+                    Differentiate, Rubrics & Exit Tickets
+                  </button>
                 </div>
+
+                {tab === 'differentiate' && <TeacherDifferentiatePanel language={language} />}
 
                 {/* TAB 1: REPORT CARD REMARKS GENERATOR */}
                 {tab === 'remarks' && (

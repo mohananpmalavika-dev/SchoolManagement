@@ -1,8 +1,12 @@
 import type {
+  CodeLanguage,
+  DebateGradeBand,
+  DebateStance,
   DoubtSolverMode,
   PracticeQuizDifficulty,
   TeachingLanguage,
   WellbeingMood,
+  WritingCoachTask,
 } from '@krypton/types';
 import { Type } from 'class-transformer';
 import {
@@ -197,6 +201,118 @@ export class WellbeingCheckinDto extends StudentScopeQueryDto {
   @IsOptional()
   @IsUUID()
   teacherId?: string;
+
+  @IsIn(['English', 'Hindi', 'Malayalam'])
+  language: TeachingLanguage;
+}
+
+export class WritingCoachDto extends StudentScopeQueryDto {
+  @IsIn(['ESSAY', 'STORY', 'DEBATE_BRIEF', 'ADMISSIONS_ESSAY'])
+  taskType: WritingCoachTask;
+
+  @IsString()
+  @MinLength(3)
+  @MaxLength(200)
+  topic: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10000)
+  draft?: string;
+
+  @IsIn(['English', 'Hindi', 'Malayalam'])
+  language: TeachingLanguage;
+}
+
+export class DebateDto extends StudentScopeQueryDto {
+  @IsString()
+  @MinLength(3)
+  @MaxLength(200)
+  topic: string;
+
+  @IsIn(['PRO', 'CON'])
+  stance: DebateStance;
+
+  @IsIn(['FOUNDATION', 'MIDDLE', 'HIGH'])
+  gradeBand: DebateGradeBand;
+
+  @IsString()
+  @MinLength(5)
+  @MaxLength(2500)
+  studentArgument: string;
+
+  @IsIn(['English', 'Hindi', 'Malayalam'])
+  language: TeachingLanguage;
+}
+
+export class RoleplayDto extends StudentScopeQueryDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  characterName: string;
+
+  @IsString()
+  @MinLength(3)
+  @MaxLength(1500)
+  message: string;
+
+  @IsIn(['English', 'Hindi', 'Malayalam'])
+  language: TeachingLanguage;
+}
+
+export class CodeTutorDto extends StudentScopeQueryDto {
+  @IsIn(['Python', 'JavaScript', 'HTML/CSS', 'SQL', 'Pseudocode'])
+  codeLanguage: CodeLanguage;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(6000)
+  codeSnippet?: string;
+
+  @IsString()
+  @MinLength(3)
+  @MaxLength(1500)
+  question: string;
+
+  @IsIn(['English', 'Hindi', 'Malayalam'])
+  language: TeachingLanguage;
+}
+
+export class UpdateParentAIControlsDto extends StudentScopeQueryDto {
+  @IsOptional()
+  @IsBoolean()
+  paused?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  socraticOnly?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  allowRoleplay?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  allowDebate?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  dailyPromptLimit?: number;
+}
+
+export class ParentHomeActivityDto extends StudentScopeQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  subject?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  goalFocus?: string;
 
   @IsIn(['English', 'Hindi', 'Malayalam'])
   language: TeachingLanguage;

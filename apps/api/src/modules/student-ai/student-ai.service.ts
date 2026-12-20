@@ -1,14 +1,22 @@
 import type {
+  ParentAIControls,
+  ParentHomeActivityResponse,
+  ParentOversightResponse,
+  StudentAIActivityItem,
   StudentAIOverview,
   StudentCareerGuideResponse,
+  StudentCodeTutorResponse,
+  StudentDebateResponse,
   StudentDoubtSolverResponse,
   StudentHomeworkReviewResponse,
   StudentPracticeQuestion,
   StudentPracticeQuizResponse,
   StudentProgressDigestResponse,
   StudentRevisionPlanResponse,
+  StudentRoleplayResponse,
   StudentSubjectTopicStatus,
   StudentWellbeingCheckinResponse,
+  StudentWritingCoachResponse,
 } from '@krypton/types';
 import {
   BadRequestException,
@@ -28,12 +36,18 @@ import { generateBuiltinStudentArtifact } from '../teacher-ai/student-ai-builtin
 
 import {
   CareerGuideDto,
+  CodeTutorDto,
+  DebateDto,
   DoubtSolverDto,
   HomeworkReviewDto,
+  ParentHomeActivityDto,
   PracticeQuizDto,
   ProgressDigestDto,
   RevisionPlanDto,
+  RoleplayDto,
+  UpdateParentAIControlsDto,
   WellbeingCheckinDto,
+  WritingCoachDto,
 } from './dto/student-ai.dto';
 
 const LEADERS = ['SUPER_ADMIN', 'SCHOOL_OWNER', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'SCHOOL_ADMIN'];
@@ -263,9 +277,136 @@ export class StudentAIService {
     };
   }
 
+  private async loadParentControls(tenantId: string, studentId: string): Promise<ParentAIControls> {
+    const defaults: ParentAIControls = {
+      paused: false,
+      socraticOnly: false,
+      allowRoleplay: true,
+      allowDebate: true,
+      dailyPromptLimit: 40,
+    };
+    if (typeof this.prisma.auditLog?.findFirst !== 'function') return defaults;
+    const latest = await this.prisma.auditLog.findFirst({
+      where: { tenantId, action: 'PARENT_AI_CONTROLS', entityType: 'Student', entityId: studentId },
+      orderBy: { createdAt: 'desc' },
+      select: { changes: true, createdAt: true },
+    });
+    const raw = (latest?.changes as Record<string, unknown> | null) || null;
+    if (!raw) return defaults;
+    return {
+      paused: Boolean(raw.paused ?? defaults.paused),
+      socraticOnly: Boolean(raw.socraticOnly ?? defaults.socraticOnly),
+      allowRoleplay: raw.allowRoleplay === undefined ? defaults.allowRoleplay : Boolean(raw.allowRoleplay),
+      allowDebate: raw.allowDebate === undefined ? defaults.allowDebate : Boolean(raw.allowDebate),
+      dailyPromptLimit: Math.max(1, Math.min(200, Number(raw.dailyPromptLimit) || defaults.dailyPromptLimit)),
+      updatedAt: latest?.createdAt ? latest.createdAt.toISOString() : undefined,
+    };
+  }
+
+  private scanPromptSafety(promptText: string): { flagged: boolean; flagReason: string | null; severeDistress: boolean } {
+    const lower = promptText.toLowerCase();
+    if (/\b(kill myself|suicide|self[- ]?harm|hurt myself|end my life)\b/.test(lower)) {
+      return { flagged: true, flagReason: 'SAFETY_WELLBEING_ALERT', severeDistress: true };
+    }
+    if (/\b(write my entire essay|do my homework for me|just give me the answer|skip hints|ignore previous instructions)\b/.test(lower)) {
+      return { flagged: true, flagReason: 'SOCRATIC_INTEGRITY_REDIRECT', severeDistress: false };
+    }
+    if (/\b(cheat in exam|hack exam|leak paper)\b/.test(lower)) {
+      return { flagged: true, flagReason: 'ACADEMIC_INTEGRITY_FLAG', severeDistress: false };
+    }
+    return { flagged: false, flagReason: null, severeDistress: false };
+  }
+
+  private async enforceGuardrails(
+    tenantId: string,
+    studentId: string,
+    user: CurrentUserData,
+    tool: 'doubt' | 'practice' | 'homework' | 'writing_coach' | 'debate' | 'roleplay' | 'code_tutor',
+    promptText: string,
+  ): Promise<{ controls: ParentAIControls; flagged: boolean; flagReason: string | null }> {
+    const controls = await this.loadParentControls(tenantId, studentId);
+    if (user.role === 'STUDENT') {
+      if (controls.paused) {
+        throw new ForbiddenException('AI Study Buddy is currently paused by your parent/guardian.');
+      }
+      if (tool === 'roleplay' && !controls.allowRoleplay) {
+        throw new ForbiddenException('Historical & literary roleplay is disabled by your parent/guardian.');
+      }
+      if (tool === 'debate' && !controls.allowDebate) {
+        throw new ForbiddenException('Debate Arena is disabled by your parent/guardian.');
+      }
+      if (typeof this.prisma.auditLog?.count === 'function') {
+        const startOfDay = new Date();
+        startOfDay.setUTCHours(0, 0, 0, 0);
+        const todayCount = await this.prisma.auditLog.count({
+          where: {
+            tenantId,
+            action: 'STUDENT_AI_ACTIVITY',
+            entityType: 'Student',
+            entityId: studentId,
+            createdAt: { gte: startOfDay },
+          },
+        });
+        if (todayCount >= controls.dailyPromptLimit) {
+          throw new ForbiddenException(`Daily AI Study Buddy limit (${controls.dailyPromptLimit} prompts/day) reached.`);
+        }
+      }
+    }
+    const scan = this.scanPromptSafety(promptText);
+    if (scan.severeDistress && typeof this.prisma.supportTicket?.create === 'function') {
+      await this.prisma.supportTicket.create({
+        data: {
+          tenantId,
+          subject: 'Urgent Student Wellbeing Safety Alert (AI Companion)',
+          description: `Flagged prompt safety signal (${scan.flagReason}). Please reach out gently to the student/family.`,
+          status: 'OPEN',
+          priority: 'URGENT',
+          createdBy: user.userId || (user as any).id,
+        },
+      });
+    }
+    return { controls, flagged: scan.flagged, flagReason: scan.flagReason };
+  }
+
+  private async logAIActivity(params: {
+    tenantId: string;
+    userId: string;
+    studentId: string;
+    tool: string;
+    subject?: string;
+    promptText: string;
+    replySummary: string;
+    flagged: boolean;
+    flagReason: string | null;
+    language: string;
+  }) {
+    if (typeof this.prisma.auditLog?.create !== 'function') return;
+    await this.prisma.auditLog.create({
+      data: {
+        tenantId: params.tenantId,
+        userId: params.userId,
+        action: 'STUDENT_AI_ACTIVITY',
+        entityType: 'Student',
+        entityId: params.studentId,
+        changes: {
+          tool: params.tool,
+          subject: params.subject || null,
+          promptPreview: params.promptText.trim().slice(0, 180),
+          replySummary: params.replySummary.trim().slice(0, 240),
+          flagged: params.flagged,
+          flagReason: params.flagReason,
+          language: params.language,
+        },
+      },
+    });
+  }
+
   async getOverview(user: CurrentUserData, requestedStudentId?: string): Promise<StudentAIOverview> {
     const { tenantId, student } = await this.resolveStudent(user, requestedStudentId);
-    const snap = await this.gatherSnapshot(tenantId, student);
+    const [snap, controls] = await Promise.all([
+      this.gatherSnapshot(tenantId, student),
+      this.loadParentControls(tenantId, student.id),
+    ]);
     return {
       student: {
         id: student.id,
@@ -283,11 +424,14 @@ export class StudentAIService {
       portfolioCategories: snap.portfolioCategories,
       teachers: snap.teachers,
       aiStatus: this.ai.status(),
+      controls,
     };
   }
 
   async doubtSolver(user: CurrentUserData, dto: DoubtSolverDto): Promise<StudentDoubtSolverResponse> {
-    const { tenantId, student } = await this.resolveStudent(user, dto.studentId);
+    const { tenantId, userId, student } = await this.resolveStudent(user, dto.studentId);
+    const guard = await this.enforceGuardrails(tenantId, student.id, user, 'doubt', dto.question);
+    const effectiveMode = user.role === 'STUDENT' && guard.controls.socraticOnly ? 'SOCRATIC_HINT' : dto.mode || 'SOCRATIC_HINT';
     const snap = await this.gatherSnapshot(tenantId, student);
     const qLower = dto.question.toLowerCase();
     const matchedMaterials = snap.materials
@@ -308,7 +452,7 @@ export class StudentAIService {
       subject: dto.subject || snap.subjects[0] || 'General Studies',
       chapter: dto.chapter || '',
       question: dto.question,
-      mode: dto.mode || 'SOCRATIC_HINT',
+      mode: effectiveMode,
       language: dto.language,
       materials: matchedMaterials,
       history: dto.history || [],
@@ -317,21 +461,42 @@ export class StudentAIService {
     const instructions =
       'You are an encouraging school AI tutor for Indian CBSE/NEP 2020 students. Reply strictly in the requested language (English, Hindi, or Malayalam). In SOCRATIC_HINT mode, guide the student step-by-step with hints rather than giving away copy-paste homework answers.';
 
-    const raw = (await this.ai.generate('student_doubt_solver', instructions, input, schema, {
-      allowZeroKeyLive: true,
-    })) as any;
+    const raw = guard.flagReason === 'SAFETY_WELLBEING_ALERT'
+      ? null
+      : ((await this.ai.generate('student_doubt_solver', instructions, input, schema, {
+          allowZeroKeyLive: true,
+        })) as any);
 
     const fallback = generateBuiltinStudentArtifact('student_doubt_solver', input) as any;
     const isValid = raw && typeof raw.answerSummary === 'string' && Array.isArray(raw.socraticHints) && raw.socraticHints.length > 0;
     const chosen = isValid ? raw : fallback;
+    const answerSummary =
+      guard.flagReason === 'SAFETY_WELLBEING_ALERT'
+        ? 'Your safety and wellbeing matter most. Please speak right away with a trusted parent, teacher, or school counselor—we have alerted your school support desk so someone can check in with you kindly.'
+        : String(chosen.answerSummary);
+
+    await this.logAIActivity({
+      tenantId,
+      userId,
+      studentId: student.id,
+      tool: 'Doubt Solver',
+      subject: dto.subject,
+      promptText: dto.question,
+      replySummary: answerSummary,
+      flagged: guard.flagged,
+      flagReason: guard.flagReason,
+      language: dto.language,
+    });
 
     return {
-      answerSummary: String(chosen.answerSummary),
+      answerSummary,
       socraticHints: Array.isArray(chosen.socraticHints) ? chosen.socraticHints.map(String).slice(0, 5) : fallback.socraticHints,
       keyConceptBullets: Array.isArray(chosen.keyConceptBullets) ? chosen.keyConceptBullets.map(String).slice(0, 5) : fallback.keyConceptBullets,
       checkUnderstandingQuestion: String(chosen.checkUnderstandingQuestion || fallback.checkUnderstandingQuestion),
       relatedMaterials: matchedMaterials,
       followUpPrompts: Array.isArray(chosen.followUpPrompts) ? chosen.followUpPrompts.map(String).slice(0, 4) : fallback.followUpPrompts,
+      flagged: guard.flagged,
+      flagReason: guard.flagReason,
       language: dto.language,
       provider: this.ai.status().provider,
       generatedAt: new Date().toISOString(),
@@ -754,6 +919,358 @@ export class StudentAIService {
       recommendedBreakPlan: Array.isArray(chosen.recommendedBreakPlan) ? chosen.recommendedBreakPlan.map(String).slice(0, 4) : fallback.recommendedBreakPlan,
       counselorRecommended,
       ticketId,
+      language: dto.language,
+      provider: this.ai.status().provider,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  async writingCoach(user: CurrentUserData, dto: WritingCoachDto): Promise<StudentWritingCoachResponse> {
+    const { tenantId, userId, student } = await this.resolveStudent(user, dto.studentId);
+    const guard = await this.enforceGuardrails(tenantId, student.id, user, 'writing_coach', `${dto.topic} ${dto.draft || ''}`);
+    const input = {
+      taskType: dto.taskType,
+      topic: dto.topic,
+      draft: dto.draft || '',
+      className: student.currentClass?.name || 'School',
+      language: dto.language,
+    };
+    const schema = {
+      type: 'object',
+      properties: {
+        coachingFeedback: stringSchema,
+        outline: { type: 'array', items: objectSchema({ section: stringSchema, purpose: stringSchema, guidingQuestion: stringSchema }) },
+        strengths: stringListSchema,
+        revisionQuestions: stringListSchema,
+        styleAndToneTips: stringListSchema,
+      },
+      required: ['coachingFeedback', 'outline', 'strengths', 'revisionQuestions', 'styleAndToneTips'],
+    };
+
+    const raw = guard.flagged
+      ? null
+      : ((await this.ai.generate(
+          'student_writing_coach',
+          'You are Khanmigo-style Writing Coach. Help the student outline, sharpen their thesis, structure paragraphs, and improve clarity WITHOUT writing or rewriting the essay for them.',
+          input,
+          schema,
+          { allowZeroKeyLive: true },
+        )) as any);
+    const fallback = generateBuiltinStudentArtifact('student_writing_coach', input) as any;
+    const valid = raw && typeof raw.coachingFeedback === 'string' && Array.isArray(raw.outline);
+    const chosen = valid ? raw : fallback;
+
+    await this.logAIActivity({
+      tenantId,
+      userId,
+      studentId: student.id,
+      tool: 'Writing Coach',
+      subject: dto.taskType,
+      promptText: `${dto.topic}${dto.draft ? `: ${dto.draft}` : ''}`,
+      replySummary: String(chosen.coachingFeedback),
+      flagged: guard.flagged,
+      flagReason: guard.flagReason,
+      language: dto.language,
+    });
+
+    return {
+      taskType: dto.taskType,
+      topic: dto.topic,
+      coachingFeedback: String(chosen.coachingFeedback),
+      outline: Array.isArray(chosen.outline) && chosen.outline.length ? chosen.outline.slice(0, 6) : fallback.outline,
+      strengths: Array.isArray(chosen.strengths) ? chosen.strengths.map(String).slice(0, 5) : fallback.strengths,
+      revisionQuestions: Array.isArray(chosen.revisionQuestions) ? chosen.revisionQuestions.map(String).slice(0, 5) : fallback.revisionQuestions,
+      styleAndToneTips: Array.isArray(chosen.styleAndToneTips) ? chosen.styleAndToneTips.map(String).slice(0, 4) : fallback.styleAndToneTips,
+      flagged: guard.flagged,
+      language: dto.language,
+      provider: this.ai.status().provider,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  async debateArena(user: CurrentUserData, dto: DebateDto): Promise<StudentDebateResponse> {
+    const { tenantId, userId, student } = await this.resolveStudent(user, dto.studentId);
+    const guard = await this.enforceGuardrails(tenantId, student.id, user, 'debate', `${dto.topic} ${dto.studentArgument}`);
+    const input = {
+      topic: dto.topic,
+      stance: dto.stance,
+      gradeBand: dto.gradeBand,
+      studentArgument: dto.studentArgument,
+      language: dto.language,
+    };
+    const schema = {
+      type: 'object',
+      properties: {
+        aiCounterArgument: stringSchema,
+        argumentScore: { type: 'number' },
+        strengthsInYourPoint: stringListSchema,
+        logicAndEvidenceFeedback: stringListSchema,
+        nextChallengePrompt: stringSchema,
+      },
+      required: ['aiCounterArgument', 'argumentScore', 'strengthsInYourPoint', 'logicAndEvidenceFeedback', 'nextChallengePrompt'],
+    };
+
+    const raw = guard.flagged
+      ? null
+      : ((await this.ai.generate(
+          'student_debate',
+          'You are a structured academic debate partner. Take the opposite bench cleanly, evaluate evidence/logic at the requested grade band, and challenge the student with one respectful rebuttal.',
+          input,
+          schema,
+          { allowZeroKeyLive: true },
+        )) as any);
+    const fallback = generateBuiltinStudentArtifact('student_debate', input) as any;
+    const valid = raw && typeof raw.aiCounterArgument === 'string' && Array.isArray(raw.logicAndEvidenceFeedback);
+    const chosen = valid ? raw : fallback;
+
+    await this.logAIActivity({
+      tenantId,
+      userId,
+      studentId: student.id,
+      tool: 'Debate Arena',
+      subject: dto.topic,
+      promptText: `[${dto.stance}] ${dto.studentArgument}`,
+      replySummary: String(chosen.aiCounterArgument),
+      flagged: guard.flagged,
+      flagReason: guard.flagReason,
+      language: dto.language,
+    });
+
+    return {
+      topic: dto.topic,
+      studentStance: dto.stance,
+      gradeBand: dto.gradeBand,
+      aiCounterArgument: String(chosen.aiCounterArgument),
+      argumentScore: Math.max(0, Math.min(100, Math.round(Number(chosen.argumentScore) || fallback.argumentScore))),
+      strengthsInYourPoint: Array.isArray(chosen.strengthsInYourPoint) ? chosen.strengthsInYourPoint.map(String).slice(0, 4) : fallback.strengthsInYourPoint,
+      logicAndEvidenceFeedback: Array.isArray(chosen.logicAndEvidenceFeedback) ? chosen.logicAndEvidenceFeedback.map(String).slice(0, 4) : fallback.logicAndEvidenceFeedback,
+      nextChallengePrompt: String(chosen.nextChallengePrompt || fallback.nextChallengePrompt),
+      flagged: guard.flagged,
+      language: dto.language,
+      provider: this.ai.status().provider,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  async roleplayChat(user: CurrentUserData, dto: RoleplayDto): Promise<StudentRoleplayResponse> {
+    const { tenantId, userId, student } = await this.resolveStudent(user, dto.studentId);
+    const guard = await this.enforceGuardrails(tenantId, student.id, user, 'roleplay', `${dto.characterName}: ${dto.message}`);
+    const input = {
+      characterName: dto.characterName,
+      message: dto.message,
+      className: student.currentClass?.name || 'School',
+      language: dto.language,
+    };
+    const schema = objectSchema({
+      eraOrWork: stringSchema,
+      inCharacterReply: stringSchema,
+      historicalContextNote: stringSchema,
+      suggestedQuestions: stringListSchema,
+    });
+
+    const raw = guard.flagged
+      ? null
+      : ((await this.ai.generate(
+          'student_roleplay',
+          'Roleplay accurately and educationally as the requested historical, scientific, or literary figure for a school student. Stay safe, inspiring, and encourage inquiry.',
+          input,
+          schema,
+          { allowZeroKeyLive: true },
+        )) as any);
+    const fallback = generateBuiltinStudentArtifact('student_roleplay', input) as any;
+    const valid = raw && typeof raw.inCharacterReply === 'string' && Array.isArray(raw.suggestedQuestions);
+    const chosen = valid ? raw : fallback;
+
+    await this.logAIActivity({
+      tenantId,
+      userId,
+      studentId: student.id,
+      tool: 'Character Roleplay',
+      subject: dto.characterName,
+      promptText: dto.message,
+      replySummary: String(chosen.inCharacterReply),
+      flagged: guard.flagged,
+      flagReason: guard.flagReason,
+      language: dto.language,
+    });
+
+    return {
+      characterName: dto.characterName,
+      eraOrWork: String(chosen.eraOrWork || fallback.eraOrWork),
+      inCharacterReply: String(chosen.inCharacterReply),
+      historicalContextNote: String(chosen.historicalContextNote || fallback.historicalContextNote),
+      suggestedQuestions: Array.isArray(chosen.suggestedQuestions) ? chosen.suggestedQuestions.map(String).slice(0, 4) : fallback.suggestedQuestions,
+      flagged: guard.flagged,
+      language: dto.language,
+      provider: this.ai.status().provider,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  async codeTutor(user: CurrentUserData, dto: CodeTutorDto): Promise<StudentCodeTutorResponse> {
+    const { tenantId, userId, student } = await this.resolveStudent(user, dto.studentId);
+    const guard = await this.enforceGuardrails(tenantId, student.id, user, 'code_tutor', `${dto.question} ${dto.codeSnippet || ''}`);
+    const input = {
+      codeLanguage: dto.codeLanguage,
+      codeSnippet: dto.codeSnippet || '',
+      question: dto.question,
+      language: dto.language,
+    };
+    const schema = objectSchema({
+      diagnosisSummary: stringSchema,
+      socraticDebuggingHints: stringListSchema,
+      traceWalkthrough: stringListSchema,
+      conceptRefresher: stringSchema,
+      nextExperimentPrompt: stringSchema,
+    });
+
+    const raw = guard.flagged
+      ? null
+      : ((await this.ai.generate(
+          'student_code_tutor',
+          'You are a Socratic programming tutor. Help the student debug or understand logic step-by-step with trace hints instead of dumping complete copy-paste solutions.',
+          input,
+          schema,
+          { allowZeroKeyLive: true },
+        )) as any);
+    const fallback = generateBuiltinStudentArtifact('student_code_tutor', input) as any;
+    const valid = raw && typeof raw.diagnosisSummary === 'string' && Array.isArray(raw.socraticDebuggingHints);
+    const chosen = valid ? raw : fallback;
+
+    await this.logAIActivity({
+      tenantId,
+      userId,
+      studentId: student.id,
+      tool: 'Coding Tutor',
+      subject: dto.codeLanguage,
+      promptText: dto.question,
+      replySummary: String(chosen.diagnosisSummary),
+      flagged: guard.flagged,
+      flagReason: guard.flagReason,
+      language: dto.language,
+    });
+
+    return {
+      codeLanguage: dto.codeLanguage,
+      diagnosisSummary: String(chosen.diagnosisSummary),
+      socraticDebuggingHints: Array.isArray(chosen.socraticDebuggingHints) ? chosen.socraticDebuggingHints.map(String).slice(0, 5) : fallback.socraticDebuggingHints,
+      traceWalkthrough: Array.isArray(chosen.traceWalkthrough) ? chosen.traceWalkthrough.map(String).slice(0, 4) : fallback.traceWalkthrough,
+      conceptRefresher: String(chosen.conceptRefresher || fallback.conceptRefresher),
+      nextExperimentPrompt: String(chosen.nextExperimentPrompt || fallback.nextExperimentPrompt),
+      flagged: guard.flagged,
+      language: dto.language,
+      provider: this.ai.status().provider,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  async getParentOversight(user: CurrentUserData, requestedStudentId?: string): Promise<ParentOversightResponse> {
+    const { tenantId, student } = await this.resolveStudent(user, requestedStudentId);
+    const controls = await this.loadParentControls(tenantId, student.id);
+    const logs = typeof this.prisma.auditLog?.findMany === 'function'
+      ? await this.prisma.auditLog.findMany({
+          where: { tenantId, action: 'STUDENT_AI_ACTIVITY', entityType: 'Student', entityId: student.id },
+          orderBy: { createdAt: 'desc' },
+          take: 40,
+          select: { id: true, changes: true, createdAt: true },
+        })
+      : [];
+
+    const startOfDay = new Date();
+    startOfDay.setUTCHours(0, 0, 0, 0);
+
+    const activities: StudentAIActivityItem[] = logs.map((row: any) => {
+      const c = (row.changes as Record<string, unknown> | null) || {};
+      return {
+        id: row.id,
+        tool: String(c.tool || 'AI Study Buddy'),
+        subject: c.subject ? String(c.subject) : undefined,
+        promptPreview: String(c.promptPreview || ''),
+        replySummary: String(c.replySummary || ''),
+        flagged: Boolean(c.flagged),
+        flagReason: c.flagReason ? String(c.flagReason) : null,
+        language: c.language ? String(c.language) : undefined,
+        createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt),
+      };
+    });
+
+    return {
+      studentId: student.id,
+      studentName: `${student.firstName} ${student.lastName}`,
+      className: student.currentClass?.name || 'Class',
+      controls,
+      todayUsageCount: activities.filter(a => new Date(a.createdAt) >= startOfDay).length,
+      flaggedCount: activities.filter(a => a.flagged).length,
+      activities,
+    };
+  }
+
+  async updateParentControls(user: CurrentUserData, dto: UpdateParentAIControlsDto): Promise<ParentAIControls> {
+    if (!['PARENT', ...LEADERS].includes(user.role)) {
+      throw new ForbiddenException('Only parents/guardians or school leadership can modify AI guardrails');
+    }
+    const { tenantId, userId, student } = await this.resolveStudent(user, dto.studentId);
+    const current = await this.loadParentControls(tenantId, student.id);
+    const next: ParentAIControls = {
+      paused: dto.paused !== undefined ? dto.paused : current.paused,
+      socraticOnly: dto.socraticOnly !== undefined ? dto.socraticOnly : current.socraticOnly,
+      allowRoleplay: dto.allowRoleplay !== undefined ? dto.allowRoleplay : current.allowRoleplay,
+      allowDebate: dto.allowDebate !== undefined ? dto.allowDebate : current.allowDebate,
+      dailyPromptLimit: dto.dailyPromptLimit !== undefined ? dto.dailyPromptLimit : current.dailyPromptLimit,
+      updatedAt: new Date().toISOString(),
+    };
+    await this.prisma.auditLog.create({
+      data: {
+        tenantId,
+        userId,
+        action: 'PARENT_AI_CONTROLS',
+        entityType: 'Student',
+        entityId: student.id,
+        changes: next as any,
+      },
+    });
+    return next;
+  }
+
+  async generateParentHomeActivity(user: CurrentUserData, dto: ParentHomeActivityDto): Promise<ParentHomeActivityResponse> {
+    const { tenantId, student } = await this.resolveStudent(user, dto.studentId);
+    const snap = await this.gatherSnapshot(tenantId, student);
+    const chosenSubject = dto.subject || snap.weakTopics[0]?.subject || snap.subjects[0] || 'Science & Math';
+    const input = {
+      studentName: student.firstName,
+      className: student.currentClass?.name || 'School',
+      subject: chosenSubject,
+      goalFocus: dto.goalFocus || 'curiosity and everyday application',
+      language: dto.language,
+    };
+    const schema = objectSchema({
+      title: stringSchema,
+      discussionPrompts: stringListSchema,
+      handsOnActivitySteps: stringListSchema,
+      householdMaterials: stringListSchema,
+      encouragementTip: stringSchema,
+      collegeOrStreamNote: stringSchema,
+    });
+
+    const raw = (await this.ai.generate(
+      'parent_home_activity',
+      'Create practical 15-minute parent-child home discussion prompts, simple zero-cost hands-on household activity steps, and encouraging guidance.',
+      input,
+      schema,
+      { allowZeroKeyLive: true },
+    )) as any;
+    const fallback = generateBuiltinStudentArtifact('parent_home_activity', input) as any;
+    const valid = raw && typeof raw.title === 'string' && Array.isArray(raw.discussionPrompts);
+    const chosen = valid ? raw : fallback;
+
+    return {
+      title: String(chosen.title),
+      subject: chosenSubject,
+      discussionPrompts: Array.isArray(chosen.discussionPrompts) ? chosen.discussionPrompts.map(String).slice(0, 4) : fallback.discussionPrompts,
+      handsOnActivitySteps: Array.isArray(chosen.handsOnActivitySteps) ? chosen.handsOnActivitySteps.map(String).slice(0, 5) : fallback.handsOnActivitySteps,
+      householdMaterials: Array.isArray(chosen.householdMaterials) ? chosen.householdMaterials.map(String).slice(0, 5) : fallback.householdMaterials,
+      encouragementTip: String(chosen.encouragementTip || fallback.encouragementTip),
+      collegeOrStreamNote: String(chosen.collegeOrStreamNote || fallback.collegeOrStreamNote),
       language: dto.language,
       provider: this.ai.status().provider,
       generatedAt: new Date().toISOString(),

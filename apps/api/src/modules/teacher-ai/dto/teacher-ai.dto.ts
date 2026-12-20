@@ -1,4 +1,4 @@
-import { TeachingLanguage, RemarksTone } from '@krypton/types';
+import { TeachingLanguage, RemarksTone, DifferentiateMode, ReadingLevelBand, TeacherQuickToolMode } from '@krypton/types';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsISO8601, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateNested } from 'class-validator';
 
@@ -73,5 +73,22 @@ export class ShareLessonToChatDto {
 export class CopilotQueryDto {
   @IsString() @MinLength(3) @MaxLength(500) query: string;
   @IsOptional() @IsIn(['English', 'Hindi', 'Malayalam']) language?: TeachingLanguage;
+}
+
+export class DifferentiateTextDto {
+  @IsIn(['LEVELER', 'CHUNK_TEXT', 'MAKE_RELEVANT']) mode: DifferentiateMode;
+  @IsOptional() @IsIn(['PRIMARY', 'MIDDLE', 'HIGH', 'SIMPLIFIED']) targetLevel?: ReadingLevelBand;
+  @IsString() @MinLength(2) @MaxLength(100) subject: string;
+  @IsString() @MinLength(20) @MaxLength(12000) sourceText: string;
+  @IsOptional() @IsString() @MaxLength(150) studentInterest?: string;
+  @IsIn(['English', 'Hindi', 'Malayalam']) language: TeachingLanguage;
+}
+
+export class TeacherQuickToolDto {
+  @IsIn(['RUBRIC', 'EXIT_TICKET', 'REFRESH_KNOWLEDGE', 'IEP_SMART_GOALS']) mode: TeacherQuickToolMode;
+  @IsString() @MinLength(2) @MaxLength(100) subject: string;
+  @IsString() @MinLength(2) @MaxLength(150) topic: string;
+  @IsOptional() @IsString() @MaxLength(80) gradeLevel?: string;
+  @IsIn(['English', 'Hindi', 'Malayalam']) language: TeachingLanguage;
 }
 

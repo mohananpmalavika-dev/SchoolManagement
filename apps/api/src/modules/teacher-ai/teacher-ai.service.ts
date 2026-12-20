@@ -1,4 +1,4 @@
-import { AIRemarkResult, AIRiskReview, SchemeOfWorkResponse, ERPCopilotFilterBadge, ERPCopilotQueryResponse, ERPCopilotStudentMatch, LessonPlanResponse, ShareLessonToChatResponse, TeacherAIOptions, TeacherAIRoster } from '@krypton/types';
+import { AIRemarkResult, AIRiskReview, SchemeOfWorkResponse, ERPCopilotFilterBadge, ERPCopilotQueryResponse, ERPCopilotStudentMatch, LessonPlanResponse, ShareLessonToChatResponse, TeacherAIOptions, TeacherAIRoster, TeacherDifferentiateResponse, TeacherQuickToolResponse } from '@krypton/types';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 
 import { CurrentUserData } from '../../common/decorators/current-user.decorator';
@@ -9,7 +9,8 @@ import { PredictiveAnalyticsService } from '../predictive-analytics/predictive-a
 
 import { aiList, aiText, keyedItems, objectSchema, questionPaper, stringListSchema, stringSchema } from './ai-output';
 import { AIProviderService } from './ai-provider.service';
-import { ClassTermDto, CopilotQueryDto, GenerateLessonPlanDto, GenerateQuizDto, GenerateRemarksDto, GenerateSchemeOfWorkDto, RiskReviewDto, SaveRemarkDto, ShareLessonToChatDto } from './dto/teacher-ai.dto';
+import { generateBuiltinTeacherToolArtifact } from './teacher-differentiate-builtin';
+import { ClassTermDto, CopilotQueryDto, DifferentiateTextDto, GenerateLessonPlanDto, GenerateQuizDto, GenerateRemarksDto, GenerateSchemeOfWorkDto, RiskReviewDto, SaveRemarkDto, ShareLessonToChatDto, TeacherQuickToolDto } from './dto/teacher-ai.dto';
 
 const leaders = ['SCHOOL_OWNER', 'PRINCIPAL', 'DEPUTY_PRINCIPAL', 'SCHOOL_ADMIN', 'SUPER_ADMIN'];
 const teacherRoles = ['TEACHER', 'CLASS_TEACHER', 'EXAM_OFFICER'];
@@ -20,6 +21,117 @@ export class TeacherAIService {
   constructor(private readonly prisma: PrismaService, private readonly tenants: TenantService,
     private readonly ai: AIProviderService, private readonly exams: ExaminationsService,
     private readonly analytics: PredictiveAnalyticsService) {}
+
+  async differentiate(user: CurrentUserData, dto: DifferentiateTextDto): Promise<TeacherDifferentiateResponse> {
+    this.tenant(user);
+    const targetLevel = dto.targetLevel || 'MIDDLE';
+    const input = {
+      mode: dto.mode,
+      targetLevel,
+      subject: dto.subject,
+      sourceText: dto.sourceText,
+      studentInterest: dto.studentInterest || 'everyday Indian student life',
+      language: dto.language,
+    };
+    const schema = {
+      type: 'object',
+      properties: {
+        title: stringSchema,
+        adaptedText: stringSchema,
+        sections: {
+          type: 'array',
+          items: objectSchema({ heading: stringSchema, content: stringSchema, checkQuestion: stringSchema }),
+        },
+        vocabularySupport: {
+          type: 'array',
+          items: objectSchema({ term: stringSchema, simpleMeaning: stringSchema }),
+        },
+        teacherTip: stringSchema,
+      },
+      required: ['title', 'adaptedText', 'sections', 'vocabularySupport', 'teacherTip'],
+    };
+
+    const instructions =
+      dto.mode === 'LEVELER'
+        ? `Rewrite/adapt the passage for a ${targetLevel} reading level without losing conceptual accuracy, and include check questions + key vocabulary.`
+        : dto.mode === 'CHUNK_TEXT'
+          ? 'Break the reading passage into clear digestible chunks, each with a quick pause-and-check question for classroom scaffolding.'
+          : 'Adapt and connect the passage to the supplied student interests with relatable real-world examples and hooks.';
+
+    const raw = (await this.ai.generate('teacher_differentiate', instructions, input, schema, {
+      allowZeroKeyLive: true,
+    })) as any;
+    const fallback = generateBuiltinTeacherToolArtifact('teacher_differentiate', input) as any;
+    const valid = raw && typeof raw.title === 'string' && Array.isArray(raw.sections) && raw.sections.length > 0;
+    const chosen = valid ? raw : fallback;
+
+    return {
+      mode: dto.mode,
+      targetLevel,
+      title: String(chosen.title),
+      adaptedText: String(chosen.adaptedText || fallback.adaptedText),
+      sections: chosen.sections.slice(0, 8),
+      vocabularySupport: Array.isArray(chosen.vocabularySupport) ? chosen.vocabularySupport.slice(0, 6) : fallback.vocabularySupport,
+      teacherTip: String(chosen.teacherTip || fallback.teacherTip),
+      language: dto.language,
+      model: this.ai.status().model,
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  async quickTool(user: CurrentUserData, dto: TeacherQuickToolDto): Promise<TeacherQuickToolResponse> {
+    this.tenant(user);
+    const input = {
+      mode: dto.mode,
+      subject: dto.subject,
+      topic: dto.topic,
+      gradeLevel: dto.gradeLevel || 'School Class',
+      language: dto.language,
+    };
+    const schema = {
+      type: 'object',
+      properties: {
+        title: stringSchema,
+        summary: stringSchema,
+        rubricRows: {
+          type: 'array',
+          items: objectSchema({ criterion: stringSchema, exceeding: stringSchema, meeting: stringSchema, approaching: stringSchema, developing: stringSchema }),
+        },
+        items: {
+          type: 'array',
+          items: objectSchema({ label: stringSchema, detail: stringSchema, answerOrMetric: stringSchema }),
+        },
+      },
+      required: ['title', 'summary', 'items'],
+    };
+
+    const instructions =
+      dto.mode === 'RUBRIC'
+        ? 'Generate a structured 4-level NEP 2020 grading rubric.'
+        : dto.mode === 'EXIT_TICKET'
+          ? 'Create a 5-minute end-of-lesson exit ticket with 3 rapid checks and answer guidance.'
+          : dto.mode === 'REFRESH_KNOWLEDGE'
+            ? 'Provide a crisp teacher subject refresher highlighting big ideas, top student misconceptions, and classroom analogies.'
+            : 'Draft measurable, supportive IEP/individualized SMART learning goals and practical classroom accommodations.';
+
+    const raw = (await this.ai.generate('teacher_quick_tool', instructions, input, schema, {
+      allowZeroKeyLive: true,
+    })) as any;
+    const fallback = generateBuiltinTeacherToolArtifact('teacher_quick_tool', input) as any;
+    const valid = raw && typeof raw.title === 'string' && Array.isArray(raw.items) && raw.items.length > 0;
+    const chosen = valid ? raw : fallback;
+
+    return {
+      mode: dto.mode,
+      title: String(chosen.title),
+      summary: String(chosen.summary || fallback.summary),
+      rubricRows: Array.isArray(chosen.rubricRows) && chosen.rubricRows.length ? chosen.rubricRows : fallback.rubricRows,
+      items: chosen.items.slice(0, 8),
+      language: dto.language,
+      model: this.ai.status().model,
+      generatedAt: new Date().toISOString(),
+    };
+  }
 
   private tenant(user: CurrentUserData) {
     let id: string;

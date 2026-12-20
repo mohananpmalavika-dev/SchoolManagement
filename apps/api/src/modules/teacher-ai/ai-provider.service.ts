@@ -6,6 +6,7 @@ import axios from 'axios';
 import { preschoolTemplate, preschoolGuidance } from '../preschool/preschool-templates';
 
 import { generateBuiltinStudentArtifact } from './student-ai-builtin';
+import { generateBuiltinTeacherToolArtifact } from './teacher-differentiate-builtin';
 
 export interface AIGenerationOptions {
   imageBase64?: string;
@@ -253,6 +254,8 @@ export class AIProviderService {
   private generateBuiltinArtifact(name: string, input: any): unknown {
     const studentArtifact = generateBuiltinStudentArtifact(name, input);
     if (studentArtifact) return studentArtifact;
+    const teacherToolArtifact = generateBuiltinTeacherToolArtifact(name, input);
+    if (teacherToolArtifact) return teacherToolArtifact;
     if (name === 'preschool_content') return preschoolTemplate(input);
     if (name === 'preschool_guidance') return preschoolGuidance(input);
     if (name === 'student_remarks') {
