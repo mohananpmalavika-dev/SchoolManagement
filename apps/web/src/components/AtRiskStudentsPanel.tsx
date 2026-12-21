@@ -144,7 +144,7 @@ export function AtRiskStudentsPanel() {
                       href={base + '/copilot'}
                       className="px-3 py-2 bg-primary-600 hover:bg-primary-700 text-white text-xs font-medium rounded-lg transition-colors"
                     >
-                      Ask Copilot →
+                      Ask a question →
                     </Link>
                   </div>
                 </div>
@@ -251,7 +251,7 @@ export function AtRiskStudentsPanel() {
                     </Link>
                   )}
                   <Link href={base + '/copilot'} className="panel-link text-xs ml-auto">
-                    Search cohort with ERP Copilot →
+                    Explore this group with School assistant →
                   </Link>
                 </div>
               </>

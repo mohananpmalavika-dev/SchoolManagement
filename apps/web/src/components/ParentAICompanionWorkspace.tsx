@@ -170,7 +170,7 @@ export function ParentAICompanionWorkspace() {
       <PageHeading
         eyebrow="FAMILY AI OVERSIGHT & PARENT TOOLS"
         title="Parent AI Companion & Safety Hub"
-        description="Monitor your child’s AI Study Buddy activity, configure Socratic safety guardrails, and generate zero-cost home learning activities."
+        description="Monitor your child’s Study helper activity, configure Socratic safety guardrails, and generate zero-cost home learning activities."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {childPicker}
@@ -210,7 +210,7 @@ export function ParentAICompanionWorkspace() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={controls.paused} onChange={e => setControls(c => ({ ...c, paused: e.target.checked }))} />
-                  <span>Pause AI Study Buddy access temporarily</span>
+                  <span>Pause Study helper access temporarily</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={controls.socraticOnly} onChange={e => setControls(c => ({ ...c, socraticOnly: e.target.checked }))} />
@@ -289,7 +289,7 @@ export function ParentAICompanionWorkspace() {
           <Panel title="Child AI Interaction & Safety Log" subtitle="Recent Study Buddy sessions and automatic moderation alerts">
             <div className="panel-body">
               {oversight.activities.length === 0 ? (
-                <EmptyState title="No AI sessions logged yet" description="Once your child asks questions in AI Study Buddy, summaries and safety flags appear here." />
+                <EmptyState title="No AI sessions logged yet" description="Once your child asks questions in Study helper, summaries and safety flags appear here." />
               ) : (
                 <div className="table-wrap">
                   <table>

@@ -328,7 +328,7 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
     <div className="institution-workspace content-stack min-w-0" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <PageHeading
         eyebrow="ONE CAMPUS, EVERY LEARNING PATH"
-        title={personal ? 'My institution journey' : 'Institution workspace'}
+        title={personal ? 'My institution journey' : 'School & college details'}
         description="Programmes, batches, teaching, credits, careers and campus services connected to your existing student records."
         actions={
           <Button
@@ -375,7 +375,7 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
           <form onSubmit={saveSettings} className="content-stack mt-5">
             <p className="muted">
               Select every institution type operated in this workspace. Existing admissions, fees,
-              attendance, LMS, payroll and communication modules remain connected.
+              attendance, homework, staff pay and school messages stay together.
             </p>
             <div className="form-grid">
               {Object.entries(institutionTypes).map(([key, label]) => (
@@ -533,7 +533,7 @@ export function InstitutionWorkspace({ personal = false }: { personal?: boolean 
                     }
                   }}
                 >
-                  Institution MIS
+                  Institution reports
                 </Button>
               )}
             </div>
@@ -886,7 +886,7 @@ function InstitutionReport({ report }: { report: any }) {
     denominator = a.recorded - a.excused;
   return (
     <Panel
-      title="Institution MIS"
+      title="Institution reports"
       subtitle={'Generated ' + new Date(report.generatedAt).toLocaleString()}
     >
       <div className="p-5 content-stack">

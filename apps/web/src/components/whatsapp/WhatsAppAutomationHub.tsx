@@ -65,37 +65,37 @@ const PROVIDER_META: Record<
   }
 > = {
   META_CLOUD_API: {
-    label: 'Meta WhatsApp Cloud API',
-    shortLabel: 'Meta Cloud API',
+    label: 'Meta WhatsApp Business',
+    shortLabel: 'Meta WhatsApp',
     badge: 'Official Direct',
-    costNote: 'Direct Meta per-conversation pricing',
+    costNote: 'Your provider’s messaging charges apply',
     description:
-      'Official Meta Graph API for real schools: automated server-side alerts, verified green-tick templates & interactive buttons.',
+      'Send school updates using your approved WhatsApp Business account and message templates.',
     accent: 'emerald',
   },
   GUPSHUP: {
-    label: 'Gupshup WhatsApp API',
+    label: 'Gupshup WhatsApp',
     shortLabel: 'Gupshup Enterprise',
     badge: 'India BSP',
     costNote: 'Popular Indian school messaging gateway',
     description:
-      'Enterprise Indian WhatsApp Business Solution Provider with high delivery throughput and DLT/template management.',
+      'Connect your Gupshup account to send approved school messages.',
     accent: 'violet',
   },
   TWILIO: {
     label: 'Twilio WhatsApp Gateway',
-    shortLabel: 'Twilio API',
+    shortLabel: 'Twilio WhatsApp',
     badge: 'Global Cloud',
     costNote: 'Pay-as-you-go global messaging',
     description:
-      'Global programmable WhatsApp gateway with sandbox testing, delivery callbacks, and multi-country support.',
+      'Connect your Twilio account to send school messages and check their delivery status.',
     accent: 'sky',
   },
   WHATSAPP_WEB: {
     label: 'Play-School Zero-Cost Mode (WhatsApp Web)',
     shortLabel: 'WhatsApp Web (Free)',
     badge: '₹0 Free Mode',
-    costNote: '100% Free — No API or Meta fees',
+    costNote: 'Open prepared messages in WhatsApp',
     description:
       'Ideal for small play-schools & preschools: opens instant pre-filled WhatsApp Web / App chat links (wa.me) with 1 click.',
     accent: 'amber',
@@ -156,7 +156,7 @@ export function WhatsAppAutomationHub() {
   // Test Connection State
   const [testPhone, setTestPhone] = useState('+91 98470 34567');
   const [testMessage, setTestMessage] = useState(
-    '✅ Krypton School ERP: Test message from Live WhatsApp Gateway!'
+    '✅ Krypton School: Test message from Live WhatsApp Gateway!'
   );
   const [isTestingConnection, setIsTestingConnection] = useState(false);
   const [testResult, setTestResult] = useState<{
@@ -202,7 +202,7 @@ export function WhatsAppAutomationHub() {
     notifyUser(
       provider === 'WHATSAPP_WEB'
         ? selectedLanguage === 'ml'
-          ? '🎈 സൗജന്യ പ്ലേ-സ്കൂൾ വാട്ട്സ്ആപ്പ് വെബ് മോഡ് ആക്ടീവ് ആക്കി! (Zero API Cost)'
+          ? '🎈 സൗജന്യ പ്ലേ-സ്കൂൾ വാട്ട്സ്ആപ്പ് വെബ് മോഡ് ആക്ടീവ് ആക്കി! (opens in your WhatsApp account)'
           : '🎈 Play-School Free WhatsApp Web Mode activated! Zero API fees.'
         : `⚡ Active WhatsApp Gateway switched to ${PROVIDER_META[provider].label}`
     );
@@ -497,7 +497,7 @@ export function WhatsAppAutomationHub() {
                 Live WhatsApp Business Gateway &amp; Free Web Hub
               </h1>
               <p className="text-emerald-100/90 text-sm sm:text-base mt-1 max-w-2xl">
-                Connect live <strong>Meta Cloud API, Gupshup, or Twilio</strong> for automated school messaging — or switch to <strong>Zero-Cost Play-School WhatsApp Web Mode</strong> to open instant pre-filled chat links with zero API charges.
+                Connect live <strong>Meta WhatsApp, Gupshup, or Twilio</strong> for automated school messaging — or switch to <strong>Zero-Cost Play-School WhatsApp Web Mode</strong> to open instant pre-filled chat links in your own WhatsApp account.
               </p>
             </div>
 
@@ -518,7 +518,7 @@ export function WhatsAppAutomationHub() {
                   }`}
                 >
                   <Radio className="w-3.5 h-3.5" />
-                  <span>Live Gateway API</span>
+                  <span>Connected WhatsApp account</span>
                 </button>
                 <button
                   onClick={() => handleSelectProvider('WHATSAPP_WEB')}
@@ -593,7 +593,7 @@ export function WhatsAppAutomationHub() {
                   <p className="text-amber-100/90 mt-0.5">
                     {selectedLanguage === 'ml'
                       ? 'പ്രത്യേക API ചാർജുകളോ Meta അപ്രൂവലോ ഇല്ലാതെ, ഒരൊറ്റ ക്ലിക്കിൽ സാധാരണ വാട്ട്സ്ആപ്പ് വെബിൽ മെസേജ് റെഡിയായി തുറന്നു വരും!'
-                      : 'No Meta Cloud API fees or monthly BSP charges. Clicking any Send button opens WhatsApp Web / App with the personalized message ready to hit Send.'}
+                      : 'Messages open in your own WhatsApp account. Clicking any Send button opens WhatsApp Web / App with the personalized message ready to hit Send.'}
                   </p>
                 </div>
               </div>
@@ -601,7 +601,7 @@ export function WhatsAppAutomationHub() {
                 onClick={() => setActiveTab('CONFIG')}
                 className="shrink-0 px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-bold hover:bg-amber-300 transition-colors"
               >
-                Switch to Live API →
+                Connect a WhatsApp account →
               </button>
             </div>
           ) : (
@@ -615,8 +615,8 @@ export function WhatsAppAutomationHub() {
                   <span className="mx-2 text-emerald-400">•</span>
                   <span className="text-emerald-200/90">
                     {backendStatus.liveGatewayConfigured
-                      ? 'Server API keys detected — automated live delivery ready.'
-                      : 'Configure your Meta Cloud API, Gupshup, or Twilio keys in Gateway Config to go live.'}
+                      ? 'Connection details found. Send a test message to check delivery.'
+                      : 'Add your Meta WhatsApp, Gupshup or Twilio account details in connection settings.'}
                   </span>
                 </div>
               </div>
@@ -901,18 +901,18 @@ export function WhatsAppAutomationHub() {
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-gray-800">Razorpay &amp; NPCI UPI Gateway:</span>
                     <span className="text-[#00A859] font-bold">
-                      UPI: kryptonfees@icici • Webhook Auto-Reconcile
+                      UPI: kryptonfees@icici • Payment updates
                     </span>
                   </div>
                   <p className="text-gray-500">
-                    Works in both Live Business API mode and Free Play-School WhatsApp Web mode — UPI payment links are automatically embedded in the message!
+                    Works in both connected WhatsApp account and Free Play-School WhatsApp Web mode — UPI payment links are automatically embedded in the message!
                   </p>
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs text-gray-500 flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Invoices automatically mark as &apos;PAID&apos; on webhook settlement</span>
+                    <span>Invoices automatically mark as &apos;PAID&apos; after a confirmed payment update</span>
                   </div>
                   <button
                     onClick={() => handleTriggerFeeBroadcast()}
@@ -1006,7 +1006,7 @@ export function WhatsAppAutomationHub() {
                     Daily Absentee Directory (India Schools)
                   </h2>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Send via Live Gateway API or open 1-click Free Play-School WhatsApp Web links (+91 format)
+                    Send via Connected WhatsApp account or open 1-click Free Play-School WhatsApp Web links (+91 format)
                   </p>
                 </div>
                 <button
@@ -1069,7 +1069,7 @@ export function WhatsAppAutomationHub() {
                               openDirectWhatsAppWeb(link, `${student.parentName} (${student.name})`);
                             }}
                             className="bg-[#25D366] hover:bg-[#1fb857] text-slate-950 font-bold px-2.5 py-1.5 rounded-lg text-[11px] flex items-center gap-1 shadow-sm transition-colors"
-                            title="Open directly in WhatsApp Web / App (Zero API Cost)"
+                            title="Open directly in WhatsApp Web / App (opens in your WhatsApp account)"
                           >
                             <ExternalLink className="w-3 h-3" />
                             <span>WA Web</span>
@@ -1080,7 +1080,7 @@ export function WhatsAppAutomationHub() {
                               className="bg-red-600 hover:bg-red-700 text-white font-semibold px-2.5 py-1.5 rounded-lg text-[11px] flex items-center gap-1"
                             >
                               <Send className="w-3 h-3" />
-                              <span>API Alert</span>
+                              <span>Send update</span>
                             </button>
                           )}
                         </>
@@ -1105,7 +1105,7 @@ export function WhatsAppAutomationHub() {
                     Fee Invoices &amp; 1-Click UPI / Razorpay Links
                   </h2>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Dispatch via Live Gateway API or open Free Play-School WhatsApp Web links with pre-filled UPI details
+                    Dispatch via Connected WhatsApp account or open Free Play-School WhatsApp Web links with pre-filled UPI details
                   </p>
                 </div>
                 <button
@@ -1189,7 +1189,7 @@ export function WhatsAppAutomationHub() {
                                 onClick={() => handleTriggerFeeBroadcast(inv.id)}
                                 className="bg-[#00A859] hover:bg-[#008744] text-white px-3 py-1 rounded-lg font-semibold text-[11px] flex items-center gap-1"
                               >
-                                <Send className="w-3 h-3" /> API Send
+                                <Send className="w-3 h-3" /> Send message
                               </button>
                             )}
                           </>
@@ -1289,7 +1289,7 @@ export function WhatsAppAutomationHub() {
                             className="bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-1.5 transition-colors"
                           >
                             <Send className="w-3.5 h-3.5" />
-                            <span>Send API</span>
+                            <span>Send message</span>
                           </button>
                         )}
                       </div>
@@ -1308,7 +1308,7 @@ export function WhatsAppAutomationHub() {
                   Live WhatsApp Business Gateway &amp; Play-School Mode Setup
                 </h2>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  Choose a live WhatsApp Business Provider (Meta Cloud API, Gupshup, or Twilio) for real schools, or select Zero-Cost WhatsApp Web mode for small play-schools.
+                  Choose a live WhatsApp Business Provider (Meta WhatsApp, Gupshup, or Twilio) for real schools, or select Zero-Cost WhatsApp Web mode for small play-schools.
                 </p>
               </div>
 
@@ -1368,7 +1368,7 @@ export function WhatsAppAutomationHub() {
                 <div className="p-4 bg-emerald-50/60 rounded-2xl border border-emerald-200 space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-emerald-950">
-                      Meta WhatsApp Cloud API Credentials (Official Graph API)
+                      Connect your Meta WhatsApp account
                     </h3>
                     <span className="text-[11px] font-mono text-emerald-700">
                       graph.facebook.com/{metaApiVersion}
@@ -1413,7 +1413,7 @@ export function WhatsAppAutomationHub() {
                     </div>
                     <div>
                       <label className="block text-gray-700 font-semibold mb-1">
-                        Graph API Version
+                        Meta connection version
                       </label>
                       <input
                         type="text"
@@ -1425,7 +1425,7 @@ export function WhatsAppAutomationHub() {
                     </div>
                     <div>
                       <label className="block text-gray-700 font-semibold mb-1">
-                        Webhook Callback URL (for Meta Developer Portal)
+                        Incoming update address for your Meta account
                       </label>
                       <input
                         type="text"
@@ -1442,7 +1442,7 @@ export function WhatsAppAutomationHub() {
                 <div className="p-4 bg-violet-50/60 rounded-2xl border border-violet-200 space-y-4">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-violet-950">
-                      Gupshup Enterprise WhatsApp API (India)
+                      Gupshup WhatsApp account
                     </h3>
                     <span className="text-[11px] font-mono text-violet-700">api.gupshup.io/wa/api/v1/msg</span>
                   </div>
@@ -1479,7 +1479,7 @@ export function WhatsAppAutomationHub() {
                         type="password"
                         value={gupshupApiKey}
                         onChange={(e) => setGupshupApiKey(e.target.value)}
-                        placeholder="Enter Gupshup API Key..."
+                        placeholder="Enter your Gupshup connection key…"
                         className="w-full px-3 py-2 rounded-xl border border-gray-300 bg-white font-mono text-xs"
                       />
                     </div>
@@ -1542,7 +1542,7 @@ export function WhatsAppAutomationHub() {
                     <span>🎈</span> Zero-Cost Play-School Mode (Direct WhatsApp Web / wa.me)
                   </h3>
                   <p className="text-amber-900 leading-relaxed">
-                    Perfect for small play-schools, preschools, and daycares. No Meta Business Verification, no API billing, and no monthly gateway fees! Whenever teachers click Send on Attendance Alerts or Fee Reminders, WhatsApp Web (desktop) or the WhatsApp App (mobile) opens directly with the parent&apos;s number and pre-typed Malayalam / English / Hindi message.
+                    Perfect for small play-schools, preschools, and daycares. Use your own WhatsApp account to send the prepared message. Whenever teachers click Send on Attendance Alerts or Fee Reminders, WhatsApp Web (desktop) or the WhatsApp App (mobile) opens directly with the parent&apos;s number and pre-typed Malayalam / English / Hindi message.
                   </p>
                   <div className="max-w-xs">
                     <label className="block text-amber-950 font-semibold mb-1">

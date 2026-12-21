@@ -47,10 +47,10 @@ class TaskBoundary extends Component<{ children: ReactNode }, { failed: boolean 
   }
 }
 const titles = {
-  school: 'School flow',
-  teacher: 'Teaching flow',
-  parent: 'Family flow',
-  student: 'Student flow',
+  school: 'School day guide',
+  teacher: 'Teaching day guide',
+  parent: 'Family day guide',
+  student: 'My day guide',
 };
 type TrackedRequest = InternalAxiosRequestConfig & { _flowWrite?: { task: string; id: number } };
 function writePrefixes(task: Task) {
@@ -70,6 +70,7 @@ function writePrefixes(task: Task) {
     'public-admission': ['/school-public/'],
     student: ['/workspace/submissions', '/students/me/'],
     family: ['/workspace/pay', '/payments-gateway/'],
+    'parent-ai': ['/student-ai/parent/'],
     'payment-settings': ['/payments-gateway/school-accounts/'],
     'check-in': ['/check-in/'],
     meetings: ['/bookings/', '/parent-portal/'],
@@ -83,7 +84,7 @@ function writePrefixes(task: Task) {
 
 export function WorkflowHub({ portal }: { portal: WorkflowPortal }) {
   return (
-    <Suspense fallback={<p role="status">Loading your school flow…</p>}>
+    <Suspense fallback={<p role="status">Opening your day guide…</p>}>
       <WorkflowContent portal={portal} />
     </Suspense>
   );
@@ -334,7 +335,7 @@ function WorkflowContent({ portal }: { portal: WorkflowPortal }) {
       <PageHeading
         eyebrow="YOUR CONNECTED SCHOOL JOURNEY"
         title={titles[portal]}
-        description="Complete each part of school life from one flow. Your role determines the available actions."
+        description="Follow your school day, one step at a time. Find the tasks your school has made available to you."
       />
       {error ? (
         <div role="alert" className="state-box">

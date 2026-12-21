@@ -46,7 +46,7 @@ export function AccountSecurity() {
     } catch (err) { setError(messageFor(err)); } finally { setBusy(false); }
   }
   function downloadCodes() {
-    const url = URL.createObjectURL(new Blob(['Krypton School ERP recovery codes\nStore privately. Each code can be used once.\n\n' + codes.join('\n')], { type: 'text/plain' }));
+    const url = URL.createObjectURL(new Blob(['Krypton School recovery codes\nStore privately. Each code can be used once.\n\n' + codes.join('\n')], { type: 'text/plain' }));
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'krypton-recovery-codes.txt'; anchor.click(); URL.revokeObjectURL(url);
   }
   return <Panel title="Two-step verification" subtitle="Add an authenticator code to your sign-in"><div className="panel-body space-y-5">

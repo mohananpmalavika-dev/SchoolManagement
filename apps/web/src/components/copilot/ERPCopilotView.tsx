@@ -144,13 +144,13 @@ export function ERPCopilotView({ portal = 'school' }: ERPCopilotViewProps) {
   return (
     <div className="content-stack copilot-workspace">
       <PageHeading
-        eyebrow="INTELLIGENT ACADEMIC & ERP COPILOT"
-        title="Ask ERP Copilot"
-        description="Type natural language queries to search, filter, and extract actionable insights across attendance, marks, fees, and student risks in seconds."
+        eyebrow="A HELPING HAND FOR YOUR SCHOOL"
+        title="Ask School assistant"
+        description="Ask a question about attendance, marks or fees. Find school information and see who may need extra support."
         actions={
           <div className="flex items-center gap-2">
             <select
-              aria-label="Copilot Language"
+              aria-label="Reply language"
               value={language}
               onChange={e => setLanguage(e.target.value as TeachingLanguage)}
               className="text-sm bg-white border border-gray-300 rounded-md px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-500"
@@ -221,7 +221,7 @@ export function ERPCopilotView({ portal = 'school' }: ERPCopilotViewProps) {
               className="absolute right-2 px-5 py-2.5 bg-gradient-to-r from-indigo-500 to-primary-600 hover:from-indigo-600 hover:to-primary-700 text-white font-medium text-sm rounded-lg shadow-md transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? <RefreshCw size={16} className="animate-spin" /> : <Sparkles size={16} />}
-              Ask Copilot
+              Ask a question
             </button>
           </div>
         </form>
@@ -259,7 +259,7 @@ export function ERPCopilotView({ portal = 'school' }: ERPCopilotViewProps) {
       {loading && (
         <div className="panel panel-body text-center py-10" role="status">
           <RefreshCw size={32} className="animate-spin text-primary-600 mx-auto mb-3" />
-          <p className="font-medium text-gray-800">Copilot is analyzing student records, attendance registers, and payment balances…</p>
+          <p className="font-medium text-gray-800">Looking through student records, attendance and fee balances…</p>
           <span className="text-xs text-gray-500">Applying multi-parameter filter predicates in real time.</span>
         </div>
       )}

@@ -53,7 +53,7 @@ export function LoginScreen() {
           <BrandMark/>
           <span>
             <BrandName/>
-            <small>EDUCATION OS</small>
+            <small>SCHOOL LIFE, TOGETHER</small>
           </span>
         </Link>
         <div className="flex items-center gap-2">

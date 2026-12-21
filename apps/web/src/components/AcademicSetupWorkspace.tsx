@@ -20,7 +20,7 @@ function AcademicSetupContent() {
     let active = true; setError(''); setProgramme('');
     apiClient.get('/preschool/navigation').then(({ data }) => {
       if (active) {
-        if (!['STANDARD', 'PRESCHOOL', 'COMBINED'].includes(data.programme)) throw new Error('School configuration could not be loaded. Please try again.');
+        if (!['STANDARD', 'PRESCHOOL', 'COMBINED'].includes(data.programme)) throw new Error('We could not load your school details. Please try again.');
         setProgramme(data.programme);
       }
     }).catch(err => { if (active) setError(messageFor(err)); });

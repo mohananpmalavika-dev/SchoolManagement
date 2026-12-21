@@ -10,11 +10,11 @@ export function isSchoolAgePage(pathname: string): boolean {
   return schoolAgeOnly.has(pathname.split('/')[2]) || pathname === '/school/academics/promotion';
 }
 type Entry = [string, string, LucideIcon];
-export const portalLabels: Record<Portal, string> = { admin: 'Platform administration', school: 'School management', teacher: 'Teaching workspace', parent: 'Family workspace', student: 'Student workspace' };
+export const portalLabels: Record<Portal, string> = { admin: 'School network', school: 'School office', teacher: 'My teaching day', parent: 'My family', student: 'My school day' };
 export const preschoolSections = [
   ['daily', 'Daily care & attendance', ClipboardCheck],
   ['learning', 'Activities & plans', Sparkles],
-  ['copilot', 'INKY AI assistant', Bot],
+  ['copilot', 'Preschool helper', Bot],
   ['progress', 'Child development', GraduationCap],
   ['photos', 'Photos', ImageIcon],
   ['cameras', 'Classroom cameras', Camera],
@@ -55,20 +55,20 @@ export function navigationFor(portal: Portal, role: string, programme: string = 
   const groups = baseNavigation(portal, role);
   if (portal === 'school') {
     const operations = groups.find(group => group.label === 'OPERATIONS');
-    if (campusManagers.includes(role)) operations?.items.push({ href: '/school/imports', label: 'Bulk Excel / CSV import', icon: Users });
+    if (campusManagers.includes(role)) operations?.items.push({ href: '/school/imports', label: 'Add people from a spreadsheet', icon: Users });
     for (const area of Object.keys(campusAreas) as CampusArea[]) if (Object.values(campusDefinitions).some(config => config.area === area && config.readers.includes(role))) operations?.items.push({ href: '/school/' + area, label: campusAreas[area], icon: area === 'health' || area === 'visitors' ? ShieldCheck : area === 'alumni' ? GraduationCap : ClipboardCheck });
   }
   if (portal === 'parent' || portal === 'student') {
     const services = groups.find(group => group.label === 'SCHOOL SERVICES') || groups[0];
     for (const [area, label] of [['visitors', 'Student gate passes'], ['health', 'Health records'], ['mess', 'Meal plans & mess bills']]) services.items.push({ href: (portal === 'parent' ? '/dashboard/' : '/student/') + area, label, icon: area === 'mess' ? ClipboardCheck : ShieldCheck });
   }
-  if (portal === 'school' && institutionManagers.includes(role) || ['teacher','parent','student'].includes(portal)) groups[0].items.push({ href: (portal === 'parent' ? '/dashboard' : '/' + portal) + '/institution', label: portal === 'parent' || portal === 'student' ? 'Institution journey' : 'Institution workspace', icon: GraduationCap });
+  if (portal === 'school' && institutionManagers.includes(role) || ['teacher','parent','student'].includes(portal)) groups[0].items.push({ href: (portal === 'parent' ? '/dashboard' : '/' + portal) + '/institution', label: portal === 'parent' || portal === 'student' ? 'My school journey' : 'School & college details', icon: GraduationCap });
   if (portal === 'school' && ['SCHOOL_OWNER', 'PRINCIPAL', 'SCHOOL_ADMIN', 'ACCOUNTANT', 'AUDITOR'].includes(role)) {
     const operations = groups.find(group => group.label === 'OPERATIONS');
     operations?.items.push({ href: '/school/finance', label: 'Finance & accounting', icon: CreditCard });
   }
-  if (portal !== 'admin') groups[0].items.splice(1, 0, { href: (portal === 'parent' ? '/dashboard' : '/' + portal) + '/flow', label: portal === 'teacher' ? 'Teaching flow' : portal === 'parent' ? 'Family flow' : portal === 'student' ? 'Student flow' : 'School flow', icon: ClipboardCheck });
-  if (portal === 'school' && predictiveAnalyticsRoles.includes(role) || ['teacher', 'parent', 'student'].includes(portal)) groups[0].items.push({ href: (portal === 'parent' ? '/dashboard' : '/' + portal) + '/reports', label: portal === 'parent' || portal === 'student' ? 'Progress reports' : 'MIS reports', icon: FileCheck });
+  if (portal !== 'admin') groups[0].items.splice(1, 0, { href: (portal === 'parent' ? '/dashboard' : '/' + portal) + '/flow', label: portal === 'teacher' ? 'Teaching day guide' : portal === 'parent' ? 'Family day guide' : portal === 'student' ? 'My day guide' : 'School day guide', icon: ClipboardCheck });
+  if (portal === 'school' && predictiveAnalyticsRoles.includes(role) || ['teacher', 'parent', 'student'].includes(portal)) groups[0].items.push({ href: (portal === 'parent' ? '/dashboard' : '/' + portal) + '/reports', label: portal === 'parent' || portal === 'student' ? 'Progress reports' : 'school reports', icon: FileCheck });
   if (portal !== 'parent') groups[0].items.push({ href: '/notifications', label: 'Notifications', icon: Bell });
   const enabled = programme === 'PRESCHOOL' || programme === 'COMBINED';
   const sections = enabled ? preschoolSectionsFor(role) : [];
@@ -84,25 +84,25 @@ function baseNavigation(portal: Portal, role: string): NavigationGroup[] {
   const base = portal === 'parent' ? '/dashboard' : '/' + portal;
   const group = (label: string, entries: Entry[]): NavigationGroup => ({ label, items: entries.map(([slug, title, icon]) => ({ href: slug.startsWith('/') ? slug : base + (slug ? '/' + slug : ''), label: title, icon })) });
   if (portal === 'admin') return [
-    group('WORKSPACE', [['dashboard', 'Dashboard', LayoutDashboard], ['analytics', 'School benchmarking', BarChart3], ['copilot', 'ERP Copilot', Bot]]),
+    group('WORKSPACE', [['dashboard', 'Dashboard', LayoutDashboard], ['analytics', 'Compare school progress', BarChart3], ['copilot', 'School assistant', Bot]]),
     group('PLATFORM', [['schools', 'Schools', School], ['school-setup', 'School setup', School], ['users', 'Users & access', Users], ['subscriptions', 'Subscriptions', CreditCard]]),
-    group('OPERATIONS', [['reports', 'Reports', FileCheck], ['system', 'System health', ShieldCheck], ['support', 'Support center', LifeBuoy], ['hrms', 'HR & Payroll', Briefcase]]),
+    group('OPERATIONS', [['reports', 'Reports', FileCheck], ['system', 'System health', ShieldCheck], ['support', 'Support center', LifeBuoy], ['hrms', 'Staff & pay', Briefcase]]),
   ];
   if (portal === 'teacher') return [
     group('WORKSPACE', [['dashboard', 'Dashboard', LayoutDashboard], ['classes', 'My classes', Users], ['timetable', 'My schedule', CalendarDays]]),
     group('TEACHING', [['attendance', 'Attendance', ClipboardCheck], ['smart-attendance', 'Classroom check-in', ShieldCheck], ['grades', 'Gradebook', BookOpen], ['learning', 'Assignments & resources', Library], ['portfolio', 'Student portfolios', GraduationCap], ['performance', 'Learning performance', BarChart3]]),
-    group('TOOLS & CONNECTIONS', [['chat', 'School chat', MessageSquare], ['quizzes', 'Class quizzes', ClipboardCheck], ['ai-studio', 'AI teaching studio', Sparkles], ['copilot', 'ERP Copilot', Bot], ['substitution', 'Substitution duties', Zap], ['ptm', 'Parent meetings', CalendarDays], ['messages', 'School messages', MessageSquare], ['hrms', 'Staff HR & Leaves', Briefcase]]),
+    group('TOOLS & CONNECTIONS', [['chat', 'School chat', MessageSquare], ['quizzes', 'Class quizzes', ClipboardCheck], ['ai-studio', 'Teaching assistant', Sparkles], ['copilot', 'School assistant', Bot], ['substitution', 'Substitution duties', Zap], ['ptm', 'Parent meetings', CalendarDays], ['messages', 'School messages', MessageSquare], ['hrms', 'My leave & staff details', Briefcase]]),
   ];
   if (portal === 'student') return [
     group('WORKSPACE', [['dashboard', 'Dashboard', LayoutDashboard], ['timetable', 'My timetable', CalendarDays], ['profile', 'My profile', Users]]),
-    group('MY LEARNING', [['ai-buddy', 'AI Study Buddy', Sparkles], ['assignments', 'Assignments', ClipboardCheck], ['quizzes', 'Quizzes', Zap], ['materials', 'Learning resources', Library], ['library', 'My library', Library], ['grades', 'My progress', BarChart3], ['report-cards', 'Report cards', FileCheck], ['attendance', 'My attendance', ClipboardCheck], ['check-in', 'Classroom check-in', ShieldCheck], ['portfolio', 'My portfolio', GraduationCap]]),
+    group('MY LEARNING', [['ai-buddy', 'Study helper', Sparkles], ['assignments', 'Assignments', ClipboardCheck], ['quizzes', 'Quizzes', Zap], ['materials', 'Learning resources', Library], ['library', 'My library', Library], ['grades', 'My progress', BarChart3], ['report-cards', 'Report cards', FileCheck], ['attendance', 'My attendance', ClipboardCheck], ['check-in', 'Classroom check-in', ShieldCheck], ['portfolio', 'My portfolio', GraduationCap]]),
   ];
   if (portal === 'parent') return [
-    group('FAMILY', [['', 'Dashboard', LayoutDashboard], ['/dashboard/chat', 'Teacher chat', MessageSquare], ['ai-companion', 'Parent AI & Safety', Sparkles], ['fees', 'Fees & payments', CreditCard], ['attendance', 'Attendance', ClipboardCheck], ['grades', 'Learning progress', BookOpen], ['notifications', 'Notifications', Bell]]),
+    group('FAMILY', [['', 'Dashboard', LayoutDashboard], ['/dashboard/chat', 'Teacher chat', MessageSquare], ['ai-companion', 'Family guidance & safety', Sparkles], ['fees', 'Fees & payments', CreditCard], ['attendance', 'Attendance', ClipboardCheck], ['grades', 'Learning progress', BookOpen], ['notifications', 'Notifications', Bell]]),
     group('SCHOOL SERVICES', [['/parent/transport', 'Bus tracking', Bus], ['/parent/absence', 'Report an absence', ClipboardCheck], ['portfolio', 'Child portfolio', GraduationCap], ['lms', 'Homework & quizzes', Library], ['ptm', 'Parent meetings', CalendarDays], ['certificates', 'Certificates & ID cards', FileCheck], ['/admissions/apply', 'Admission application', GraduationCap], ['/admissions/track', 'Track application', FileCheck]]),
   ];
   const operations: Record<string, Entry[]> = {
-    ACCOUNTANT: [['admissions', 'Admissions', GraduationCap], ['guardians', 'Guardians', Users], ['fees', 'Fees & invoices', CreditCard], ['fees/payment-settings', 'School payment accounts', CreditCard], ['hrms', 'Payroll & HR', Briefcase]],
+    ACCOUNTANT: [['admissions', 'Admissions', GraduationCap], ['guardians', 'Guardians', Users], ['fees', 'Fees & invoices', CreditCard], ['fees/payment-settings', 'School payment accounts', CreditCard], ['hrms', 'Pay & staff details', Briefcase]],
     LIBRARIAN: [['library', 'Library', Library]],
     TRANSPORT_OFFICER: [['transport', 'Trips & bus tracking', Bus], ['transport/setup', 'Vehicles & routes', Bus], ['transport/assignments', 'Student bus assignments', Users]],
     RECEPTIONIST: [['admissions', 'Admissions', GraduationCap], ['/admissions/apply', 'Admission application', GraduationCap], ['/admissions/track', 'Track application', FileCheck], ['guardians', 'Guardians', Users]],
@@ -110,11 +110,11 @@ function baseNavigation(portal: Portal, role: string): NavigationGroup[] {
   };
   if (operations[role]) return [
     group('WORKSPACE', [['dashboard', 'Dashboard', LayoutDashboard], ['students', 'Students', Users]]),
-    group('OPERATIONS', [...operations[role], ...(role !== 'ACCOUNTANT' ? [['hrms', 'My HR & leave', Briefcase]] as Entry[] : []), ['support', 'Support', LifeBuoy]]),
+    group('OPERATIONS', [...operations[role], ...(role !== 'ACCOUNTANT' ? [['hrms', 'My leave & staff details', Briefcase]] as Entry[] : []), ['support', 'Support', LifeBuoy]]),
   ];
   return [
-    group('WORKSPACE', [['dashboard', 'Dashboard', LayoutDashboard], ...(predictiveAnalyticsRoles.includes(role) ? [['analytics', 'Advanced analytics', BarChart3], ['predictive-analytics', 'Student risk alerts', Radar], ['ai-studio', 'AI teaching studio', Sparkles]] as Entry[] : []), ['copilot', 'ERP Copilot', Bot]]),
-    group('PEOPLE', [['students', 'Students', Users], ['admissions', 'Admissions', GraduationCap], ['/admissions/apply', 'Admission application', GraduationCap], ['/admissions/track', 'Track application', FileCheck], ['guardians', 'Guardians', Users], ['staff', 'Staff directory', Users], ['hrms', 'HR & Payroll', Briefcase]]),
+    group('WORKSPACE', [['dashboard', 'Dashboard', LayoutDashboard], ...(predictiveAnalyticsRoles.includes(role) ? [['analytics', 'School insights', BarChart3], ['predictive-analytics', 'Student risk alerts', Radar], ['ai-studio', 'Teaching assistant', Sparkles]] as Entry[] : []), ['copilot', 'School assistant', Bot]]),
+    group('PEOPLE', [['students', 'Students', Users], ['admissions', 'Admissions', GraduationCap], ['/admissions/apply', 'Admission application', GraduationCap], ['/admissions/track', 'Track application', FileCheck], ['guardians', 'Guardians', Users], ['staff', 'Staff directory', Users], ['hrms', 'Staff & pay', Briefcase]]),
     group('ACADEMICS', [['academics', 'Academic setup', BookOpen], ['academics/promotion', 'Year-end promotion', GraduationCap], ['attendance', 'Attendance', ClipboardCheck], ['smart-attendance', 'Classroom check-in', ShieldCheck], ['grades', 'Gradebook', BookOpen], ['examinations', 'Examinations', FileCheck], ['report-cards', 'Report cards', FileCheck], ['learning', 'Assignments & resources', Library], ['calendar', 'School calendar', CalendarDays], ['timetable', 'Timetable', CalendarDays], ['timetable/preview', 'Timetable planner', CalendarDays], ['substitution', 'Staff substitutions', Zap]]),
     group('OPERATIONS', [['chat', 'School chat', MessageSquare], ['absences','Absence requests',ClipboardCheck], ['portfolio','Student portfolios',GraduationCap], ['certificates','Certificates & ID cards',FileCheck], ['quizzes','Class quizzes',ClipboardCheck], ['fees', 'Fees & invoices', CreditCard], ['library', 'Library', Library], ['inventory', 'Inventory', Library], ['messages', 'School messages', MessageSquare], ['support', 'Support', LifeBuoy], ...(['PRINCIPAL','SCHOOL_ADMIN'].includes(role) ? [['ptm', 'Parent meetings', CalendarDays]] as Entry[] : []), ...(['SCHOOL_OWNER','PRINCIPAL','SCHOOL_ADMIN'].includes(role) ? [['whatsapp', 'WhatsApp messages', MessageSquare], ['fees/payment-settings', 'School payment accounts', CreditCard]] as Entry[] : [])]),
     ...(managersForCompliance(role) ? [group('REPORTING', [['compliance', 'Government reporting', FileCheck]])] : []),

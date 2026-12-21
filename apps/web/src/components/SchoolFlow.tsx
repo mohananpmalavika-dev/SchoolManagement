@@ -51,9 +51,9 @@ const stages = [
   },
   {
     title: 'Review & support',
-    copy: 'Use student, parent, and teacher MIS reports to decide what needs attention.',
+    copy: 'Use student, parent, and teacher school reports to decide what needs attention.',
     href: '/school/reports',
-    action: 'Open MIS reports',
+    action: 'Open school reports',
   },
   {
     title: 'Close the year',
@@ -139,11 +139,11 @@ export function SchoolFlow({ portal, embedded = false, onFlowDirtyChange }: { po
     <div className="school-flow">
       {!embedded && <PageHeading
         eyebrow={portal === 'school' ? 'ONE CONNECTED SCHOOL JOURNEY' : 'YOUR TEACHING DAY'}
-        title={portal === 'school' ? 'School flow' : 'Teaching flow'}
+        title={portal === 'school' ? 'School day guide' : 'Teaching day guide'}
         description="Choose the context once. Complete the work. See what needs your attention."
         actions={
           <Link className="panel-link" href={'/' + portal + '/reports'}>
-            View MIS reports
+            View school reports
           </Link>
         }
       />}

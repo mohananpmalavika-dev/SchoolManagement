@@ -1,7 +1,7 @@
 import { SchoolChatHub } from '@/components/chat/SchoolChatHub';
 
 export const metadata = {
-  title: 'Teacher Chat & Channels | Krypton School ERP',
+  title: 'Teacher Chat & Channels | Krypton School',
   description: 'Teacher communication with parents, staff room, and class groups.',
 };
 

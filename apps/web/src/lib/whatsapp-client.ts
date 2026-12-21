@@ -284,7 +284,7 @@ export const INITIAL_MESSAGES: WhatsAppCloudMessage[] = [
     headerText: '🔴 സ്കൂൾ ഹാജർ അറിയിപ്പ് (Absence Alert)',
     bodyText:
       'പ്രിയ Rajesh Menon,\n\nനിങ്ങളുടെ മകൻ Aarav Menon (Class 8B, Roll: 14) ഇന്ന് രാവിലെ 8:15 AM-നുള്ള ഹാജർ പരിശോധനയിൽ ക്ലാസ്സിൽ എത്തിയിട്ടില്ലെന്ന് രേഖപ്പെടുത്തിയിട്ടുണ്ട്.\n\nകുട്ടി വീട്ടിൽ സുരക്ഷിതനാണോ എന്നും അവധിയാണെങ്കിൽ കാരണമെന്താണെന്നും ദയവായി അറിയിക്കുക.',
-    footerText: 'Krypton Public School, Kochi • Meta Cloud API',
+    footerText: 'Krypton Public School, Kochi • Meta WhatsApp',
     buttons: [
       {
         type: 'QUICK_REPLY',
@@ -658,7 +658,7 @@ class WhatsAppClientStore {
           liveGatewayConfigured: false,
           activeProvider: this.config.activeProvider,
           configuredProviders: ['WHATSAPP_WEB'],
-          message: 'Backend API offline; using local WhatsApp Web & simulator controls.',
+          message: 'The messaging service is unavailable. You can open prepared messages in WhatsApp.',
         };
       }
       const data = await resp.json();
@@ -677,7 +677,7 @@ class WhatsAppClientStore {
         liveGatewayConfigured: false,
         activeProvider: this.config.activeProvider,
         configuredProviders: ['WHATSAPP_WEB'],
-        message: 'Backend API unreachable; Zero-Cost WhatsApp Web mode ready directly in browser.',
+        message: 'The messaging service is unavailable. You can use your own WhatsApp account.',
       };
     }
   }
@@ -738,7 +738,7 @@ class WhatsAppClientStore {
         success: false,
         provider,
         status: 'FAILED',
-        error: error?.message || 'Unable to connect to live WhatsApp backend.',
+        error: error?.message || 'We could not connect to the school messaging service.',
       };
     }
   }
@@ -799,7 +799,7 @@ class WhatsAppClientStore {
         provider: payload.provider,
         message:
           error?.message ||
-          'Backend server is not reachable. Ensure apps/api is running on port 3001 to verify live credentials.',
+          'We could not reach the messaging service. Ask your school support team to check the connection.',
       };
     }
   }
@@ -868,7 +868,7 @@ class WhatsAppClientStore {
       language,
       headerText: header,
       bodyText,
-      footerText: 'Krypton Public School, Kochi • Meta Cloud API',
+      footerText: 'Krypton Public School, Kochi • Meta WhatsApp',
       buttons: [
         {
           type: 'QUICK_REPLY',

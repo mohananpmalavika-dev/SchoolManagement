@@ -31,6 +31,7 @@ export type WorkflowModule =
   | 'compliance'
   | 'teacher-ai'
   | 'student-ai'
+  | 'parent-ai'
   | 'analytics'
   | 'risk'
   | 'copilot'
@@ -99,7 +100,7 @@ export function workflowStagesFor(portal: WorkflowPortal): WorkflowStage[] {
       },
       {
         label: 'Review progress',
-        description: 'Review your class evidence, portfolios and MIS reports.',
+        description: 'Review your class evidence, portfolios and school reports.',
       },
     ];
   if (portal === 'parent')
@@ -289,6 +290,7 @@ export function workflowModuleFor(
     compliance: 'compliance',
     'ai-studio': 'teacher-ai',
     'ai-buddy': 'student-ai',
+    'ai-companion': 'parent-ai',
     analytics: 'analytics',
     'predictive-analytics': 'risk',
     copilot: 'copilot',

@@ -109,7 +109,7 @@ export function WhatsAppSmartphoneSimulator({
         {/* Security Banner */}
         <div className="bg-[#182229] py-1.5 px-3 text-center text-[10px] text-amber-200/90 flex items-center justify-center gap-1.5 border-b border-[#222e35]">
           <ShieldCheck className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-          <span>Meta Cloud API & Safaricom Daraja Protected</span>
+          <span>School messages & payment updates</span>
         </div>
 
         {/* Chat Stream */}

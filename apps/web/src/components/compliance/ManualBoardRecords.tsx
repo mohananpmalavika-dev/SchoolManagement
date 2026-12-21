@@ -64,7 +64,7 @@ export function ManualBoardRecords({
       await load();
       await onSaved();
       setReplaces('');
-      setNotice('Official document details recorded manually. No government API call was made.');
+      setNotice('Document details saved. You still need to submit them through the official government website.');
     } catch (err) {
       setError(messageFor(err));
     } finally {

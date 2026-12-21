@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
+import { usePathname } from 'next/navigation';
 import { usePWA } from '@/hooks/usePWA';
 import { useLanguageContext } from '@/contexts/LanguageContext';
 import {
@@ -22,6 +23,7 @@ import {
 const SNOOZE_HOURS = 24;
 
 export function PWAInstallPrompt() {
+  const publicHomepage = usePathname() === '/';
   const { canInstall, isInstalled, isIOS, showInstallPrompt } = usePWA();
   const { language } = useLanguageContext();
 
@@ -39,13 +41,13 @@ export function PWAInstallPrompt() {
     setHasDismissed(!!isSnoozed);
 
     // Auto open after 3 seconds on mobile if not installed and not snoozed
-    if (canInstall && !isInstalled && !isSnoozed) {
+    if (!publicHomepage && canInstall && !isInstalled && !isSnoozed) {
       const timer = setTimeout(() => {
         setIsOpen(true);
       }, 3000);
       return () => clearTimeout(timer);
     }
-  }, [canInstall, isInstalled]);
+  }, [canInstall, isInstalled, publicHomepage]);
 
   // Listen for global trigger (e.g. from Parent Dashboard "Install App" button)
   useEffect(() => {

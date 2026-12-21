@@ -113,7 +113,7 @@ export function AcademicRolloverWorkspace() {
     } catch (err) { setError(messageFor(err)); setConfirmed(false); } finally { setBusy(false); }
   }
 
-  if (user && !allowed) return <EmptyState title="School management access required" description="A school owner, principal or school administrator can complete year-end promotion." />;
+  if (user && !allowed) return <EmptyState title="School office access required" description="A school owner, principal or school administrator can complete year-end promotion." />;
   return <>
     <PageHeading eyebrow="ACADEMIC YEAR-END" title="Bulk promotion & year rollover"
       description="Review every active student across your school campuses, preserve enrollment history, and open the next academic year."

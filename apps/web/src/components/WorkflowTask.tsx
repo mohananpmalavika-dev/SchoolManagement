@@ -89,6 +89,9 @@ const TeacherAi = dynamic(() => import('./TeacherAIStudio').then((m) => m.Teache
 const StudentAi = dynamic(() => import('./StudentAIWorkspace').then((m) => m.StudentAIWorkspace), {
   loading,
 });
+const ParentAi = dynamic(() => import('./ParentAICompanionWorkspace').then((m) => m.ParentAICompanionWorkspace), {
+  loading,
+});
 const Analytics = dynamic(() => import('./AdvancedAnalytics').then((m) => m.AdvancedAnalytics), {
   loading,
 });
@@ -254,6 +257,8 @@ export function WorkflowTask({
       return <TeacherAi />;
     case 'student-ai':
       return <StudentAi />;
+    case 'parent-ai':
+      return <ParentAi />;
     case 'analytics':
       return <Analytics />;
     case 'risk':

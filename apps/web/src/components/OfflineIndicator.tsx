@@ -31,7 +31,7 @@ export function OfflineIndicator() {
             <div className="flex-1">
               <p className="font-medium">You&apos;re offline</p>
               <p className="text-sm mt-0.5">
-                Some features may be unavailable. Cached data is being shown.
+                Some features may be unavailable. You’re seeing information saved earlier.
               </p>
             </div>
           </div>

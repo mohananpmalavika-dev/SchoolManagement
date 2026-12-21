@@ -51,12 +51,16 @@ try {
   const login = await session();
   for (const path of ['/', '/login', '/admin/login', '/teacher/login', '/parent/login', '/student/login']) {
     await login.page.goto(base + path);
+    if (path === '/') {
+      await login.page.locator('.home-hero h1').waitFor();
+      await login.page.locator('.home-signin').click();
+    }
     await login.page.waitForURL(base + '/login');
     assert.equal(new URL(login.page.url()).pathname, '/login');
     await login.page.getByLabel('Email address', { exact: true }).waitFor();
     assert.equal(await login.page.locator('.portal-tabs').count(), 0);
   }
-  checks.push('Root and all four legacy portal login URLs resolve to one sign-in screen without portal selection');
+  checks.push('Public homepage links to sign-in; all four legacy login URLs still resolve to the same form');
   await login.page.screenshot({ path: fileURLToPath(new URL('login-desktop.png', output)), fullPage: true });
   for (const width of [320, 390, 768]) {
     await login.page.setViewportSize({ width, height: 900 });

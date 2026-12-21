@@ -6,6 +6,7 @@ import './workspace.css';
 import './product.css';
 import './future.css';
 import './flow.css';
+import './experience.css';
 import { BrandProvider } from '@/contexts/BrandContext';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { AuthProvider } from '@/contexts/AuthContext';
@@ -15,8 +16,8 @@ import { OfflineIndicator } from '@/components/OfflineIndicator';
 import { UpdatePrompt } from '@/components/UpdatePrompt';
 
 export const metadata: Metadata = {
-  title: { default: 'Krypton | School Workspace ERP', template: '%s | Krypton ERP' },
-  description: 'A connected, multi-brand education workspace for school teams, students, and families.',
+  title: { default: 'Krypton | A better school day', template: '%s | Krypton' },
+  description: 'Bring your school day together. A welcoming place for school teams, students and families.',
   manifest: '/manifest.json',
   icons: {
     icon: '/krypton-icon.png',

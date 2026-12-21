@@ -113,8 +113,8 @@ export function HRMSPortalLaunchpad() {
     <div className="space-y-6 max-w-7xl mx-auto">
       <PageHeading
         eyebrow="INTEGRATED WORKFORCE SUITE"
-        title="HR & Payroll (HRMS 360)"
-        description="Connect with the dedicated HRMS 360 platform for employee punching, biometric logs, payroll disbursement, and staff leave management."
+        title="Staff, leave & pay"
+        description="Open your staff service to manage attendance, staff pay and leave requests."
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             <Button
@@ -123,7 +123,7 @@ export function HRMSPortalLaunchpad() {
               leftIcon={<Sliders size={15} />}
               onClick={() => setIsConfigOpen(!isConfigOpen)}
             >
-              Configure URL
+              Change website address
             </Button>
             <Button
               size="sm"
@@ -131,7 +131,7 @@ export function HRMSPortalLaunchpad() {
               leftIcon={<Globe size={15} />}
               onClick={() => setIsEmbedded(!isEmbedded)}
             >
-              {isEmbedded ? 'Hide Embedded View' : 'Embed in this Window'}
+              {isEmbedded ? 'Hide staff service' : 'Open on this page'}
             </Button>
             <Button
               size="sm"
@@ -139,7 +139,7 @@ export function HRMSPortalLaunchpad() {
               leftIcon={<ExternalLink size={15} />}
               onClick={() => openModule('')}
             >
-              Launch HRMS 360
+              Open staff service
             </Button>
           </div>
         }
@@ -148,21 +148,21 @@ export function HRMSPortalLaunchpad() {
       {saveSuccess && (
         <div role="status" className="state-box success flex items-center gap-2">
           <CheckCircle2 size={16} />
-          <span>HRMS URL configuration saved successfully: <strong>{hrmsUrl}</strong></span>
+          <span>Staff service address saved: <strong>{hrmsUrl}</strong></span>
         </div>
       )}
 
       {/* URL Configuration Drawer/Panel */}
       {isConfigOpen && (
         <section className="panel p-5 bg-gray-50 border border-gray-200 rounded-2xl">
-          <h2 className="text-sm font-bold text-gray-900 mb-1">HRMS 360 Connection Settings</h2>
+          <h2 className="text-sm font-bold text-gray-900 mb-1">Connect your staff service</h2>
           <p className="text-xs text-gray-600 mb-4">
-            Specify where your HRMS 360 system is hosted (e.g. local development port, local network IP, or public production domain).
+            Enter the website address provided by the team that manages your staff service.
           </p>
           <form onSubmit={handleSaveUrl} className="flex flex-col sm:flex-row gap-3 items-end">
             <div className="field flex-1 w-full">
               <label htmlFor="hrms-url" className="text-xs font-semibold text-gray-700">
-                HRMS Web Portal Endpoint
+                Staff service website address
               </label>
               <input
                 id="hrms-url"
@@ -205,7 +205,7 @@ export function HRMSPortalLaunchpad() {
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              HRMS 360 Workforce Intelligence
+              Your staff, together
             </h1>
             <p className="text-sm text-indigo-200 max-w-2xl leading-relaxed">
               സ്കൂളിലെ ജീവനക്കാരുടെയും അധ്യാപകരുടെയും പഞ്ചിംഗ് (Biometric & Mobile GPS), ശമ്പള വിതരണം (Payroll), ലീവ് മാനേജ്‌മെന്റ് എന്നിവ കൈകാര്യം ചെയ്യാൻ C:\HRMS സിസ്റ്റത്തിലേക്ക് നേരിട്ട് പ്രവേശിക്കുക.
@@ -273,7 +273,7 @@ export function HRMSPortalLaunchpad() {
           </div>
           <iframe
             src={hrmsUrl}
-            title="HRMS 360 Workspace"
+            title="Staff service"
             className={`w-full border-0 rounded-xl bg-gray-50 ${
               isFullscreen ? 'h-[calc(100vh-60px)]' : 'h-[750px]'
             }`}
@@ -286,7 +286,7 @@ export function HRMSPortalLaunchpad() {
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-lg font-bold text-gray-900">Direct Module Launchers</h2>
-            <p className="text-xs text-gray-500">Jump directly into dedicated operational areas within HRMS 360</p>
+            <p className="text-xs text-gray-500">Go straight to the staff tools you need.</p>
           </div>
           <span className="text-xs font-medium text-gray-500">Target: {hrmsUrl}</span>
         </div>

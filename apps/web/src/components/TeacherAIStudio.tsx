@@ -1060,7 +1060,7 @@ function TeachingTools() {
                 className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-md shadow-sm transition-all flex items-center gap-1.5"
               >
                 <Sparkles size={14} />
-                Ask ERP Copilot
+                Ask School assistant
               </Link>
             </div>
           }
@@ -2199,7 +2199,7 @@ function TeachingTools() {
                     Open gradebook →
                   </Link>
                   <Link className="panel-link" href={base+'/copilot'}>
-                    Ask ERP Copilot →
+                    Ask School assistant →
                   </Link>
                   {base === '/school' && (
                     <Link className="panel-link" href="/school/report-cards">

@@ -41,7 +41,7 @@ export function TeacherNav() {
           {/* Desktop Navigation */}
           <div className="hidden md:flex items-center space-x-4">
             <NavLink href="/teacher/dashboard">{t('common.dashboard')}</NavLink>
-            <NavLink href="/teacher/copilot">Ask Copilot</NavLink>
+            <NavLink href="/teacher/copilot">Ask a question</NavLink>
             <NavLink href="/teacher/ai-studio">AI Studio</NavLink>
             <NavLink href="/teacher/portfolio">Digital Portfolios</NavLink>
             <NavLink href="/teacher/ptm">Virtual PTM</NavLink>

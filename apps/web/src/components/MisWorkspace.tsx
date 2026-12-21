@@ -204,8 +204,8 @@ export function MisWorkspace({
   return (
     <div className="mis-workspace">
       <PageHeading
-        eyebrow="MIS / DECISIONS & FOLLOW-UP"
-        title={manager || teacher ? 'School MIS reports' : 'My progress reports'}
+        eyebrow="SCHOOL REPORTS & NEXT STEPS"
+        title={manager || teacher ? 'School reports' : 'My progress reports'}
         description="Turn saved school records into clear next actions."
         actions={
           <>
@@ -383,7 +383,7 @@ export function MisWorkspace({
               title="Reports that lead to action"
               subtitle="Attendance below 75% and mean scores below 40% are follow-up thresholds, not predictions."
             >
-              <div className="section-tabs" role="group" aria-label="MIS report type">
+              <div className="section-tabs" role="group" aria-label="Report type">
                 {[
                   ['students', manager || teacher ? 'Student progress' : 'My progress'],
                   ['attention', 'Needs attention'],
@@ -424,7 +424,7 @@ export function MisWorkspace({
                 <div className="table-wrap">
                   <table>
                     <caption className="sr-only">
-                      {tab} MIS report, {report.period.from} to {report.period.to}
+                      {tab} School report, {report.period.from} to {report.period.to}
                     </caption>
                     <thead>
                       <tr>

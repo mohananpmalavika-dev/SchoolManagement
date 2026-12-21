@@ -15,7 +15,7 @@ interface StudentHomeProps {
 }
 
 const shortcuts = [
-  { href: 'ai-buddy', title: 'AI Study Buddy', caption: 'Free tutor, quizzes & planner', icon: Sparkles, tone: 'mint' },
+  { href: 'ai-buddy', title: 'Study helper', caption: 'Free tutor, quizzes & planner', icon: Sparkles, tone: 'mint' },
   { href: 'assignments', title: 'Assignments', caption: 'Homework & submissions', icon: ClipboardCheck, tone: 'lilac' },
   { href: 'quizzes', title: 'Quizzes', caption: 'Assess your understanding', icon: Zap, tone: 'peach' },
   { href: 'materials', title: 'Resources & library', caption: 'Notes & class resources', icon: Library, tone: 'mint' },

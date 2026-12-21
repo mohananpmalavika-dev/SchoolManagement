@@ -44,6 +44,7 @@
     "verify:live:preflight": "node scripts/verify-live-preflight.mjs",
     "verify:production:config": "node scripts/verify-production-config.mjs",
     "test:ui": "node scripts/test-ui-redesign.mjs",
+    "test:ui:experience": "node scripts/test-school-experience-ui.mjs",
     "test:ui:all": "node scripts/test-functional-ui.mjs",
     "test:ui:navigation": "node scripts/test-navigation-ui.mjs",
     "test:ui:workspace-access": "node scripts/test-workspace-access.mjs",

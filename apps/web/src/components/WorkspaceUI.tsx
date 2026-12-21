@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 import { Inbox, LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from './ui';
-export function PageHeading({eyebrow='YOUR WORKSPACE',title,description,actions}:{eyebrow?:string;title:string;description?:string;actions?:ReactNode}){
+export function PageHeading({eyebrow='YOUR SCHOOL DAY',title,description,actions}:{eyebrow?:string;title:string;description?:string;actions?:ReactNode}){
  return <div className="page-heading"><div><span className="eyebrow">{eyebrow}</span><h1>{title}</h1>{description&&<p>{description}</p>}</div>{actions&&<div className="page-heading-actions">{actions}</div>}</div>;
 }
 export function EmptyState({title='Nothing here yet',description='Records will appear here as your school adds them.',retry}:{title?:string;description?:string;retry?:()=>void}){

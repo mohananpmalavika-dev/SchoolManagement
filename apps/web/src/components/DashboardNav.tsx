@@ -45,11 +45,11 @@ export function DashboardNav() {
             <NavLink href="/dashboard/copilot">AI Copilot</NavLink>
             <NavLink href="/dashboard/portfolio">Student Portfolios</NavLink>
             <NavLink href="/dashboard/ptm">Virtual PTM</NavLink>
-            <NavLink href="/dashboard/lms">LMS & Quizzes</NavLink>
+            <NavLink href="/dashboard/lms">Homework & quizzes</NavLink>
             <NavLink href="/dashboard/smart-attendance">Smart Attendance</NavLink>
             <NavLink href="/dashboard/whatsapp">WhatsApp Hub</NavLink>
             <NavLink href="/dashboard/substitution">Proxy Engine</NavLink>
-            <NavLink href="/school/admissions">Admissions CRM</NavLink>
+            <NavLink href="/school/admissions">Admissions</NavLink>
             <NavLink href="/dashboard/certificates">Certificates & IDs</NavLink>
             <NavLink href="/dashboard/compliance">Govt Compliance</NavLink>
             <NavLink href="/dashboard/fees">{t('parent.fees')}</NavLink>

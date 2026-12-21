@@ -35,7 +35,7 @@ export function DirectoryImportWorkspace({ onDirtyChange }: { onDirtyChange?: (d
   const rows = (batch?.rows || []).filter((row: any) => !onlyErrors || row.errors.length);
   const columns = batch ? directoryImportColumns[batch.kind as keyof typeof directoryImportColumns] : [];
   return <div className={styles.workspace + ' content-stack min-w-0'}>
-    <PageHeading title="Bulk Excel / CSV import" description="Preview and validate students, guardians and staff before adding them to the saved directories." actions={<Button variant="outline" disabled={busy} onClick={() => void load()}>Refresh imports</Button>}/>
+    <PageHeading title="Add people from a spreadsheet" description="Preview and validate students, guardians and staff before adding them to the saved directories." actions={<Button variant="outline" disabled={busy} onClick={() => void load()}>Refresh imports</Button>}/>
     {error && <p role="alert" className="state-box">{error}</p>}{notice && <p role="status" className="state-box">{notice}</p>}{loading && <p role="status">Loading import history…</p>}
     {!loading && !allowed && <EmptyState title="Administrator access required" description="School administrators manage directory imports." retry={load}/>}
     {allowed && <><Panel title="Prepare an import" subtitle="CSV or a single-sheet XLSX file, up to 5 MB and 500 rows. Use plain values and YYYY-MM-DD dates."><form className="content-stack" onSubmit={preview}>

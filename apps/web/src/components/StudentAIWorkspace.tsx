@@ -476,7 +476,7 @@ export function StudentAIWorkspace({ studentId }: { studentId?: string }) {
     <div className="content-stack">
       <PageHeading
         eyebrow="FREE AI LEARNING COMPANION"
-        title="AI Study Buddy"
+        title="Study helper"
         description={
           overview
             ? `Active engine: ${overview.aiStatus.provider} (${overview.aiStatus.model}) · Zero paid API required.`
@@ -516,7 +516,7 @@ export function StudentAIWorkspace({ studentId }: { studentId?: string }) {
             <StatCard label="Pending Tasks" value={overview.student.pendingAssignmentsCount} note="Open homework items" icon={BookOpen} />
           </div>
 
-          <div className="section-tabs flex flex-wrap gap-2" role="tablist" aria-label="AI Study Buddy tools">
+          <div className="section-tabs flex flex-wrap gap-2" role="tablist" aria-label="Study helper tools">
             {TABS.map(({ key, label, icon: Icon }) => (
               <button
                 key={key}
